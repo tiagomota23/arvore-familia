@@ -126,6 +126,25 @@ def enviar(camadas, img_dir, paths):
         print(f'  imagem {i}/{len(novas)}: {p}')
     print(f'imagens: {len(novas)} novas, {len(paths) - len(novas)} já lá estavam')
 
+def hidrata_trans(d, site):
+    """Transcrições separadas (Árvore 29/11): data.json tem ig[].tid e site/trans.json = {tid: texto}. Repõe ig[].trans para a webapp não mudar."""
+    tj = site / 'trans.json'
+    if not tj.exists():
+        return
+    TR = json.loads(tj.read_text())
+    n = falta = 0
+    for p in d['pessoas']:
+        for e in p.get('ig') or []:
+            t = e.get('tid')
+            if t and not e.get('trans'):
+                if t in TR:
+                    e['trans'] = TR[t]; n += 1
+                else:
+                    falta += 1
+    print(f'trans.json: {n} transcrições repostas' + (f', {falta} tid sem texto' if falta else ''))
+    if falta:
+        sys.exit('trans.json incompleto: há tid sem texto (não envio para não perder transcrições).')
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--arvore', type=Path, default=ARVORE)
@@ -133,6 +152,7 @@ def main():
     a = ap.parse_args()
     site = a.arvore / 'site'
     d = json.loads((site / 'data.json').read_text())
+    hidrata_trans(d, site)
     # mh_id das pessoas novo:* já criadas no MH: o build grava-o em pessoas.jsonl mas não no data.json (Arquiteto 26/11)
     pj = a.arvore / 'pessoas.jsonl'
     if pj.exists():
