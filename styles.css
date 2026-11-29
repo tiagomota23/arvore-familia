@@ -218,3 +218,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .fact .ft.ok::after{content:" ✓";font-weight:700}
 /* caixas especiais (centro, pessoa base) ficam sempre azuis; o verde é só «confirmado por assento» (Tiago 29/11) */
 .tb.root,.tb.root.oka-pleno,.tb.root.oka-citado,.tb.ego.oka-pleno,.tb.ego.oka-citado{background:var(--path-bg);border:2px solid var(--path);box-shadow:none}
+.tb.root.oka-pleno::after,.tb.ego.oka-pleno::after,.tb.root.oka-citado::after,.tb.ego.oka-citado::after{content:'✓';position:absolute;top:3px;right:6px;color:var(--okl);font-weight:700;font-size:.85rem}
