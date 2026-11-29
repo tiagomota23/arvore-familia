@@ -99,6 +99,15 @@
     }
   }
 
+  async function url(p) {   // URL assinado de uma imagem (visor dos assentos)
+    if (DEMO) return 'export/' + p;
+    if (!signed.has(p)) {
+      const { data } = await sb.storage.from('arvore').createSignedUrl(p, 3600);
+      if (data && data.signedUrl) { signed.set(p, data.signedUrl); setTimeout(() => signed.delete(p), 50 * 60e3); }
+    }
+    return signed.get(p);
+  }
+
   // ---------- respostas do gestor (tabela «respostas»)
   const fmt = ts => { try { return new Date(ts).toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).slice(0, 16); } catch (e) { return ts; } };
   const respostas = {
@@ -221,7 +230,7 @@
     try { await navigator.clipboard.writeText(url); alert('Link copiado.'); } catch (e) { prompt('Copie o link:', url); }
   }
 
-  window.APP = { media, respostas, gestao };
+  window.APP = { media, url, respostas, gestao };
 
   // ---------- arranque
   async function arrancar() {

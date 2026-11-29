@@ -252,10 +252,11 @@ function fbox(f,sub){
   if(f.desc)det.push(`<div class="box">${esc(f.desc)}</div>`);
   if(f.anot)for(const a of f.anot) if(a.t!==f.desc) det.push(`<div class="item">${pill(a.s)}<div>${esc(a.t)} <span class="mono muted">${esc(a.o)}</span></div></div>`);
   if(f.fontes)det.push(`<div class="kv"><b>Fontes:</b><ul>${f.fontes.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`);
+  k.push(fxList(f));
   if(det.length)k.push(`<details><summary>Descrição, fontes e anotações</summary><div class="items">${det.join('')}</div></details>`);
   k.push(`<div class="mono muted">${esc(f.origem||'')}${f.item_id?' · item '+esc(f.item_id):''}</div>`);
   const lab=sub===undefined?f.tipo:sub;
-  return `<div class="fact${lab?'':' nt'}">${lab?`<div class="ft">${esc(lab)}</div>`:''}<div class="fd">${k.join('')}</div><div>${pill(f.estado_mh)}</div></div>`;
+  return `<div class="fact${lab?'':' nt'}">${lab?`<div class="ft${f.ok_assento?' ok':''}"${f.ok_assento?` title="${esc('Confirmado por assento — '+f.ok_assento)}"`:''}>${esc(lab)}</div>`:''}<div class="fd">${k.join('')}</div><div>${pill(f.estado_mh)}</div></div>`;
 }
 function fgroups(fs){
   if(!fs.length)return '<span class="muted">Sem factos.</span>';
@@ -265,9 +266,10 @@ function fgroups(fs){
     const key='fg:'+g, closed=key in CLOSED?CLOSED[key]:false;
     const cnt={};for(const f of L)if(f.estado_mh&&f.estado_mh!=='no_mh')cnt[f.estado_mh]=(cnt[f.estado_mh]||0)+1;
     const pp=Object.entries(cnt).map(([k,n])=>`<span class="pill s-${k}">${n} ${LBL[k]||k}</span>`).join('');
-    out.push(`<details class="fg" data-k="${esc(key)}" ${closed?'':'open'}><summary>${esc(g)} <span class="n">${L.length}</span>${pp}</summary><div class="facts">${L.map(f=>fbox(f,f._sub||'')).join('')}</div></details>`);
+    const okg=L.find(f=>f.ok_assento);
+    out.push(`<details class="fg" data-k="${esc(key)}" ${closed?'':'open'}><summary${okg?` class="ok" title="${esc('Confirmado por assento — '+okg.ok_assento)}"`:''}>${esc(g)} <span class="n">${L.length}</span>${pp}</summary><div class="facts">${L.map(f=>fbox(f,f._sub||'')).join('')}</div></details>`);
   }
-  return `<div class="fgbar"><button class="linkbtn" data-fg="1">Abrir todos</button><button class="linkbtn" data-fg="0">Fechar todos</button></div>`+out.join('');
+  return `<div class="fgbar"><button class="linkbtn" data-fg="1">Abrir todos</button><button class="linkbtn" data-fg="0">Fechar todos</button></div><div class="oklg"><span><i class="ll"></i>título a verde ✓ = facto confirmado por assento (com imagem)</span></div>`+out.join('');
 }
 function bindFg(root){
   root.querySelectorAll('details.fg').forEach(d=>d.addEventListener('toggle',()=>{CLOSED[d.dataset.k]=!d.open;try{localStorage.setItem('arv-fechadas',JSON.stringify(CLOSED))}catch(e){}}));
@@ -473,7 +475,8 @@ function tbox(id,cls,tk){
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   // foto de perfil: miniatura fixa à esquerda (32×40), só quando existe; imagem privada preenchida por APP.media
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${ft?' hasft':''} sx-${esc(q.s||'')}"${k}>${ft}<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(q.pr||'')}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}</div>`;
+  const ok=q.ok_assento?` oka-${q.ok_assento}`:'',okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
+  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${ft}<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(q.pr||'')}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 // irmã/irmãs só quando todos os irmãos mostrados são do sexo feminino (Tiago, 22/11)
@@ -568,6 +571,7 @@ function renderTree(){
   const gl=fl.length?[...around('fil'),...(ng?['LBL',...around('net')]:[])]:[];
   const nXf=rdB('fil').length,nXn=rdB('net').length,kids=gl.map((L,ri)=>{const r=ri+1;return L==='fil'?rdB('fil').map((h,k)=>`<div class="tunit" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>{const Sx=kCj(c).map((s,j)=>tbox(s,'',`c${i}s${j}`)),lf=lsp(c);return `<div class="tunit" style="grid-row:${r};grid-column:${i+1}">${lf?Sx[0]:''}${tbox(c,'',`c${i}`)}${Sx.slice(lf?1:0).join('')}</div>`}).join(''):L==='LBL'?`<div class="tlab" style="grid-row:${r}">Netos (${ng})</div>`:L==='net'?rdB('net').map((h,k)=>`<div class="tgk" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>`<div class="tgk" style="grid-row:${r};grid-column:${i+1}">${kFl(c).map((g,j)=>tbox(g,'',`g${i}_${j}`)).join('')}</div>`).join(''):bandH(L,`grid-row:${r};grid-column:1/-1`)}).join('');
   $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="muted">Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a pessoa base no centro da árvore">⚓ ancorar na pessoa base (${esc(egoNome())})</button> `:' Âncora: a pessoa base.'} A âncora é só o centro desta árvore; o âmbito, a geração e o ramo vêm da pessoa base (${esc(egoNome())}).</div></div>
+   <div class="oklg" aria-label="Legenda"><span><i class="lp"></i>confirmado por assento (facto vital)</span><span><i class="lc"></i>citado num assento</span><span><i class="ll"></i>ligação confirmada por assento</span><span class="muted">— passe o rato para ver a referência</span></div>
    <div class="tree"><div class="tin${upMore.length?' mup':''}${dnMore.length?' mdn':''}" id="tin"><svg id="tsvg" aria-hidden="true"></svg>${up}${ancPre}
    <div class="tgrp"><div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>i%2?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>i%2?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
    <div class="tgrp"><div class="tlab">Filhos (${fl.length})</div>${fl.length?`<div class="tkids" style="grid-template-columns:repeat(${fl.length+Math.max(nXf,nXn)},auto)">${kids}</div>`:'<span class="muted">—</span>'}</div></div></div>`;
@@ -686,17 +690,21 @@ function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;ti
 function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const svg=tin.querySelector('#tsvg');if(!svg||!tin.isConnected)return;
   const O=tin.getBoundingClientRect();
-  const R=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);if(!e)return null;const r=e.getBoundingClientRect();return {l:r.left-O.left,r:r.right-O.left,t:r.top-O.top,b:r.bottom-O.top,cx:(r.left+r.right)/2-O.left,cy:(r.top+r.bottom)/2-O.top,el:e}};
-  const P=[],C=[];
+  const R=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);if(!e)return null;const r=e.getBoundingClientRect();return {l:r.left-O.left,r:r.right-O.left,t:r.top-O.top,b:r.bottom-O.top,cx:(r.left+r.right)/2-O.left,cy:(r.top+r.bottom)/2-O.top,el:e,pid:e.dataset.pid}};
+  const P=[],C=[],G=[];   // G: troços confirmados por assento [d, classe, dica]
+  const okPa=(ch,pa)=>ch&&pa&&BY[ch.pid]?.ok_pais?.[String(pa.pid)];
+  const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
+  const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
   const my=(a,b)=>(Math.max(a.t,b.t)+Math.min(a.b,b.b))/2;   // altura comum às duas caixas: o traço entre cônjuges é sempre horizontal
   const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;
     const y=ch.t-11;
     if(ps.length===2&&ps[0].r<ps[1].l){const ym=my(ps[0],ps[1]),m=(ps[0].r+ps[1].l)/2;   // casal: traço horizontal entre os dois e a linha do filho sai do meio
-      C.push(`M${ps[0].r},${ym}H${ps[1].l}`);P.push(`M${m},${ym}V${y}`,`M${Math.min(m,ch.cx)},${y}H${Math.max(m,ch.cx)}`,`M${ch.cx},${y}V${ch.t}`);return}
+      push(`M${ps[0].r},${ym}H${ps[1].l}`,C,okCj(ps[0],ps[1]),'okcj');const k=okPa(ch,ps[0])&&okPa(ch,ps[1])?okPa(ch,ps[0]):'';
+      push(`M${m},${ym}V${y}M${Math.min(m,ch.cx)},${y}H${Math.max(m,ch.cx)}M${ch.cx},${y}V${ch.t}`,P,k);return}
     const xs=ps.map(p=>p.cx).concat([ch.cx]);
-    for(const p of ps)P.push(`M${p.cx},${p.b}V${y}`);
-    P.push(`M${Math.min(...xs)},${y}H${Math.max(...xs)}`,`M${ch.cx},${y}V${ch.t}`)};
+    for(const p of ps)push(`M${p.cx},${p.b}V${y}`,P,okPa(ch,p));
+    push(`M${Math.min(...xs)},${y}H${Math.max(...xs)}M${ch.cx},${y}V${ch.t}`,P,ps.some(p=>okPa(ch,p))?ps.map(p=>okPa(ch,p)).find(Boolean):'')};
   rows.forEach((r,k)=>{for(let j=0;j<r.length;j+=2){const ch=R(k?`a${k-1}_${j>>1}`:'r');fam([R(`a${k}_${j}`),R(`a${k}_${j+1}`)],ch)}});
   // um só filho (ou neto) de um casal: fica centrado por baixo do meio do casal (Tiago, 22/11)
   tin.querySelectorAll('[data-ctr]').forEach(e=>{e.style.transform='';e.removeAttribute('data-ctr')});
@@ -711,23 +719,25 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
       sh(cell,dx)})}
   // casamento da âncora: traço entre os cônjuges
   const rt=R('r');
-  for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=i<2?rt:R(`s${i-2}`);if(s&&inn)C.push(i%2?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`)}   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
+  for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=i<2?rt:R(`s${i-2}`);if(s&&inn)push(i%2?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`,C,okCj(rt,s),'okcj')}   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
   // filhos: descem do meio do traço entre a pessoa e o cônjuge de quem são filhos (ou da pessoa, se o outro progenitor não é um cônjuge mostrado)
   if(rt&&fl.length){for(const g of [...new Set(fg||[])]){
     const ks=fl.map((c,i)=>fg[i]===g?R(`c${i}`):null).filter(Boolean);if(!ks.length)continue;
     let x0=rt.cx,y0=rt.b;
     if(g){const sp=R(g),n=+g.slice(1),inn=n<2?rt:R(`s${n-2}`);if(sp&&inn){const dir=sp.cx>inn.cx;x0=((dir?inn.r:sp.r)+(dir?sp.l:inn.l))/2;y0=my(sp,inn)}}
     const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]);
-    P.push(`M${x0},${y0}V${y}`,`M${Math.min(...xs)},${y}H${Math.max(...xs)}`);for(const k of ks)P.push(`M${k.cx},${y}V${k.t}`)}}
+    const sp0=g?R(g):null,okk=k=>okPa(k,rt)&&(!sp0||okPa(k,sp0))?okPa(k,rt):'';
+    push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
   // casamentos dos filhos e netos: descem do meio de cada casal
   fl.forEach(([ns,ng,lf],i)=>{const ck=R(`c${i}`);if(!ck)return;
     for(let j=0;j<ns;j++){const s=R(`c${i}s${j}`);if(!s)continue;
-      if(j===0&&lf){C.push(`M${s.r},${my(s,ck)}H${ck.l}`);continue}   // 1.º cônjuge com pais conhecidos: fica à esquerda, para se ver a linha até aos pais
-      const prev=j>(lf?1:0)?R(`c${i}s${j-1}`):ck;if(prev)C.push(`M${prev.r},${my(prev,s)}H${s.l}`)}
+      if(j===0&&lf){push(`M${s.r},${my(s,ck)}H${ck.l}`,C,okCj(ck,s),'okcj');continue}   // 1.º cônjuge com pais conhecidos: fica à esquerda, para se ver a linha até aos pais
+      const prev=j>(lf?1:0)?R(`c${i}s${j-1}`):ck;if(prev)push(`M${prev.r},${my(prev,s)}H${s.l}`,C,okCj(ck,s),'okcj')}
     const gs=[];for(let j=0;j<ng;j++){const g=R(`g${i}_${j}`);if(g)gs.push(g)}
     if(!gs.length)return;
     const s0=ns?R(`c${i}s0`):null,x0=s0?(lf?(s0.r+ck.l)/2:(ck.r+s0.l)/2):ck.cx,y0=s0?my(ck,s0):ck.b,y=Math.min(...gs.map(g=>g.t))-11,xs=gs.map(g=>g.cx).concat([x0]);
-    P.push(`M${x0},${y0}V${y}`,`M${Math.min(...xs)},${y}H${Math.max(...xs)}`);for(const g of gs)P.push(`M${g.cx},${y}V${g.t}`)});
+    const okg=g=>okPa(g,ck)?okPa(g,ck):'';
+    push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,gs.every(okg)?okg(gs[0]):'');for(const g of gs)push(`M${g.cx},${y}V${g.t}`,P,okg(g))});
   // caminho até à pessoa base: troços a vermelho por cima das linhas normais
   // níveis expandidos: pais por cima / filhos por baixo da pessoa
   for(const g of tin._xg||[]){const f=R(g.fromTk);if(!f)continue;if(g.kind==='as')fam(g.ids.map(y=>R('x_'+y)),f);else g.ids.forEach(y=>fam([f],R('x_'+y)))}
@@ -740,7 +750,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   for(const [tk,id,ou,ex,on] of dsb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${b.cx}px;top:${b.b+8}px;transform:translateX(-50%)" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">▼ ${ou?'outros ':''}descendentes</button>`)}
   for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">▲ ascendentes</button>`)}
   svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.scrollHeight);
-  svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+'';
+  svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t])=>`<path class="${c}" d="${d}"><title>${esc('Confirmado por assento — '+t)}</title></path>`).join('');
   tin.querySelectorAll('.tmbtn').forEach(e=>e.remove());tin.insertAdjacentHTML('beforeend',BT.join(''));
   {const o=tin.querySelector('.sibrow');if(o){const b=tin.querySelector(`.tm-${o.dataset.kind||'sib'}[data-tk="${o.dataset.tk}"]`);if(b)b.classList.add('on')}}
   for(const q of tin._path||[]){const b=tin.querySelector(`.tm-${q.kind}[data-tk="${q.tk}"]`);if(b&&!b.classList.contains('tm-path')){b.classList.add('tm-path');b.title+=' — caminho até à pessoa base'}}
@@ -806,7 +816,7 @@ function notaveis(p){
 }
 function show(p){
   if(!p){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
-  CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
+  FXP=p;CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
   H.push(`<div class="sec"><div class="meta g-only"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:p.mh_id?'id MyHeritage '+p.mh_id+' (criada a partir de '+esc(p.id)+')':'por criar no MyHeritage'}</span>${p.mh_id&&BY[p.mh_id]&&BY[p.mh_id]!==p?pl(p.mh_id,'mesma pessoa, vinda do GEDCOM'):''}${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>
    <div class="hd">${fotoBox(p)}<div class="hdt">${p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}</h2>${notaveis(p)}${!GESTOR?'':ancA()===p.id?'<button class="anc-btn" disabled>⚓ Árvore ancorada nesta pessoa</button>':`<button class="anc-btn" data-anc="${esc(p.id)}">⚓ Ancorar árvore aqui</button>`}</div></div>
@@ -855,3 +865,46 @@ function show(p){
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
   if(window.innerWidth<=820)$('#main').scrollIntoView({block:'start'});
 }
+
+// ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
+let FXP=null;
+function fxList(f){
+  if(!f.fx||!f.fx.length)return '';
+  const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento',gedcom:'GEDCOM','outra árvore':'outra árvore',outra:'outra'};
+  return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${f.fx.map(x=>{
+    const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
+    const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
+    const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}
+      ${x.img?` <button class="linkbtn" data-lb="${esc(x.img)}" data-box="${esc(JSON.stringify(x.box||e&&e.box||null))}" data-cap="${esc((x.titulo||'')+(x.ref?' · '+x.ref:''))}">ver imagem do assento</button>`:''}
+      ${x.excerto?`<div class="trans">${bold(x.excerto)}</div>`:''}
+      ${e&&e.trans&&e.trans.length>(x.excerto||'').length+20?`<details><summary>ver transcrição completa</summary><div class="trans">${bold(e.trans)}</div></details>`:''}</div>`}).join('')}</div>`;
+}
+const LB={s:1,x:0,y:0};
+function lbOpen(src,box,cap){
+  let el=document.getElementById('lb');
+  if(!el){el=document.createElement('div');el.id='lb';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Imagem do assento');
+    el.innerHTML='<div class="lbv"><div class="lbw"><img alt=""><div class="mark" hidden></div></div></div><div class="lbbar"><button data-z="1.25" aria-label="Aumentar">+</button><button data-z="0.8" aria-label="Diminuir">−</button><button data-z="0" aria-label="Ajustar ao ecrã">⟲</button><button data-x="1" aria-label="Fechar">×</button></div><div class="lbcap"></div>';
+    document.body.appendChild(el);
+    const v=el.querySelector('.lbv'),w=el.querySelector('.lbw');let d=null;
+    const ap=()=>{w.style.transform=`translate(${LB.x}px,${LB.y}px) scale(${LB.s})`};LB.ap=ap;
+    const zoom=(k,cx,cy)=>{const r=v.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;const ns=Math.min(12,Math.max(.1,LB.s*k));LB.x=cx-(cx-LB.x)*ns/LB.s;LB.y=cy-(cy-LB.y)*ns/LB.s;LB.s=ns;ap()};
+    v.addEventListener('wheel',ev=>{ev.preventDefault();const r=v.getBoundingClientRect();zoom(ev.deltaY<0?1.15:1/1.15,ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
+    v.addEventListener('pointerdown',ev=>{d={x:ev.clientX-LB.x,y:ev.clientY-LB.y};v.classList.add('drag');v.setPointerCapture(ev.pointerId)});
+    v.addEventListener('pointermove',ev=>{if(!d)return;LB.x=ev.clientX-d.x;LB.y=ev.clientY-d.y;ap()});
+    v.addEventListener('pointerup',()=>{d=null;v.classList.remove('drag')});
+    v.addEventListener('dblclick',ev=>{const r=v.getBoundingClientRect();zoom(2,ev.clientX-r.left,ev.clientY-r.top)});
+    el.querySelector('.lbbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x)return lbClose();const z=+b.dataset.z;z?zoom(z):LB.fit()});
+    document.addEventListener('keydown',ev=>{if(!el.classList.contains('on'))return;if(ev.key==='Escape')lbClose();if(ev.key==='+'||ev.key==='=')zoom(1.25);if(ev.key==='-')zoom(.8)});
+  }
+  const img=el.querySelector('img'),mk=el.querySelector('.mark'),v=el.querySelector('.lbv');
+  el.querySelector('.lbcap').textContent=cap||'';
+  LB.fit=()=>{const r=v.getBoundingClientRect(),iw=img.naturalWidth||1,ih=img.naturalHeight||1;LB.s=Math.min(r.width/iw,r.height/ih)*.96;LB.x=(r.width-iw*LB.s)/2;LB.y=(r.height-ih*LB.s)/2;LB.ap()};
+  img.onload=()=>{if(box&&box.length===4){mk.hidden=false;Object.assign(mk.style,{left:box[0]*100+'%',top:box[1]*100+'%',width:(box[2]-box[0])*100+'%',height:(box[3]-box[1])*100+'%'})}else mk.hidden=true;LB.fit()};
+  img.src=src;img.alt=cap||'Imagem do assento';
+  el.classList.add('on');LB.prev=document.activeElement;el.querySelector('[data-x]').focus();
+}
+function lbClose(){const el=document.getElementById('lb');if(el)el.classList.remove('on');if(LB.prev&&LB.prev.focus)LB.prev.focus()}
+// imagens privadas: o visor pede o URL assinado ao app.js
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-lb]');if(!b)return;ev.preventDefault();let box=null;try{box=JSON.parse(b.dataset.box||'null')}catch(e){}
+  window.APP.url('img/'+b.dataset.lb).then(u=>{if(u)lbOpen(u,box,b.dataset.cap)})});

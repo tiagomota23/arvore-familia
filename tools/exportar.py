@@ -20,7 +20,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 ARVORE = Path.home() / 'Library/CloudStorage/OneDrive-Personal/Família/MyHeritage/Correspondências/arvore'
 
 # ---------- camada «familia»
-FACTO_OK = ('tipo', 'data', 'local', 'valor', 'morada', 'padrinhos', 'celebrante', 'testemunhas', 'causa', 'cotas', 'imagens_assento', 'desc', 'fontes', 'fl', 'cit')
+FACTO_OK = ('tipo', 'data', 'local', 'valor', 'morada', 'padrinhos', 'celebrante', 'testemunhas', 'causa', 'cotas', 'imagens_assento', 'desc', 'fontes', 'fl', 'cit', 'fx', 'ok_assento')
 FACTO_FORA = {'por_validar', 'por_decidir', 'rejeitado', 'substituida'}  # ainda não aceites ou já anulados
 
 def factos(L):
@@ -34,13 +34,13 @@ def familia(d):
     for p in d['pessoas']:
         if p['id'] not in vivos:
             continue
-        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id')}
+        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'ok_assento', 'ok_ref', 'ok_pais')}
         q['cf'] = [{k: c.get(k) for k in ('f', 'p', 'a', 'b', 'g')} for c in p.get('cf') or []]   # «Confirmado por N assentos» (Arquiteto 26/11)
         q.update(e='', o='', cnt={}, cr={}, cri=[], q=[], ex=[], h=[], ni=[], fi=[], gd=[], ge='', im=[], del_=None, sl=0, nc=p.get('nc', False), cd=False, pc=False)
         q['del'] = q.pop('del_')
         q['nv'] = [{'v': x.get('v'), 't': x.get('t')} for x in p.get('nv') or []]
         q['f'] = factos(p.get('f'))
-        q['fm'] = [{'c': m['c'], 'f': factos(m.get('f'))} for m in p.get('fm') or [] if m.get('c') in vivos or m.get('c') is None]
+        q['fm'] = [{'c': m['c'], 'f': factos(m.get('f')), 'ok_assento': m.get('ok_assento')} for m in p.get('fm') or [] if m.get('c') in vivos or m.get('c') is None]
         q['pa'], q['cj'], q['fl'], q['ir'] = ok(p.get('pa')), ok(p.get('cj')), ok(p.get('fl')), ok(p.get('ir'))
         q['ln'] = [x for x in p.get('ln') or [] if x[0] in vivos]
         # só as decisões que mudam o que se mostra: «notável» e prefixo do nome (aprovadas)

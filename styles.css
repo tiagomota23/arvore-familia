@@ -1,14 +1,14 @@
 /* Layout: registo de arquivo — barra de contadores, coluna de índice à esquerda, ficha da pessoa à direita (empilha no telemóvel) */
 :root{
-  --bg:#f3f5f4; --panel:#ffffff; --ink:#1d2622; --muted:#5d6b65; --line:#d8dfdb; --accent:#23614a; --accent-soft:#e1ede7; --path:#1f5f8b; --path-bg:#dcebf7;
+  --bg:#f3f5f4; --panel:#ffffff; --ink:#1d2622; --muted:#5d6b65; --line:#d8dfdb; --accent:#23614a; --accent-soft:#e1ede7; --path:#1f5f8b; --path-bg:#dcebf7; --okl:#14934c; --okfill:#dff1e5;
   --ok:#2f7a4f; --ok-bg:#e3f1e8; --todo:#9a5b00; --todo-bg:#fbefd9; --ask:#6b3fa0; --ask-bg:#efe6f8; --diff:#b23a2e; --diff-bg:#f9e3df; --val:#1f5f8b; --val-bg:#e2eef7; --male:#1d5fa8; --female:#b8336a;
   --f-display:"Literata", Georgia, "Times New Roman", serif; --f-body:"IBM Plex Sans", system-ui, -apple-system, sans-serif; --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --path:#8cc3ec; --path-bg:#1b3247;
+  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --path:#8cc3ec; --path-bg:#1b3247; --okl:#5fd38d; --okfill:#183a27;
   --ok:#79c995; --ok-bg:#1b3125; --todo:#f0b65a; --todo-bg:#3a2c12; --ask:#c5a3ef; --ask-bg:#2d2240; --diff:#f08a7e; --diff-bg:#3d1f1b; --val:#8cc3ec; --val-bg:#1b2c3b; --male:#7fb2ee; --female:#f08ab6; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --path:#8cc3ec; --path-bg:#1b3247;
+  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --path:#8cc3ec; --path-bg:#1b3247; --okl:#5fd38d; --okfill:#183a27;
   --ok:#79c995; --ok-bg:#1b3125; --todo:#f0b65a; --todo-bg:#3a2c12; --ask:#c5a3ef; --ask-bg:#2d2240; --diff:#f08a7e; --diff-bg:#3d1f1b; --val:#8cc3ec; --val-bg:#1b2c3b; --male:#7fb2ee; --female:#f08ab6; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 32px}
@@ -187,3 +187,32 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .foto small{font-family:var(--f-body);font-size:.62rem;text-align:center;padding:0 4px}
 .empty{padding:40px 0;text-align:center;color:var(--muted)}
 @media (prefers-reduced-motion:no-preference){.row,.pl{transition:background .12s,border-color .12s}}
+/* fontes por facto + visor de imagens (pedido do Tiago 29/11; a Webapp replica) */
+.fxl{margin:6px 0 2px;display:grid;gap:6px}
+.fxi{border-left:3px solid var(--line);padding:2px 0 2px 8px;min-width:0}
+.fxi.fx-assento{border-left-color:var(--ok)}.fxi.fx-oral{border-left-color:var(--todo)}.fxi.fx-geneall{border-left-color:var(--ask)}.fxi.fx-documento{border-left-color:var(--path)}
+.fxt{display:inline-block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;border-radius:4px;padding:0 5px;margin-right:4px;background:var(--accent-soft);color:var(--ink)}
+.fx-assento .fxt{background:var(--ok-bg);color:var(--ok)}.fx-oral .fxt{background:var(--todo-bg);color:var(--todo)}.fx-geneall .fxt{background:var(--ask-bg);color:var(--ask)}.fx-documento .fxt{background:var(--path-bg);color:var(--path)}
+.fxi .trans{margin-top:4px;max-height:16em;overflow:auto}
+.fxi details>summary{cursor:pointer;color:var(--accent);font-size:.82rem}
+#lb{position:fixed;inset:0;z-index:1000;background:rgba(10,14,12,.92);display:none;touch-action:none}
+#lb.on{display:block}
+#lb .lbv{position:absolute;inset:0;overflow:hidden;cursor:grab}
+#lb .lbv.drag{cursor:grabbing}
+#lb .lbw{position:absolute;left:0;top:0;transform-origin:0 0}
+#lb .lbw img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+#lb .lbw .mark{position:absolute;border:2px solid #f0b65a;background:rgba(240,182,90,.12);pointer-events:none}
+#lb .lbbar{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2}
+#lb .lbbar button{font:inherit;min-width:40px;height:40px;border-radius:8px;border:1px solid #556;background:#1d2622;color:#fff;cursor:pointer}
+#lb .lbcap{position:absolute;left:12px;bottom:10px;right:12px;color:#dfe;font-size:.8rem;text-shadow:0 1px 2px #000;pointer-events:none}
+/* verde = confirmado por assento (pedido do Tiago 29/11; a Webapp replica) */
+.tb.oka-pleno{background:var(--okfill);border-color:var(--okl);box-shadow:inset 0 0 0 1px var(--okl)}
+.tb.oka-citado{border:2px solid var(--okl)}
+.tin>svg path.cj{stroke:var(--muted);opacity:.9}   /* casal sem confirmação: cinzento (o verde fica só para o que um assento confirma) */
+.tin>svg path.ok{stroke:var(--okl);stroke-width:2.6;opacity:1}
+.tin>svg path.okcj{stroke:var(--okl);stroke-width:3;opacity:1}
+.oklg{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.78rem;color:var(--muted);margin:6px 0}
+.oklg i{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.oklg .lp{background:var(--okfill);border:2px solid var(--okl)}.oklg .lc{border:2px solid var(--okl)}.oklg .ll{height:0;border-top:3px solid var(--okl);border-radius:0}
+.fact .ft.ok,.fg>summary.ok{color:var(--okl)}
+.fact .ft.ok::after{content:" ✓";font-weight:700}
