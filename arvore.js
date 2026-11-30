@@ -330,7 +330,15 @@ function egoKin(ego){
   for(const sp of kCj(ego)){const nm=egoNome();for(const [i,[a,b]] of kBlood(sp)){if(out.has(i))continue;const sx=BY[i].s||'';
     out.set(i,{pr:(a===1&&b===0)?oa(sx,'sogro','sogra'):(a===0&&b===0)?'cônjuge':`${klabel(a,b,sx)} ${oa(BY[sp].s,'do','da')} cônjuge (${curto(BY[sp].n)})`,g:a-b})}}
   // afinidade: cônjuges de pessoas já rotuladas
-  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id)){const q=out.get(s);if(q&&q.pr){out.set(p.id,{pr:q.pr==='o próprio'?'cônjuge':`cônjuge de ${q.pr} (${BY[s].n})`,g:q.g,af:1});break}}}
+  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id)){const q=out.get(s);if(q&&q.pr){out.set(p.id,{pr:q.pr==='o próprio'?'cônjuge':`cônjuge ${oa(BY[s].s,'do','da')} ${q.pr} ${curto(BY[s].n)}`,g:q.g,af:1});break}}}
+  // protegido/a (relação «outros», Tiago 30/11): «protegido dos pais», «protegida dos avós», ou «protegido de X (pai) e Y (…)»
+  {const PL={'pai':'pais','mãe':'pais','avô':'avós','avó':'avós','bisavô':'bisavós','bisavó':'bisavós','tio':'tios','tia':'tios','sogro':'sogros','sogra':'sogros'};
+   for(const p of D.pessoas){if(out.has(p.id)||!p.ro)continue;const rs=p.ro.filter(r=>/ de$/.test(r.rel));if(!rs.length)continue;const role=rs[0].rel.replace(/ de$/,''),prs=rs.map(r=>out.get(r.id)?.pr||'');
+     const pl=[...new Set(prs.map(x=>PL[(x.split(' ')[0])]||''))];let t;
+     if(prs.length===2&&pl.length===1&&pl[0])t=`${role} dos ${pl[0]}${/ (paterno|paterna|materno|materna)/.test(prs[0])?' '+(/patern/.test(prs[0])?'paternos':'maternos'):''}`;
+     else if(prs.length&&prs.every(x=>x==='o próprio'||x==='cônjuge'))t=`${role} do casal`;
+     else t=`${role} de ${rs.map((r,i)=>curto(BY[r.id]?.n||'')+(prs[i]?` (${prs[i]})`:'')).join(' e ')}`;
+     out.set(p.id,{pr:t,g:null,ro:1})}}
   // (em empate a linha prefere pais/filhos às ligações abreviadas)
   // ligação indireta: pessoa rotulada mais próxima (pais/filhos/cônjuges), por BFS a partir de todas as rotuladas
   const seen=new Map();let fr=[];for(const [i,q] of out){if(!q.ind){seen.set(i,[i,0]);fr.push(i)}}
@@ -476,61 +484,91 @@ function boldPessoa(txt,p,main,what){
   let out='',pos=0;for(const [i,j] of spans){out+=esc(txt.slice(pos,i))+'<b>'+esc(txt.slice(i,j))+'</b>';pos=j}
   return out+esc(txt.slice(pos));
 }
+let NPX={},_NCF=null;   // webapp: os nomes curtos vêm nos dados (q.npx, exportar.py)
+function nomeCx(q){const nz=w=>String(w).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z']/g,'');
+  if(!_NCF){const SN={},GV={};for(const p of D.pessoas){for(const w of String(p.sn||'').split(/\s+/))if(w)SN[nz(w)]=(SN[nz(w)]||0)+1;const g=String(p.gv||'').trim().split(/\s+/).filter(Boolean);for(const w of g)GV[nz(w)]=(GV[nz(w)]||0)+1;
+    const ws=String(p.n||'').trim().split(/\s+/);if(g.length&&g.every((w,i)=>ws[i]&&nz(ws[i])===nz(w)))for(const w of ws.slice(g.length))if(!['de','da','do','dos','das','e'].includes(nz(w)))SN[nz(w)]=(SN[nz(w)]||0)+1}_NCF={SN,GV,c:new Map()}}
+  if(_NCF.c.has(q.id))return _NCF.c.get(q.id);
+  const {SN,GV}=_NCF,PART=new Set(['de','da','do','dos','das','d','e',"d'",'ou','y','del']),PRE=/^(D\.|Dom|Dona|Frei|Fr\.|Soror|Sor\.)$/i,dado=k=>(GV[k]||0)>(SN[k]||0);
+  const x=q.npx||NPX[String(q.id)]||(q.mh?NPX[String(q.mh)]:'');if(x){_NCF.c.set(q.id,x);return x}
+  const ws=String(q.n||'').replace(/\s*\([^)]*\)/g,'').trim().split(/\s+/).filter(Boolean),pre=[];while(ws.length>1&&PRE.test(ws[0]))pre.push(ws.shift());
+  let out=[];const gv=[];for(const w of String(q.gv||'').replace(/\s*\([^)]*\)/g,'').trim().split(/\s+/)){if(!w||PRE.test(w))continue;if(PART.has(nz(w))||/^d['’]/i.test(w))break;gv.push(w)}   /* GIVN «Virgínia dos Ramos» → «Virgínia» */
+  if(ws.length===2&&!/[,;]/.test(ws[0])){const pw=new Set((typeof kPa==='function'?kPa(q.id):[]).flatMap(i=>String(BY[i]?.n||'').split(/\s+/).slice(1)).map(nz));if(!pw.has(nz(ws[1]))&&!PART.has(nz(ws[1]))&&dado(nz(ws[1]))){out=ws.slice()}}   /* 2.ª palavra mais vezes nome próprio do que apelido (Maria, Joaquina); exceções no ficheiro */
+  if(!out.length){let i=0;if(gv.length&&gv.every((w,j)=>ws[j]&&nz(ws[j])===nz(w))){out=gv.slice(0,3);i=gv.length}
+    for(;i<ws.length&&out.length<3;i++){const w=ws[i],k=nz(w);if(PART.has(k)||/^d['’]/i.test(w))break;if(out.length&&!dado(k)&&!(i>0&&!gv.length&&!(SN[k]||0)&&(GV[k]||0)))break;out.push(w.replace(/[,;]$/,''));if(/[,;]$/.test(w))break}}
+  // nomes de devoção mariana (Tiago 30/11): «Maria de Fátima», «Maria do Céu», «Ana Maria das Dores» contam como nome próprio completo
+  {const MAR=new Set(['fatima','conceicao','carmo','rosario','graca','gracas','luz','dores','anjos','ceu','gloria','lurdes','lourdes','piedade','assuncao','encarnacao','socorro','purificacao','neves','nazare','saudade','natividade','ascensao','visitacao','esperanca','paz','penha','guia','salvacao','soledade','remedios','merces','expectacao','anunciacao','apresentacao']);
+   if(out.some(w=>nz(w)==='maria')){const j=ws.findIndex((w,i)=>i>=out.length-1&&nz(w)===nz(out[out.length-1]))+1;if(j>0&&['de','da','do','das','dos'].includes(nz(ws[j]||''))&&MAR.has(nz(ws[j+1]||'')))out.push(ws[j],ws[j+1])}}
+  const r=[...pre,...out].join(' ')||ws[0]||'?';_NCF.c.set(q.id,r);return r}
+let TREE_KIN=null;const prA=q=>(TREE_KIN&&TREE_KIN.get(q.id)?.pr)||q.pr||'';   /* parentesco relativo à âncora (Tiago 30/11) */
 function tbox(id,cls,tk){
   const q=id!==undefined&&id!==null?BY[id]:null;
   const k=tk?` data-tk="${tk}"`:'';
   if(!q)return `<div class="tb empty"${k}>—</div>`;
-  // foto de perfil: miniatura fixa à esquerda (32×40), só quando existe; imagem privada preenchida por APP.media
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
+  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(prA(q))}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
-  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${q.id===ancA()?'<span class="tba cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}${ft}<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(q.pr||'')}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}</div>`;
+  const n1=`<span class="tn1">${esc(nomeCx(q))}</span>`;
+  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?'<span class="tba cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
+let tin0=null;
+// «Vista compacta» (experiência, Tiago 30/11): só o 1.º nome nas caixas; a âncora e uma caixa escolhida ficam expandidas. Só no artifact, por agora.
+let TREE_CX_A=null,TREE_COMPACT=(()=>{try{return localStorage.getItem('arv-compacta2')!=='0'}catch(e){return true}})(),TREE_CXS=new Set();
 // irmã/irmãs só quando todos os irmãos mostrados são do sexo feminino (Tiago, 22/11)
 const irmL=(L,n)=>{const f=L.length>0&&L.every(x=>BY[x]?.s==='F');return n===1?(f?'irmã':'irmão'):(f?'irmãs':'irmãos')};
-// «irmãos»: os irmãos abrem ao lado da pessoa, que fica no mesmo sítio, com as mesmas caixas da árvore, lado a lado; não muda a âncora (Tiago, 22/11; artifact v144)
+// «irmãos»: os irmãos abrem ao lado da pessoa, que fica no mesmo sítio, com as mesmas caixas da árvore, lado a lado; não muda a âncora (Tiago, 22/11)
 function showSibs(id,tk,tin,stay,pick,kind){
   kind=kind||'sib';
   const q=BY[id],bx=tin.querySelector(`[data-tk="${tk}"]`),bt=tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`);if(!q||!bx||!bt)return;
   const rightSide=bt.dataset.side==='r';
   // ordem do mais velho para o mais novo, com dia e mês quando a árvore os tem (nascimento; senão batismo; senão o ano mostrado)
   const yr=x=>{const z=BY[x]||{},F=z.f||[];for(const tp of [['Nascimento'],['Batizado','Batismo']]){const f=F.find(g=>tp.includes(g.tipo)&&/\d{4}/.test(g.data||''));if(f){const m=/(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{1,2})\/(\d{4})|(\d{4})/.exec(f.data);return m[3]?+m[3]*10000+m[2]*100+ +m[1]:m[5]?+m[5]*10000+m[4]*100:+m[6]*10000}}const m=/\d{4}/.exec(z.nb||'');return m?+m[0]*10000:99999999};
-  const L=kind==='cj'?[...((tin._cjl||{})[tk]||[])]:kind==='as'?[...((tin._asl||{})[tk]||[])]:kind==='ds'?[...((tin._dsl||{})[tk]||[])].sort((a,b)=>yr(a)-yr(b)):[...(q.ir||[]).filter(kOk)].sort((a,b)=>yr(a)-yr(b));
+  const L=kind==='ro'?[...((tin._rol||{})[tk]||[])]:kind==='cj'?[...((tin._cjl||{})[tk]||[])]:kind==='as'?[...((tin._asl||{})[tk]||[])]:kind==='ds'?[...((tin._dsl||{})[tk]||[])].sort((a,b)=>yr(a)-yr(b)):[...((tin._sbl||{})[tk]||(q.ir||[]).filter(kOk))].sort((a,b)=>yr(a)-yr(b));
   const old=tin.querySelector('.sibrow'),again=old&&old.dataset.tk===tk&&old.dataset.kind===kind;
   tin.querySelectorAll('.sibrow').forEach(e=>e.remove());tin.querySelectorAll('.sibsel').forEach(e=>e.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(e=>e.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}
   if(again||!L.length)return;
   // o próprio botão «irmãos» é a ligação: a faixa abre logo à esquerda dele, à altura da caixa da pessoa
   const el=document.createElement('div');el.className='sibrow';el.dataset.tk=tk;el.dataset.kind=kind;el.style.cssText='left:0;top:0;visibility:hidden';
-  el.innerHTML=`<div class="sibhd"><span>${kind==='as'?'Ascendentes':kind==='ds'?((tin._dso||{})[tk]?'Outros descendentes':'Descendentes'):kind==='cj'?((tin._cjo||{})[tk]?'Outros cônjuges':'Cônjuges'):esc(L.length&&L.every(x=>BY[x]?.s==='F')?'Irmãs':'Irmãos')} de ${esc(q.n)} (${L.length})</span><button type="button" class="sibx" aria-label="Fechar">✕</button></div><div class="sibcols">${L.map(x=>tbox(x,'')).join('')}</div>`;
+  el.innerHTML=`<div class="sibhd"><span>${kind==='ro'?'Outras relações':kind==='as'?'Ascendentes':kind==='ds'?((tin._dso||{})[tk]?'Outros descendentes':'Descendentes'):kind==='cj'?((tin._cjo||{})[tk]?'Outros cônjuges':'Cônjuges'):esc(((tin._sbo||{})[tk]?(L.every(x=>BY[x]?.s==='F')?'Outras ':'Outros '):'')+(L.length&&L.every(x=>BY[x]?.s==='F')?((tin._sbo||{})[tk]?'irmãs':'Irmãs'):((tin._sbo||{})[tk]?'irmãos':'Irmãos')))} de ${esc(q.n)} (${L.length})</span><button type="button" class="sibx" aria-label="Fechar">✕</button></div><div class="sibcols">${L.map(x=>tbox(x,'')).join('')}</div>`;
+  if(kind==='ro'){const rel=(tin._rorel||{})[tk]||{};el.querySelectorAll('.sibcols>.tb').forEach((b,i)=>{const r=rel[String(L[i])];if(r)b.insertAdjacentHTML('beforeend',`<small class="rorel">— ${esc(r)}</small>`)})}   /* protegido/a (Tiago 30/11) */
+  if(kind==='sib'){const P0=kPa(id);el.querySelectorAll('.sibcols>.tb').forEach((b,i)=>{const P1=kPa(L[i]),com=P1.filter(v=>P0.includes(v));if(com.length===1&&(P0.length>1||P1.length>1)){const g=BY[com[0]]?.s,fm=BY[L[i]]?.s==='F';b.insertAdjacentHTML('beforeend',`<small class="rorel">(${fm?'meia-irmã':'meio-irmão'}${g==='M'?', por parte do pai':g==='F'?', por parte da mãe':''})</small>`)}})}   /* meios-irmãos (Tiago 30/11) */
   bx.classList.add('sibsel');bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);
   for(const q of tin._path||[]){if(q.tk===tk&&q.kind===kind){const a=el.querySelector(`[data-anc="${q.id}"]`),t=a&&a.closest('.tb');if(t)t.classList.add('tb-path')}}
-  const f=el.querySelector('.tb'),PAD=14,GAP=6,w0=Math.max(200,[...el.querySelectorAll('.sibcols .tb')].reduce((a,x)=>a+x.getBoundingClientRect().width,0)+(L.length-1)*8+PAD);   // soma das larguras reais (as caixas com foto são mais largas)
-  if(kind==='as'||kind==='ds'){   // as faixas dos ascendentes/descendentes abrem por cima/por baixo do botão
-    el.style.width=w0+'px';const h=el.getBoundingClientRect().height,btn=()=>tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`);
-    let O1=tin.getBoundingClientRect(),bb=btn().getBoundingClientRect(),topY;
-    if(kind==='as'){topY=bb.top-O1.top-GAP-h;
-      if(topY<6){tin.style.paddingTop=Math.ceil(parseFloat(getComputedStyle(tin).paddingTop)+6-topY)+'px';tin._draw&&tin._draw();O1=tin.getBoundingClientRect();bb=btn().getBoundingClientRect();topY=bb.top-O1.top-GAP-h}}
-    else{topY=bb.bottom-O1.top+GAP;const falta=topY+h+6-O1.height;if(falta>0){tin.style.paddingBottom=Math.ceil(parseFloat(getComputedStyle(tin).paddingBottom)+falta)+'px';O1=tin.getBoundingClientRect()}}
-    el.style.left=Math.max(0,bx.getBoundingClientRect().left-O1.left)+'px';el.style.top=topY+'px';el.style.visibility='';
-    try{el.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}
-  }else{
-  const O=tin.getBoundingClientRect(),rbx=(()=>{if(tk!=='r')return bx;let m=bx;tin.querySelectorAll('.tb').forEach(e=>{if(/^s\d+$/.test(e.dataset.tk||'')&&e.getBoundingClientRect().left<m.getBoundingClientRect().left)m=e});return m})(),   // a âncora com cônjuges à esquerda: a faixa abre à esquerda do mais afastado
-    ref=()=>(kind==='cj'||bt.dataset.in==='1'?rbx:bt).getBoundingClientRect(),b0=ref();   // «outros cônjuges»: o botão está dentro da caixa, a faixa abre ao lado da caixa
-  let bl=b0.left-O.left;const defic=rightSide?0:w0-(bl-GAP);
-  if(defic>0){tin.style.paddingLeft=Math.ceil(defic+(tin._padL||0))+'px';tin._draw&&tin._draw();bl=(kind==='cj'||bt.dataset.in==='1'?rbx:tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`)).getBoundingClientRect().left-O.left}   // sem espaço à esquerda: a árvore desloca-se para a direita, redesenha-se e volta a medir o botão
-  const w=w0;   // os irmãos ficam sempre lado a lado, numa só linha
-  el.style.width=w+'px';
-  const e0=el.getBoundingClientRect(),f0=f.getBoundingClientRect(),r=bx.getBoundingClientRect(),O2=tin.getBoundingClientRect();
-  el.style.left=(rightSide?b0.right-O2.left+GAP:bl-GAP-w)+'px';el.style.top=(r.top-O2.top-(f0.top-e0.top))+'px';el.style.visibility='';
-  {const t0=parseFloat(el.style.top);if(t0<4){const dl=Math.ceil(4-t0);tin.style.paddingTop=(parseFloat(getComputedStyle(tin).paddingTop)+dl)+'px';tin._draw&&tin._draw();el.style.top=(t0+dl)+'px'}}   // o cabeçalho da faixa não pode ficar por cima do topo da árvore
-  {const tr=tin.parentElement,a=tr.getBoundingClientRect(),b=el.getBoundingClientRect();if(b.left<a.left+8)tr.scrollLeft-=a.left+8-b.left;else if(b.right>a.right-8)tr.scrollLeft+=b.right-a.right+8}
-  }
+  // janela encostada à caixa, do lado da seta (▶ direita, ◀ esquerda, ▲ cima, ▼ baixo), com bico; vira ou desliza a árvore se não couber; nunca tapa a coluna dos rótulos (Tiago 30/11)
+  const PAD=14,GAP=10,w0=Math.max(200,[...el.querySelectorAll('.sibcols .tb')].reduce((a,x)=>a+x.getBoundingClientRect().width,0)+(L.length-1)*8+PAD);
+  el.style.width=w0+'px';
+  const tr=tin.parentElement,LCW=tin.querySelector('.tlabcol')?(tin.classList.contains('compact')?84:100):0;
+  const place=()=>{const box=tin.querySelector(`[data-tk="${tk}"]`),btn=tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`);if(!box)return;
+    const O=tin.getBoundingClientRect(),B=box.getBoundingClientRect(),T=btn?btn.getBoundingClientRect():B,V=tr.getBoundingClientRect(),vl=V.left+LCW+6,vr=V.right-6;
+    const sideBtn=kind==='as'?'u':kind==='ds'?'d':(btn&&btn.dataset.side==='l'?'l':'r');
+    const narrow=V.width<520;   /* telemóvel: não cabe ao lado */
+    let side=sideBtn,w=w0;el.style.width=w+'px';let h=el.getBoundingClientRect().height;
+    const fits=s=>s==='r'?B.right+GAP>=vl&&B.right+GAP+w<=vr:s==='l'?B.left-GAP-w>=vl&&B.left-GAP<=vr:true;
+    if(narrow&&(side==='r'||side==='l'))side='d';   /* telemóvel: abre sempre por baixo da caixa */
+    if((side==='r'||side==='l')&&!fits(side)){const op=side==='r'?'l':'r';
+      if(fits(op))side=op;
+      else{const room=t=>t==='r'?(tr.scrollWidth-tr.clientWidth-tr.scrollLeft)-((B.right+GAP+w)-vr):tr.scrollLeft-(vl-(B.left-GAP-w));   /* quanto a árvore ainda pode deslizar para esse lado */
+        side=narrow||w>vr-vl?'d':room(side)>=0?side:room(op)>=0?op:'d'}}
+    if((side==='d'||side==='u')&&w>vr-vl){w=Math.max(150,vr-vl);el.style.width=w+'px';h=el.getBoundingClientRect().height}
+    if((side==='d'||side==='u')&&narrow){w=Math.max(150,vr-vl);el.style.width=w+'px';h=el.getBoundingClientRect().height}
+    let x,y;const by=T.top+T.height/2;
+    if(side==='r'){x=B.right+GAP;y=by-22}else if(side==='l'){x=B.left-GAP-w;y=by-22}else if(side==='u'){x=Math.min(Math.max(B.left,vl),vr-w);y=B.top-GAP-h}else{x=Math.min(Math.max(B.left,vl),vr-w);y=B.bottom+GAP}
+    el.style.left=(x-O.left)+'px';el.style.top=(y-O.top)+'px';el.dataset.side=side;
+    // bico a apontar para a caixa (alinhado com o botão)
+    el.style.setProperty('--bico',side==='r'||side==='l'?Math.max(10,Math.min(h-14,by-y))+'px':Math.max(10,Math.min(w-14,(T.left+T.width/2)-x))+'px');
+    // se ficou fora do visível (ou por cima da coluna dos rótulos), desliza a árvore
+    const E=el.getBoundingClientRect();if(E.left<vl)tr.scrollLeft-=vl-E.left;else if(E.right>vr)tr.scrollLeft+=E.right-vr};
+  place();el.style.visibility='';requestAnimationFrame(()=>{place();const E=el.getBoundingClientRect();if(E.bottom>innerHeight)window.scrollBy(0,E.bottom-innerHeight+8);else if(E.top<0)window.scrollBy(0,E.top-8)});   /* só na vertical: deslizar a árvore na horizontal poria a janela por cima da coluna */
+  tin._sibPlace=place;
   el.addEventListener('click',e=>{if(e.target.closest('.sibx')){el.remove();tin.querySelectorAll('.sibsel').forEach(z=>z.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(z=>z.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}return}const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}const a=e.target.closest('[data-anc]');if(a)stay(BY[a.dataset.anc].id)});
 }
 function renderTree(){
+  YRG={};
   // centro: o perfil ativo (a ficha aberta); a âncora só define o título, o âmbito e os parentescos
   if(!BY[CUR]||BY[CUR].del)CUR=ancA();
   const A=BY[CUR]?BY[CUR].id:ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
+  try{TREE_KIN=egoKin(ancA())}catch(e){TREE_KIN=null}
   const pais=i=>{const L=kPa(i).map(x=>BY[x]).filter(Boolean);const f=L.find(x=>x.s==='M'),m=L.find(x=>x.s==='F');const r=[f,m];for(const x of L)if(x!==f&&x!==m)r[r.indexOf(undefined)]=x;return r.map(x=>x?x.id:null)};
   const rows=[];let lvl=[A];
   for(let k=1;k<=3;k++){lvl=lvl.flatMap(i=>i===null?[null,null]:pais(i));if(lvl.every(x=>x===null))break;rows.push(lvl)}
@@ -559,12 +597,26 @@ function renderTree(){
   fl.forEach((c,i)=>{tkOf.set(c,`c${i}`);kCj(c).forEach((x,j)=>tkOf.set(x,`c${i}s${j}`));kFl(c).forEach((g,j)=>tkOf.set(g,`g${i}_${j}`))});
   const lvX=new Map(),lvOf=tk=>tk.startsWith('x_')?lvX.get(tk):/^a\d+_/.test(tk)?'a'+/^a(\d+)_/.exec(tk)[1]:(tk==='r'||/^s\d+$/.test(tk))?'anc':tk[0]==='c'?'fil':'net';
   const bands=new Map(),xkind=new Map(),nbY=y=>{const m=/\d{4}/.exec(BY[y]?.nb||'');return m?+m[0]:9999};
+  // descendentes (Tiago 30/11): cada pessoa com os cônjuges que são o outro progenitor; os filhos de cada casal descem da junção; calculado de baixo para cima (layDesc)
+  const DN={},DSP=[];
+  {const mk=(id,tk,d)=>{const n={id,tk,d,sp:[],gr:[]};DN[tk]=n;
+      const op=k=>kPa(k).find(x=>x!==id);
+      let kids,ktk;
+      if(d===1){const ci=+tk.slice(1);kids=kFl(id).map((g,j)=>[g,`g${ci}_${j}`]);n.sp=kCj(id).map((x,j)=>({id:x,tk:`c${ci}s${j}`}))}
+      else{kids=TREE_EXP.has('ds:'+id)?kFl(id).slice().sort((a,b)=>nbY(a)-nbY(b)).map(g=>[g,'x_'+g]):[];
+        const ps=[];for(const [g] of kids){const o=op(g);if(o!==undefined&&o!==null&&!ps.includes(o))ps.push(o)}
+        n.sp=ps.map((x,j)=>({id:x,tk:d===2?`${tk}s${j}`:'x_'+x}));n.sp.forEach(z=>{shown.add(z.id);tkOf.set(z.id,z.tk);if(z.tk.startsWith('x_'))lvX.set(z.tk,'net');DSP.push(z)})}
+      const gm=new Map();for(const [g,t] of kids){if(d>1){shown.add(g);tkOf.set(g,t);lvX.set(t,'net');xkind.set(g,'ds')}const o=op(g),sp=n.sp.find(z=>z.id===o);const key=sp?sp.tk:'';if(!gm.has(key))gm.set(key,{sp:sp?sp.tk:null,key,kids:[]});gm.get(key).kids.push(t);mk(g,t,d+1)}
+      n.gr=[...gm.values()];return n};
+    fl.forEach((c,i)=>mk(c,`c${i}`,1))}
   // ramo lateral (cônjuges e quem se abre a partir deles): «ascendentes»/«descendentes» só mostram uma caixa; no ramo principal acrescentam um nível (Tiago, 23/11)
   const LATX=new Set(),lat=tk=>/^s\d+$|^c\d+s\d+$/.test(tk)||LATX.has(tk);
-  {const done=new Set();let ch=true;while(ch){ch=false;for(const [key,{kind,id}] of TREE_EXP){if(done.has(key))continue;const tk=tkOf.get(id);if(!tk)continue;done.add(key);ch=true;
+  {const done=new Set();let ch=true;while(ch){ch=false;for(const [key,{kind,id}] of TREE_EXP){if(done.has(key))continue;const tk=tkOf.get(id);if(!tk)continue;
+    if(kind==='ds'&&DN[tk]){done.add(key);continue}   /* descendentes: tratados no bloco #tdesc (Tiago 30/11) */
+    done.add(key);ch=true;
     const L=kind==='as'?kPa(id).filter(y=>!shown.has(y)).sort((a,b)=>(BY[a]?.s==='M'?0:1)-(BY[b]?.s==='M'?0:1)):kFl(id).filter(y=>!shown.has(y)).sort((a,b)=>nbY(a)-nbY(b));if(!L.length)continue;
     // a mesma geração fica sempre na mesma linha: os pais de quem está na linha dos filhos vão para a linha da âncora, etc. (Tiago, 22/11)
-    const lv=lvOf(tk),tg=(kind==='as'?{fil:'anc',net:'fil'}:{anc:'fil',fil:'net'})[lv],ok=tg==='anc'||(tg==='fil'&&fl.length>0)||(tg==='net'&&ng>0);
+    const lv=lvOf(tk),tg=(kind==='as'?{fil:'anc',net:'fil'}:{anc:'fil',fil:'net'})[lv],ok=tg==='anc';   /* filhos e netos estão no bloco #tdesc: os pais abertos de quem lá está vão numa faixa por cima (Tiago 30/11) */
     const bid=ok?'rd:'+tg:(kind==='as'?'up:':'dn:')+lv;if(!bands.has(bid))bands.set(bid,{id:bid,groups:[]});
     const mi=/^c(\d+)/.exec(tk),ms=/^s(\d+)$/.exec(tk);bands.get(bid).groups.push({fromTk:tk,kind,ids:L,side:mi?(+mi[1]*2<fl.length-1?'l':'r'):ms?(+ms[1]%2?'l':'r'):'r'});
     if(lat(tk))L.forEach(y=>LATX.add('x_'+y));
@@ -575,21 +627,25 @@ function renderTree(){
   {let ch=true;while(ch){ch=false;for(const [bid,b] of [...bands]){const rest=[];for(const g of b.groups){if(g.kind==='as'&&pedTk.has(g.fromTk)){pedG.push(g);g.ids.forEach(y=>{pedTk.add('x_'+y);pedD.set('x_'+y,pedD.get(g.fromTk)+1)});ch=true}else rest.push(g)}b.groups=rest;if(!rest.length)bands.delete(bid)}}}
   const pedPar=tk=>{const m=/^a(\d+)_(\d+)$/.exec(tk);if(m&&+m[1]<rows.length-1){const k=+m[1]+1,j=+m[2]*2;return [`a${k}_${j}`,`a${k}_${j+1}`].filter(t=>pedTk.has(t))}const g=pedG.find(z=>z.fromTk===tk);return g?g.ids.map(y=>'x_'+y):[]};
   const pedNodes=[...pedTk].map(tk=>({tk,d:pedD.get(tk),par:pedPar(tk)}));
-  const GENL=['Pais','Avós','Bisavós','Trisavós','Tetravós','Pentavós','Hexavós','Heptavós'],genL=d=>GENL[d]||`${d+1}.ª geração acima`,maxD=Math.max(-1,...pedNodes.map(n=>n.d));
-  const pedHtml=rows.length?`<div class="tgrp tpedw"><div class="tped" id="tped">${pedNodes.map(n=>{const m=/^a(\d+)_(\d+)$/.exec(n.tk);return tbox(m?rows[+m[1]][+m[2]]:n.tk.slice(2),'',n.tk)}).join('')}${Array.from({length:maxD+1},(_,d)=>`<div class="tlab tplab" data-gl="${d}">${genL(d)}</div>`).join('')}</div></div>`:'';
+  const GENL=['Pais','Avós','Bisavós','Trisavós','Tetravós'],genL=d=>GENL[d]||`${d+1}.ª geração`,maxD=Math.max(-1,...pedNodes.map(n=>n.d));
+  const pedHtml=rows.length?`<div class="tgrp tpedw"><div class="tped" id="tped">${pedNodes.map(n=>{const m=/^a(\d+)_(\d+)$/.exec(n.tk);return tbox(m?rows[+m[1]][+m[2]]:n.tk.slice(2),'',n.tk)}).join('')}${Array.from({length:maxD+1},(_,d)=>`<div class="tlab tplab" data-gl="${d}">${genL(d)}${anosLinha(pedNodes.filter(n=>n.d===d).map(n=>{const m=/^a(\d+)_(\d+)$/.exec(n.tk);return m?rows[+m[1]][+m[2]]:+n.tk.slice(2)}),-(d+1))}</div>`).join('')}</div></div>`:'';
   const rdG=t=>(bands.get('rd:'+t)?.groups||[]),rdB=(t,sd)=>rdG(t).filter(g=>!sd||g.side===sd).flatMap(g=>g.ids).map(y=>tbox(y,'','x_'+y));
   const around=L=>{const u=bands.get('up:'+L),d=bands.get('dn:'+L);return [...(u?around(u.id):[]),L,...(d?around(d.id):[])]};
   const bandH=(id,st)=>`<div class="tband" data-band="${id}"${st?` style="${st}"`:''}>${bands.get(id).groups.flatMap(g=>g.ids).map(y=>tbox(y,'','x_'+y)).join('')}</div>`;
   const togX=(kind,id)=>{const k=kind+':'+id;if(TREE_EXP.has(k))TREE_EXP.delete(k);else TREE_EXP.set(k,{kind,id});const t=$('#tin');TREE_KEEP={x:t?t.parentElement.scrollLeft:0,y:window.scrollY};renderTree()};
   const up=pedHtml+rows.map((r,k)=>k).reverse().map(k=>around('a'+k).filter(L=>L!=='a'+k&&bands.has(L)).map(L=>bandH(L)).join('')).join('');
   const aA=around('anc'),ai=aA.indexOf('anc'),ancPre=aA.slice(0,ai).map(L=>bandH(L)).join(''),ancPost=aA.slice(ai+1).map(L=>bandH(L)).join('');
-  const gl=fl.length?[...around('fil'),...(ng?['LBL',...around('net')]:[])]:[];
+  const DLBL=['','Filhos','Netos','Bisnetos','Trinetos','Tetranetos','Pentanetos','Hexanetos'],dcount={},dids={};Object.values(DN).forEach(n=>{dcount[n.d]=(dcount[n.d]||0)+1;(dids[n.d]=dids[n.d]||[]).push(n.id,...n.sp.map(z=>z.id))});
+  const descBands=[...around('fil'),...around('net')].filter(L=>L!=='fil'&&L!=='net'&&bands.has(L)).map(L=>bandH(L)).join('');
+  const descHtml=fl.length?`${descBands}<div class="tdesc" id="tdesc">${Object.values(DN).map(n=>tbox(n.id,'',n.tk)+n.sp.map(z=>tbox(z.id,'',z.tk)).join('')).join('')}${Object.keys(dcount).map(d=>`<div class="tlab tdlab" data-dl="${d}">${DLBL[d]||`${d}.ª geração`}${anosLinha(dids[d],+d)}</div>`).join('')}</div>`:`<div class="tgrp"><div class="tlab">Filhos</div><span class="muted">—</span></div>`;
+  const gl=[];
   const nXf=rdB('fil').length,nXn=rdB('net').length,kids=gl.map((L,ri)=>{const r=ri+1;return L==='fil'?rdB('fil').map((h,k)=>`<div class="tunit" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>{const Sx=kCj(c).map((s,j)=>tbox(s,'',`c${i}s${j}`)),lf=lsp(c);return `<div class="tunit" style="grid-row:${r};grid-column:${i+1}">${lf?Sx[0]:''}${tbox(c,'',`c${i}`)}${Sx.slice(lf?1:0).join('')}</div>`}).join(''):L==='LBL'?`<div class="tlab" style="grid-row:${r}">Netos (${ng})</div>`:L==='net'?rdB('net').map((h,k)=>`<div class="tgk" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>`<div class="tgk" style="grid-row:${r};grid-column:${i+1}">${kFl(c).map((g,j)=>tbox(g,'',`g${i}_${j}`)).join('')}</div>`).join(''):bandH(L,`grid-row:${r};grid-column:1/-1`)}).join('');
-  $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="muted">Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a pessoa base no centro da árvore">⚓ ancorar na pessoa base (${esc(egoNome())})</button> `:' Âncora: a pessoa base.'} A âncora é só o centro desta árvore; o âmbito, a geração e o ramo vêm da pessoa base (${esc(egoNome())}).</div></div>
+  $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="tvsw"><label class="tsw" title="Caixas pequenas só com o 1.º nome; clicar numa pessoa abre a caixa dela"><input type="checkbox" role="switch" id="tvcomp"${TREE_COMPACT?' checked':''}><span class="tsl" aria-hidden="true"></span><span>Compact</span></label></div><div class="muted">Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a pessoa base no centro da árvore">⚓ ancorar na pessoa base (${esc(egoNome())})</button> `:' Âncora: a pessoa base.'} A âncora é só o centro desta árvore; o âmbito, a geração e o ramo vêm da pessoa base (${esc(egoNome())}).</div></div>
    <div class="oklg" aria-label="Legenda"><span><i class="lp"></i>confirmado por assento (facto vital)</span><span><i class="lc"></i>citado num assento</span><span><i class="ll"></i>ligação confirmada por assento</span><span><i class="lnb"></i><i class="ln"></i>nobiliário publicado (NFP, Raízes da Beira…)</span><span class="muted">— passe o rato para ver a referência</span></div>
    <div class="tree"><div class="tin${upMore.length?' mup':''}${dnMore.length?' mdn':''}" id="tin"><svg id="tsvg" aria-hidden="true"></svg>${up}${ancPre}
-   <div class="tgrp"><div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>i%2?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>i%2?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
-   <div class="tgrp"><div class="tlab">Filhos (${fl.length})</div>${fl.length?`<div class="tkids" style="grid-template-columns:repeat(${fl.length+Math.max(nXf,nXn)},auto)">${kids}</div>`:'<span class="muted">—</span>'}</div></div></div>`;
+   <div class="tgrp"><div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}${anosLinha([A,...sps],0)}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>i%2?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>i%2?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
+   ${descHtml}</div></div>`;
+  fillYrs($('#main'));
   // clicar num nome muda o perfil ativo e recentra a árvore; clicar no centro abre a ficha
   const pick=id=>{if(id===undefined)return;if(id===A)go(id);else recentra(id)};
   const recentra=id=>{CUR=id;document.querySelectorAll('.row').forEach(r=>r.setAttribute('aria-current',r.dataset.id==String(id)));renderTree()};
@@ -598,14 +654,23 @@ function renderTree(){
   const stay=id=>{if(BY[id])CUR=id;if(location.hash==='#arvore')setAnchor(id);else{setAnchor(id,true);location.hash='arvore'}};
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>stay(BY[b.dataset.anc].id));
   const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};
+  // «mais ascendentes» / «mais descendentes» / «irmãos»: mudam a âncora (Tiago, 22/11)
   window.APP.media($('#main'));
-  // botões da árvore (artifact): irmãos, cônjuges, ascendentes e descendentes abrem faixas; não mudam o centro nem a âncora
-  {const tin0=$('#tin');tin0.addEventListener('click',ev=>{const b=ev.target.closest('.tmbtn');if(!b)return;const m=/^(a|g)(\d+)_(\d+)$/.exec(b.dataset.tk)||[],act=b.dataset.act;let id=null;
+  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);
+  {const sw=$('#tvcomp');if(sw)sw.onchange=()=>{TREE_COMPACT=sw.checked;TREE_CXS.clear();try{localStorage.setItem('arv-compacta2',TREE_COMPACT?'1':'0')}catch(e){}const t=$('#tin');TREE_KEEP={x:t?t.parentElement.scrollLeft:0,y:window.scrollY};renderTree()}}
+  // vista compacta (Tiago 30/11, 2.ª versão): todas as caixas começam fechadas (também a âncora); clicar numa fechada abre-a; o × fecha-a; várias abertas ao mesmo tempo
+  tin0.addEventListener('click',ev=>{if(!TREE_COMPACT)return;const e=ev.target.closest('.tb');if(!e||e.closest('.sibrow'))return;const tk=e.dataset.tk;if(!tk)return;
+    if(ev.target.closest('.tbx')){ev.stopPropagation();TREE_CXS.delete(tk);e.classList.remove('cx')}
+    else if(!e.classList.contains('cx')){ev.preventDefault();ev.stopPropagation();TREE_CXS.add(tk);e.classList.add('cx')}
+    else return;
+    tin0._draw&&tin0._draw()},true);
+  tin0.addEventListener('click',ev=>{const b=ev.target.closest('.tmbtn');if(!b)return;const m=/^(a|g)(\d+)_(\d+)$/.exec(b.dataset.tk)||[],act=b.dataset.act;let id=null;
     if(act==='ds'){const e=dsb.find(z=>z[0]===b.dataset.tk);if(e){if(b.dataset.xp)togX('ds',e[1]);else showSibs(e[1],b.dataset.tk,tin0,stay,pick,'ds')}return}
     else if(act==='sib'){const e=sibs.find(z=>z[0]===b.dataset.tk);if(e)showSibs(e[1],b.dataset.tk,tin0,stay,pick,'sib');return}
     else if(act==='as'){const e=asb.find(z=>z[0]===b.dataset.tk);if(e){if(b.dataset.xp)togX('as',e[1]);else showSibs(e[1],b.dataset.tk,tin0,stay,pick,'as')}return}
+    else if(act==='ro'){const e=(tin0._rob||[]).find(z=>z[0]===b.dataset.tk);if(e)showSibs(e[1],b.dataset.tk,tin0,stay,pick,'ro');return}
     else if(act==='cj'){const k=b.dataset.tk;const e=cjb.find(z=>z[0]===k);if(e)showSibs(e[1],k,tin0,stay,pick,'cj');return}
-    if(id!==null&&id!==undefined&&BY[id])recentra(id)})}
+    if(id!==null&&id!==undefined&&BY[id])recentra(id)});
   // «outros cônjuges»: cônjuges de quem está na árvore que a árvore não mostra (os dos pais/avós, dos cônjuges da âncora, dos cônjuges dos filhos e dos netos)
   const cjb=[],cjl={},cjo={};
   const addcj=(tk,x,side)=>{if(x===null||x===undefined)return;const L=kCj(x).filter(y=>!shown.has(y));if(L.length){const ja=kCj(x).some(y=>shown.has(y));   // «outro(s) cônjuge(s)» só se já se mostra algum cônjuge da pessoa
@@ -615,23 +680,41 @@ function renderTree(){
   // também as pessoas abertas pelos botões «ascendentes»/«descendentes» (ex.: a mãe do cônjuge de um filho) têm botões de cônjuges e irmãos
   xkind.forEach((k,y)=>{addcj('x_'+y,y,'r');const L=(BY[y]?.ir||[]).filter(kOk);if(L.length)sibs.push(['x_'+y,y,`${L.length} ${irmL(L,L.length)}`,'r'])});
   // «descendentes»: filhos de quem está na árvore que a árvore não mostra (antepassados, cônjuges, cônjuges dos filhos e netos)
-  const dsb=[],dsl={},dso={};{const addds=(tk,x)=>{if(x===null||x===undefined)return;const xp=TREE_EXP.has('ds:'+x),D2=kFl(x).filter(y=>!shown.has(y));if(D2.length||(xp&&kFl(x).length)){dsl[tk]=D2;dso[tk]=!xp&&kFl(x).some(y=>shown.has(y));dsb.push([tk,x,dso[tk],!dso[tk]&&!lat(tk),xp])}};   // «outros descendentes» se já se mostra algum filho da pessoa (Tiago, 22/11)
+  const DIRS=new Set(['r',...pedTk,...Object.keys(DN)]);   /* linha direta da âncora: só aqui ▲/▼ alargam a árvore (Tiago 30/11) */
+  const dsb=[],dsl={},dso={};{const addds=(tk,x)=>{if(x===null||x===undefined)return;const xp=TREE_EXP.has('ds:'+x),D2=kFl(x).filter(y=>!shown.has(y));if(D2.length||(xp&&kFl(x).length)){dsl[tk]=D2;dso[tk]=!xp&&kFl(x).some(y=>shown.has(y));dsb.push([tk,x,dso[tk],!dso[tk]&&DIRS.has(tk),xp])}};   // «outros descendentes» se já se mostra algum filho da pessoa (Tiago, 22/11)
     rows.forEach((r,k)=>r.forEach((x,j)=>addds(`a${k}_${j}`,x)));sps.forEach((x,i)=>addds(`s${i}`,x));fl.forEach((c,i)=>{kCj(c).forEach((x,j)=>addds(`c${i}s${j}`,x));kFl(c).forEach((g,j)=>addds(`g${i}_${j}`,g))});xkind.forEach((k,y)=>addds('x_'+y,y))}
   // botões dentro das caixas (irmãos, cônjuges, descendentes), um por baixo do outro, por baixo do «ancorar aqui» (Tiago, 22/11)
-  const slots={};sibs.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('sib'));cjb.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('cj'));
+  // «outros»: relações que não são parentesco (protegido/a de…, Tiago 30/11): janela como irmãos/cônjuges
+  const rob=[];tin0._rol={};tin0._rorel={};for(const [id,tk] of tkOf){const ro=BY[id]?.ro;if(!ro||!ro.length||!tin0.querySelector(`[data-tk="${tk}"]`))continue;rob.push([tk,id]);tin0._rol[tk]=[...new Set(ro.map(r=>r.id))];tin0._rorel[tk]=Object.fromEntries(ro.map(r=>[String(r.id),r.rel]))}
+  tin0._rob=rob;
+  // irmãos: só contam os que NÃO estão desenhados na árvore; «outros irmãos» se algum já está (Tiago 30/11)
+  const sibLM=id=>{const L=(BY[id]?.ir||[]).filter(kOk);return [L,L.filter(y=>!shown.has(y))]},
+    sibLab=(L,M)=>{const w=irmL(M,M.length),ja=M.length<L.length,f=w==='irmã'||w==='irmãs';return `${M.length} ${ja?(f?(M.length>1?'outras ':'outra '):(M.length>1?'outros ':'outro ')):''}${w}`};
+  tin0._sbl={};tin0._sbo={};
+  for(let i=sibs.length-1;i>=0;i--){const z=sibs[i],[L,M]=sibLM(z[1]);if(!M.length){sibs.splice(i,1);continue}z[2]=sibLab(L,M);tin0._sbl[z[0]]=M;tin0._sbo[z[0]]=M.length<L.length}
+  const slots={};sibs.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('sib'));cjb.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('cj'));rob.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('ro'));
   const insb=slots;
   Object.keys(slots).forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.paddingBottom=(6+24*slots[tk].length)+'px'});
-  dsb.forEach(([tk])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.marginBottom='28px'});   // espaço para o botão «descendentes», que fica por baixo da caixa
-  const tin=$('#tin'),draw=(n)=>{const pass=()=>{layPed(tin);layBands(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
+  dsb.filter(z=>z[3]).forEach(([tk])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.marginBottom='28px'});   // espaço para o botão «descendentes», que fica por baixo da caixa
+  const tin=$('#tin'),draw=(n)=>{tin.querySelectorAll('.tb.cx').forEach(z=>z.classList.remove('cx'));if(TREE_COMPACT)TREE_CXS.forEach(k=>{const z=tin.querySelector(`[data-tk="${k}"]`);if(z)z.classList.add('cx')});const pass=()=>{layPed(tin);layBands(tin);layDesc(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);if(tin.querySelector('.sibrow')&&tin._sibPlace)tin._sibPlace();   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
     // nenhuma caixa pode ficar cortada à esquerda por causa dos deslocamentos de centragem: a árvore ganha padding-left
-    n=typeof n==='number'?n:0;if(n<5){const O=tin.getBoundingClientRect();let m=1e9;tin.querySelectorAll('.tb').forEach(e=>{if(!e.closest('.sibrow'))m=Math.min(m,e.getBoundingClientRect().left-O.left)});
-      if(m<4){tin._padL=(tin._padL||0)+Math.ceil(4-m);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';draw(n+1)}}};
+    n=typeof n==='number'?n:0;if(n<5){const O=tin.getBoundingClientRect(),LCW=(tin.classList.contains('compact')?84:100)+6;let m=1e9;tin.querySelectorAll('.tb').forEach(e=>{if(!e.closest('.sibrow'))m=Math.min(m,e.getBoundingClientRect().left-O.left)});
+      if(m<LCW){tin._padL=(tin._padL||0)+Math.ceil(LCW-m);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';draw(n+1)}}};
   // «ascendentes» dos cônjuges (da âncora e dos filhos): os pais deles, se houver na árvore
-  const asb=[],asl={};const addas=(tk,x)=>{if(x===null||x===undefined)return;const P2=kPa(x);if(P2.length){asl[tk]=P2;asb.push([tk,x,!lat(tk),TREE_EXP.has('as:'+x)])}};
-  sps.forEach((x,i)=>addas(`s${i}`,x));fl.forEach((c,i)=>kCj(c).forEach((x,j)=>addas(`c${i}s${j}`,x)));
+  const asb=[],asl={};const addas=(tk,x)=>{if(x===null||x===undefined)return;const P2=kPa(x);if(P2.length){asl[tk]=P2;asb.push([tk,x,DIRS.has(tk),TREE_EXP.has('as:'+x)])}};
+  sps.forEach((x,i)=>addas(`s${i}`,x));fl.forEach((c,i)=>kCj(c).forEach((x,j)=>addas(`c${i}s${j}`,x)));DSP.forEach(z=>addas(z.tk,z.id));
   upMore.forEach(tk=>{const m=/^a(\d+)_(\d+)$/.exec(tk);if(m)addas(tk,rows[+m[1]][+m[2]])});xkind.forEach((k,y)=>{if(k==='as')addas('x_'+y,y)});   // ascendentes dos antepassados de topo
+  // toda a caixa tem o conjunto completo de navegação (Tiago 30/11): irmãos, outros cônjuges, ascendentes, outros descendentes (e «outros»); fora da linha direta abrem janela
+  {const has=(L,tk)=>L.some(z=>z[0]===tk);for(const [id,tk] of tkOf){if(!tin0.querySelector(`[data-tk="${tk}"]`))continue;
+    {const [L,M]=sibLM(id);if(M.length&&!has(sibs,tk)){sibs.push([tk,id,sibLab(L,M),'r']);tin0._sbl[tk]=M;tin0._sbo[tk]=M.length<L.length}}
+    if(!has(cjb,tk))addcj(tk,id,'r');
+    if(!has(asb,tk)&&kPa(id).some(x=>!shown.has(x)))addas(tk,id);
+    if(!has(dsb,tk)){const D2=kFl(id).filter(y=>!shown.has(y));if(D2.length){dsl[tk]=D2;dso[tk]=kFl(id).some(y=>shown.has(y));dsb.push([tk,id,dso[tk],false,false])}}}
+   asb.filter(z=>!z[2]).forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('as'));dsb.filter(z=>!z[3]).forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('ds'));
+   Object.keys(slots).forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.paddingBottom=(6+24*slots[tk].length)+'px'})}
   tin._bands=[...bands.values()];tin._xg=[...tin._bands.flatMap(b=>b.groups),...pedG];
   tin._ped={nodes:pedNodes,root:['a0_0','a0_1'].filter(t=>pedTk.has(t)),maxD,pad:{}};
+  tin._desc={by:DN,root:fl.map((c,i)=>`c${i}`),fg:fg.slice()};
   tin._cgrp=[...new Set(fg)].map(g=>({g,ks:fl.map((c,i)=>fg[i]===g?`c${i}`:null).filter(Boolean)}));   // filhos de cada casal da âncora
   tin._cjl=cjl;tin._cjo=cjo;tin._asl=asl;tin._dsl=dsl;tin._dso=dso;
   // caminho mais curto da âncora até à pessoa base (Tiago, 22/11): as linhas da árvore nesse caminho ficam a vermelho; onde o caminho sai da árvore, o botão fica a vermelho; nos empates ficam todos
@@ -643,7 +726,7 @@ function renderTree(){
       for(const [v,kd] of nb(u)){if(dE.get(v)!==dE.get(u)-1||dA.get(v)!==dA.get(u)+1)continue;
         if(!shown.has(v)&&has.has(tu+'|'+kd))hit.push({tk:tu,kind:kd,id:v})}}
       if(hit.length)tin._path=hit}}
-  tin._draw=draw;   // o padding da faixa dos irmãos não muda o tamanho observado: redesenha-se à mão
+  tin._draw=draw;if(tin.parentElement)tin.parentElement.onscroll=()=>placeLabs(tin);   // o padding da faixa dos irmãos não muda o tamanho observado: redesenha-se à mão
   draw();
   if(TREE_RO)TREE_RO.disconnect();
   if(window.ResizeObserver){TREE_RO=new ResizeObserver(()=>draw());TREE_RO.observe(tin)}
@@ -655,6 +738,95 @@ function renderTree(){
   if(TREE_LAST_A!==null&&TREE_LAST_A!==A&&rb)requestAnimationFrame(()=>rb.scrollIntoView({block:'center',inline:'center',behavior:'smooth'}));
   TREE_LAST_A=A;
 }
+// pedigree dos ascendentes (Tiago 30/11): largura de cada pessoa = soma das larguras das subárvores dos pais; o filho fica centrado na junção dos pais
+// (meio entre a caixa do pai e a da mãe), por isso as linhas pais→filho são só verticais; caixas que se tocariam alargam a árvore entre o pai e a mãe do descendente comum
+// rótulos das gerações numa coluna própria, fixa à esquerda ao deslizar (Tiago 30/11); a árvore começa à direita da coluna
+// intervalo de anos de uma linha de gerações: nascimento (ou batismo) mais antigo → morte mais recente; «hoje» se alguém está vivo (Tiago 30/11)
+const yrOf=(x,T)=>{const F=(BY[x]||{}).f||[];for(const t of T){const f=F.find(g=>g.tipo===t&&/\d{4}/.test(g.data||''));if(f)return +/\d{4}/.exec(f.data)[0]}return null};
+let YRG={};
+function anosLinha(ids,g){YRG[g]=ids;return `<span class="tyr" data-yg="${g}"></span>`}
+function anosRaw(ids){const now=new Date().getFullYear();let a=null,b=null,viv=false;
+  for(const x of ids||[]){if(x===null||x===undefined||!BY[x])continue;const n=yrOf(x,['Nascimento','Batizado','Batismo']),m=yrOf(x,['Morte','Sepultamento']);
+    if(n!==null)a=a===null?n:Math.min(a,n);if(m!==null)b=b===null?m:Math.max(b,m);if(m===null&&n!==null&&now-n<110)viv=true}
+  return {a,b,viv}}
+// sem datas numa geração: estimativa a partir da geração com nascimentos mais próxima (de preferência a de baixo, mais nova), ± 30 anos por geração (Tiago 30/11)
+function fillYrs(root){const now=new Date().getFullYear(),G=Object.keys(YRG).map(Number),R={};G.forEach(g=>R[g]=anosRaw(YRG[g]));
+  for(const sp of root.querySelectorAll('.tyr[data-yg]')){const g=+sp.dataset.yg,r=R[g];
+    if(r.a!==null||r.b!==null){sp.textContent=`${r.a===null?'?':r.a}–${r.viv?'hoje':r.b===null?'?':r.b}`;continue}
+    const ks=G.filter(k=>R[k].a!==null).sort((x,y)=>(Math.abs(x-g)-Math.abs(y-g))||(y-x));if(!ks.length){sp.remove();continue}
+    const k=ks[0],dy=30*(g-k),a=R[k].a+dy,b=R[k].b!==null?R[k].b+dy:a+70;
+    sp.textContent=`c. ${a}–${b>=now?'hoje':b}`;sp.classList.add('est');sp.title='estimativa: sem datas nesta geração'}}
+function placeLabs(tin){const O=tin.getBoundingClientRect(),tr=tin.parentElement,sl=tr?tr.scrollLeft:0,LCW=tin.classList.contains('compact')?84:100;
+  let col=tin.querySelector(':scope>.tlabcol');if(!col){col=document.createElement('div');col.className='tlabcol';tin.appendChild(col)}
+  col.style.left=sl+'px';col.style.width=LCW+'px';col.style.height=tin.scrollHeight+'px';
+  const put=(lab,cont)=>{const off=cont?cont.getBoundingClientRect().left-O.left:0;lab.style.left=(sl+4-off)+'px';lab.style.width=(LCW-8)+'px'};
+  const tp=tin.querySelector('#tped'),td=tin.querySelector('#tdesc');
+  if(tp)tp.querySelectorAll(':scope>.tplab').forEach(l=>put(l,tp));if(td)td.querySelectorAll(':scope>.tdlab').forEach(l=>put(l,td));
+  for(const g of [...tin.children].filter(e=>e.classList.contains('tgrp')&&!e.classList.contains('tpedw'))){const lab=g.querySelector(':scope>.tlab'),ref=g.querySelector('[data-tk="r"]')||g.querySelector('.tb');if(lab){lab.classList.add('tlabL');if(ref){const r=ref.getBoundingClientRect();lab.style.top=(r.top-O.top+r.height/2-8)+'px'}put(lab,null)}}}
+// descendentes de baixo para cima (Tiago 30/11): unidade = pessoa + cônjuges (à direita, encostados); os filhos de cada casal ficam centrados na junção do casal;
+// largura de cada pessoa = a do casal e da subárvore; grupos de irmãos lado a lado, sem se intercalarem; a árvore alarga quando falta espaço
+function layDesc(tin){const D=tin._desc,c=tin.querySelector('#tdesc');if(!D||!c)return;
+  const CP=tin.classList.contains('compact'),GAP=CP?10:24,V=CP?44:78,TOP=CP?26:34,E=tk=>c.querySelector(`[data-tk="${tk}"]`),W={},RW={},BH={},N=D.by;
+  const meas=tk=>{if(W[tk]!==undefined)return;const e=E(tk);if(!e){W[tk]=RW[tk]=BH[tk]=0;return}RW[tk]=e.offsetWidth;BH[tk]=e.offsetHeight;W[tk]=CP&&!e.classList.contains('cx')?e.offsetWidth:Math.max(e.offsetWidth,168)};
+  const grp=g=>{const ks=g.kids.map(k=>N[k]).filter(Boolean);ks.forEach(lay);let x=0;const pos=[];ks.forEach((k,i)=>{if(i)x+=GAP;x+=k.L;pos.push(x);x+=k.R});if(!ks.length)return {g,ks,pos:[],gL:0,gR:0,w:0};
+    const a=pos[0]-ks[0].L,b=pos[pos.length-1]+ks[ks.length-1].R,mid=(pos[0]-RW[ks[0].tk]/2+pos[pos.length-1]+RW[ks[ks.length-1].tk]/2)/2;   /* centro pelas bordas reais do 1.º e do último filho */
+    return {g,ks,pos:pos.map(p=>p-mid),gL:mid-a,gR:b-mid,w:b-a}};
+  // cônjuges com filhos alternados à volta da pessoa (1.º à direita, 2.º à esquerda…), cada um encostado com a sua junção; sem filhos nesta vista: do lado de fora (Tiago 30/11)
+  function lay(n){meas(n.tk);n.sp.forEach(z=>meas(z.tk));const gl=n.gr.map(grp),gOf=t=>gl.find(o=>o.g.sp===t);
+    const comF=n.sp.filter(z=>gOf(z.tk)),semF=n.sp.filter(z=>!gOf(z.tk)),Rs=[],Ls=[];
+    comF.forEach((z,i)=>(i%2?Ls:Rs).push(z));semF.forEach((z,i)=>((comF.length+i)%2?Ls:Rs).push(z));
+    const gapR=Rs.map(()=>GAP),gapL=Ls.map(()=>GAP);n.inner={};
+    const place=()=>{n.rowX={[n.tk]:0};let e=RW[n.tk]/2,ee=W[n.tk]/2,inT=n.tk;
+      Rs.forEach((z,i)=>{const sx=ee+gapR[i]+W[z.tk]/2;n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((n.rowX[inT]+RW[inT]/2)+(sx-RW[z.tk]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=sx+W[z.tk]/2});n.R0=ee;
+      ee=W[n.tk]/2;inT=n.tk;Ls.forEach((z,i)=>{const sx=-(ee+gapL[i]+W[z.tk]/2);n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((sx+RW[z.tk]/2)+(n.rowX[inT]-RW[inT]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=-sx+W[z.tk]/2});n.L0=ee;
+      const nul=gl.find(o=>!o.g.sp);if(nul)nul.cx=0};
+    place();
+    for(let it=0;it<40;it++){const gs=gl.filter(o=>o.ks.length).sort((a,b)=>a.cx-b.cx);let fix=false;
+      for(let k=1;k<gs.length;k++){const a=gs[k-1],b=gs[k],def=(a.cx+a.gR+GAP)-(b.cx-b.gL);if(def<=.5)continue;
+        const ib=Rs.findIndex(z=>z.tk===b.g.sp),ia=Ls.findIndex(z=>z.tk===a.g.sp);
+        if(ib>=0)gapR[ib]+=Math.ceil(2*def);else if(ia>=0)gapL[ia]+=Math.ceil(2*def);else continue;fix=true;break}
+      if(!fix)break;place()}
+    n.L=n.L0;n.R=n.R0;for(const o of gl){if(!o.ks.length)continue;n.L=Math.max(n.L,o.gL-o.cx);n.R=Math.max(n.R,o.cx+o.gR)}n.gl=gl}
+  // grupos de filhos da âncora: centrados na junção de cada casal da âncora (posição real da linha da âncora)
+  const O=tin.getBoundingClientRect(),RR=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);return e&&e.getBoundingClientRect()};
+  const rt=RR('r');if(!rt)return;const keys=[...new Set(D.fg)];
+  const roots=keys.map(g=>{const ks=D.root.filter((t,i)=>D.fg[i]===g);const o=grp({kids:ks});let x0=(rt.left+rt.right)/2;
+    if(g){const sp=RR(g),n=+g.slice(1),inn=n<2?rt:RR(`s${n-2}`);if(sp&&inn){const dir=(sp.left+sp.right)>(inn.left+inn.right);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}
+    o.want=x0-O.left;return o}).sort((a,b)=>a.want-b.want);
+  let prev=-1e9;for(const o of roots){o.cx=Math.max(o.want,prev+GAP+o.gL);prev=o.cx+o.gR}
+  const X={};const put=(n,x)=>{for(const t in n.rowX)X[t]=x+n.rowX[t];for(const o of n.gl)o.ks.forEach((k,i)=>put(k,x+o.cx+o.pos[i]))};
+  for(const o of roots)o.ks.forEach((k,i)=>put(k,o.cx+o.pos[i]));
+  const dep={};for(const n of Object.values(N)){dep[n.tk]=n.d;n.sp.forEach(z=>dep[z.tk]=n.d)}
+  const H={};for(const t in X){meas(t);H[dep[t]]=Math.max(H[dep[t]]||0,BH[t])}
+  const top={};let y=TOP;for(const d of Object.keys(H).map(Number).sort((a,b)=>a-b)){top[d]=y;y+=H[d]+V}
+  const cl=c.getBoundingClientRect().left-O.left;let mx=0;
+  for(const t in X){const e=E(t);if(!e)continue;e.style.left=(X[t]-RW[t]/2-cl)+'px';e.style.top=(top[dep[t]]+(H[dep[t]]-BH[t])/2)+'px';mx=Math.max(mx,X[t]+RW[t]/2-cl)}
+  c.querySelectorAll(':scope>.tdlab').forEach(l=>{const d=+l.dataset.dl;if(top[d]!==undefined)l.style.top=(top[d]+H[d]/2-8)+'px'});
+  c.style.height=(y-V+12)+'px';c.style.width=Math.max(0,mx+8)+'px';D.roots=roots}
+function layPed(tin){const P=tin._ped,c=tin.querySelector('#tped');if(!P||!c||!P.nodes.length)return;
+  const CP=tin.classList.contains('compact'),GAP=CP?10:24,V=CP?40:78,TOP=CP?22:34,LG=4,E=tk=>c.querySelector(`[data-tk="${tk}"]`),N={},bw={},rw={},bh={},ch={};
+  for(const n of P.nodes){const e=E(n.tk);if(!e)continue;N[n.tk]=n;rw[n.tk]=e.offsetWidth;bw[n.tk]=CP&&!e.classList.contains('cx')?e.offsetWidth:Math.max(e.offsetWidth,168);bh[n.tk]=e.offsetHeight}   // 168: espaço para o botão «outros descendentes» por baixo
+  N.ROOT={tk:'ROOT',d:-1,par:P.root};bw.ROOT=0;rw.ROOT=0;
+  for(const k in N)for(const t of N[k].par)if(N[t])ch[t]=k;
+  const pad=P.pad,par=tk=>(N[tk].par||[]).filter(t=>N[t]);let cx={};
+  for(let it=0;it<40;it++){const W={};
+    const wf=tk=>{if(W[tk]!==undefined)return W[tk];const ps=par(tk);const s=ps.reduce((a,t)=>a+wf(t),0)+(ps.length>1?(ps.length-1)*GAP+(pad[tk]||0):0);return W[tk]=Math.max(bw[tk],s)};
+    cx={};const place=(tk,x0)=>{const ps=par(tk);if(!ps.length){cx[tk]=x0+wf(tk)/2;return}
+      const S=ps.reduce((a,t)=>a+wf(t),0)+(ps.length-1)*GAP+(ps.length>1?(pad[tk]||0):0);let x=x0+(wf(tk)-S)/2;
+      ps.forEach((t,i)=>{place(t,x);x+=wf(t)+GAP+(i===0&&ps.length>1?(pad[tk]||0):0)});
+      cx[tk]=ps.length>=2?((cx[ps[0]]+rw[ps[0]]/2)+(cx[ps[ps.length-1]]-rw[ps[ps.length-1]]/2))/2:cx[ps[0]]};
+    wf('ROOT');place('ROOT',0);
+    // sobreposições na mesma geração: alarga entre o pai e a mãe do descendente comum
+    let fix=false;for(let d=0;d<=P.maxD&&!fix;d++){const L=Object.keys(N).filter(t=>N[t].d===d).sort((a,b)=>cx[a]-cx[b]);
+      for(let i=1;i<L.length;i++){const u=L[i-1],v=L[i],def=(cx[u]+bw[u]/2+GAP)-(cx[v]-bw[v]/2);if(def>.5){const au=new Set();for(let t=u;t;t=ch[t])au.add(t);let w=v;while(w&&!au.has(w))w=ch[w];const lca=w||'ROOT';pad[lca]=(pad[lca]||0)+Math.ceil(def);fix=true;break}}}
+    if(!fix)break}
+  const H={};for(const k in N)if(k!=='ROOT')H[N[k].d]=Math.max(H[N[k].d]||0,bh[k]);
+  const top={};let y=TOP;for(let d=P.maxD;d>=0;d--){top[d]=y;y+=(H[d]||0)+V}
+  const ks=Object.keys(N).filter(k=>k!=='ROOT'),minL=Math.min(...ks.map(k=>cx[k]-bw[k]/2)),maxR=Math.max(...ks.map(k=>cx[k]+bw[k]/2));
+  for(const k of ks){const e=E(k);e.style.left=(LG+cx[k]-rw[k]/2-minL)+'px';e.style.top=(top[N[k].d]+((H[N[k].d]||0)-bh[k])/2)+'px'}
+  c.querySelectorAll('[data-gl]').forEach(l=>{const d=+l.dataset.gl;l.style.top=(top[d]+(H[d]||0)/2-8)+'px'});
+  c.style.width=(LG+maxR-minL+8)+'px';c.style.height=(y-V+8)+'px'}
+// faixas dos níveis expandidos: cada grupo fica por cima/por baixo de quem o pediu, sem se sobreporem (Tiago, 22/11)
 function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;tin._gapStop=false}
   let need=0,gapN=0,ugN=0,ugK=null;
   for(const [k,v] of Object.entries(tin._ug||{})){const e=tin.querySelector(`.tunit [data-tk="${k}"]`),u=e&&e.closest('.tunit');if(u)u.style.gap=(28+v)+'px'}   // mais distância entre o filho e o cônjuge, para os pais deste caberem por cima dele sem tapar a âncora
@@ -709,34 +881,6 @@ function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;ti
     tin._lastGap=gapN;tin._lastInc=Math.min(Math.ceil(gapN*2),600);tin._gapX=Math.min((tin._gapX||0)+tin._lastInc,900);layBands(tin,again+1);return}
   if(need>.5&&again<10){tin._padL=(tin._padL||0)+Math.ceil(need);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';layBands(tin,again+1)}
 }
-// rótulos das gerações abaixo do pedigree («Âncora e cônjuge», «Filhos (n)», «Netos (n)») na coluna da esquerda, como Pais/Avós/Bisavós (Tiago 30/11)
-function placeLabs(tin){const O=tin.getBoundingClientRect(),tp=tin.querySelector('#tped'),x=tp?tp.getBoundingClientRect().left-O.left:4;
-  const set=(lab,ref)=>{if(!lab||!ref)return;const r=ref.getBoundingClientRect();lab.classList.add('tlabL');lab.style.left=x+'px';lab.style.top=(r.top-O.top+r.height/2-8)+'px';const q=lab.getBoundingClientRect();lab.style.left=(x+(O.left+x-q.left))+'px';lab.style.top=(r.top-O.top+r.height/2-8+(r.top+r.height/2-8-q.top))+'px'};   // mede onde ficou e corrige: o «Netos» está dentro da grelha .tkids (deslocada com transform), que muda a referência do position:absolute
-  for(const g of [...tin.children].filter(e=>e.classList.contains('tgrp')&&!e.classList.contains('tpedw'))){set(g.querySelector(':scope>.tlab'),g.querySelector('[data-tk="r"]')||g.querySelector('.tunit .tb')||g.querySelector('.tb'))}
-  const nl=tin.querySelector('.tkids>.tlab');if(nl)set(nl,tin.querySelector('.tkids .tgk .tb'))}
-function layPed(tin){const P=tin._ped,c=tin.querySelector('#tped');if(!P||!c||!P.nodes.length)return;
-  const GAP=24,V=78,TOP=34,LG=86,E=tk=>c.querySelector(`[data-tk="${tk}"]`),N={},bw={},rw={},bh={},ch={};
-  for(const n of P.nodes){const e=E(n.tk);if(!e)continue;N[n.tk]=n;rw[n.tk]=e.offsetWidth;bw[n.tk]=Math.max(e.offsetWidth,168);bh[n.tk]=e.offsetHeight}   // 168: espaço para o botão «outros descendentes» por baixo
-  N.ROOT={tk:'ROOT',d:-1,par:P.root};bw.ROOT=0;rw.ROOT=0;
-  for(const k in N)for(const t of N[k].par)if(N[t])ch[t]=k;
-  const pad=P.pad,par=tk=>(N[tk].par||[]).filter(t=>N[t]);let cx={};
-  for(let it=0;it<40;it++){const W={};
-    const wf=tk=>{if(W[tk]!==undefined)return W[tk];const ps=par(tk);const s=ps.reduce((a,t)=>a+wf(t),0)+(ps.length>1?(ps.length-1)*GAP+(pad[tk]||0):0);return W[tk]=Math.max(bw[tk],s)};
-    cx={};const place=(tk,x0)=>{const ps=par(tk);if(!ps.length){cx[tk]=x0+wf(tk)/2;return}
-      const S=ps.reduce((a,t)=>a+wf(t),0)+(ps.length-1)*GAP+(ps.length>1?(pad[tk]||0):0);let x=x0+(wf(tk)-S)/2;
-      ps.forEach((t,i)=>{place(t,x);x+=wf(t)+GAP+(i===0&&ps.length>1?(pad[tk]||0):0)});
-      cx[tk]=ps.length>=2?((cx[ps[0]]+rw[ps[0]]/2)+(cx[ps[ps.length-1]]-rw[ps[ps.length-1]]/2))/2:cx[ps[0]]};
-    wf('ROOT');place('ROOT',0);
-    // sobreposições na mesma geração: alarga entre o pai e a mãe do descendente comum
-    let fix=false;for(let d=0;d<=P.maxD&&!fix;d++){const L=Object.keys(N).filter(t=>N[t].d===d).sort((a,b)=>cx[a]-cx[b]);
-      for(let i=1;i<L.length;i++){const u=L[i-1],v=L[i],def=(cx[u]+bw[u]/2+GAP)-(cx[v]-bw[v]/2);if(def>.5){const au=new Set();for(let t=u;t;t=ch[t])au.add(t);let w=v;while(w&&!au.has(w))w=ch[w];const lca=w||'ROOT';pad[lca]=(pad[lca]||0)+Math.ceil(def);fix=true;break}}}
-    if(!fix)break}
-  const H={};for(const k in N)if(k!=='ROOT')H[N[k].d]=Math.max(H[N[k].d]||0,bh[k]);
-  const top={};let y=TOP;for(let d=P.maxD;d>=0;d--){top[d]=y;y+=(H[d]||0)+V}
-  const ks=Object.keys(N).filter(k=>k!=='ROOT'),minL=Math.min(...ks.map(k=>cx[k]-bw[k]/2)),maxR=Math.max(...ks.map(k=>cx[k]+bw[k]/2));
-  for(const k of ks){const e=E(k);e.style.left=(LG+cx[k]-rw[k]/2-minL)+'px';e.style.top=(top[N[k].d]+((H[N[k].d]||0)-bh[k])/2)+'px'}
-  c.querySelectorAll('[data-gl]').forEach(l=>{const d=+l.dataset.gl;l.style.top=(top[d]+(H[d]||0)/2-8)+'px'});
-  c.style.width=(LG+maxR-minL+8)+'px';c.style.height=(y-V+8)+'px'}
 function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const svg=tin.querySelector('#tsvg');if(!svg||!tin.isConnected)return;
   const O=tin.getBoundingClientRect();
@@ -758,17 +902,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     for(const p of ps)pushN(`M${p.cx},${p.b}V${y}`,P,okPa(ch,p),nobPa(ch,p));
     push(`M${Math.min(...xs)},${y}H${Math.max(...xs)}M${ch.cx},${y}V${ch.t}`,P,ps.some(p=>okPa(ch,p))?ps.map(p=>okPa(ch,p)).find(Boolean):'')};
   rows.forEach((r,k)=>{for(let j=0;j<r.length;j+=2){const ch=R(k?`a${k-1}_${j>>1}`:'r');fam([R(`a${k}_${j}`),R(`a${k}_${j+1}`)],ch)}});
-  // um só filho (ou neto) de um casal: fica centrado por baixo do meio do casal (Tiago, 22/11)
-  tin.querySelectorAll('[data-ctr]').forEach(e=>{e.style.transform='';e.removeAttribute('data-ctr')});
-  {const sh=(el,dx)=>{if(el&&Math.abs(dx)>.5){el.style.transform=`translateX(${dx}px)`;el.setAttribute('data-ctr','1')}},rt0=R('r');
-    if(rt0&&fl.length)for(const g of [...new Set(fg||[])]){const ix=fl.map((c,i)=>fg[i]===g?i:-1).filter(i=>i>=0);if(ix.length!==1)continue;const k=R(`c${ix[0]}`);if(!k)continue;
-      let x0=rt0.cx;if(g){const sp=R(g),n=+g.slice(1),inn=n<2?rt0:R(`s${n-2}`);if(sp&&inn){const dir=sp.cx>inn.cx;x0=((dir?inn.r:sp.r)+(dir?sp.l:inn.l))/2}}
-      sh(k.el.closest('.tunit'),x0-k.cx)}
-    fl.forEach(([ns,ng,lf],i)=>{if(!ng)return;const ck=R(`c${i}`),gs=[];for(let j=0;j<ng;j++){const g=R(`g${i}_${j}`);if(g)gs.push(g)}if(!ck||!gs.length)return;const s0=ns?R(`c${i}s0`):null;
-      const x0=s0?(lf?(s0.r+ck.l)/2:(ck.r+s0.l)/2):ck.cx,cell=gs[0].el.parentElement;let dx=x0-(Math.min(...gs.map(g=>g.l))+Math.max(...gs.map(g=>g.r)))/2;   // os netos ficam centrados por baixo do casal
-      const me=cell.getBoundingClientRect(),pe=[...cell.parentElement.children].filter(c=>c!==cell&&c.style.gridRow===cell.style.gridRow).map(c=>c.getBoundingClientRect());
-      if(dx>0){const nx=pe.filter(q=>q.left>=me.right-1).map(q=>q.left);if(nx.length)dx=Math.min(dx,Math.max(0,Math.min(...nx)-10-me.right))}else{const pv=pe.filter(q=>q.right<=me.left+1).map(q=>q.right);if(pv.length)dx=-Math.min(-dx,Math.max(0,me.left-10-Math.max(...pv)))}
-      sh(cell,dx)})}
+  tin.querySelectorAll('[data-ctr]').forEach(e=>{e.style.transform='';e.removeAttribute('data-ctr')});   /* filhos e netos: posições do layDesc (Tiago 30/11) */
   // casamento da âncora: traço entre os cônjuges
   const rt=R('r');
   for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=i<2?rt:R(`s${i-2}`);if(s&&inn)push(i%2?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`,C,okCj(rt,s),'okcj')}   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
@@ -780,27 +914,28 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]);
     const sp0=g?R(g):null,okk=k=>okPa(k,rt)&&(!sp0||okPa(k,sp0))?okPa(k,rt):'';
     push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
-  // casamentos dos filhos e netos: descem do meio de cada casal
-  fl.forEach(([ns,ng,lf],i)=>{const ck=R(`c${i}`);if(!ck)return;
-    for(let j=0;j<ns;j++){const s=R(`c${i}s${j}`);if(!s)continue;
-      if(j===0&&lf){push(`M${s.r},${my(s,ck)}H${ck.l}`,C,okCj(ck,s),'okcj');continue}   // 1.º cônjuge com pais conhecidos: fica à esquerda, para se ver a linha até aos pais
-      const prev=j>(lf?1:0)?R(`c${i}s${j-1}`):ck;if(prev)push(`M${prev.r},${my(prev,s)}H${s.l}`,C,okCj(ck,s),'okcj')}
-    const gs=[];for(let j=0;j<ng;j++){const g=R(`g${i}_${j}`);if(g)gs.push(g)}
-    if(!gs.length)return;
-    const s0=ns?R(`c${i}s0`):null,x0=s0?(lf?(s0.r+ck.l)/2:(ck.r+s0.l)/2):ck.cx,y0=s0?my(ck,s0):ck.b,y=Math.min(...gs.map(g=>g.t))-11,xs=gs.map(g=>g.cx).concat([x0]);
-    const okg=g=>okPa(g,ck)?okPa(g,ck):'';
-    push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,gs.every(okg)?okg(gs[0]):'');for(const g of gs)push(`M${g.cx},${y}V${g.t}`,P,okg(g))});
+  // descendentes (layDesc): traço de casamento entre a pessoa e cada cônjuge (encostados, à direita); os filhos de cada casal descem da junção
+  for(const n of Object.values(tin._desc?.by||{})){const pb=R(n.tk);if(!pb)continue;
+    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;const l=b.cx<inn.cx?b:inn,r=b.cx<inn.cx?inn:b;push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj')}
+    for(const o of n.gl||[]){const ks=o.ks.map(k=>R(k.tk)).filter(Boolean);if(!ks.length)continue;let x0=pb.cx,y0=pb.b,sp=null;
+      if(o.g.sp){sp=R(o.g.sp);const inn=R((n.inner||{})[o.g.sp]||n.tk);if(sp&&inn){const l=sp.cx<inn.cx?sp:inn,r=sp.cx<inn.cx?inn:sp;x0=(l.r+r.l)/2;y0=my(l,r)}}
+      const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]),okk=k=>okPa(k,pb)&&(!sp||okPa(k,sp))?okPa(k,pb):'';
+      push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
   // caminho até à pessoa base: troços a vermelho por cima das linhas normais
   // níveis expandidos: pais por cima / filhos por baixo da pessoa
   for(const g of tin._xg||[]){const f=R(g.fromTk);if(!f)continue;if(g.kind==='as')fam(g.ids.map(y=>R('x_'+y)),f);else g.ids.forEach(y=>fam([f],R('x_'+y)))}
   const BT=[];
   const pos=(tk,kind)=>{const sl=insb&&insb[tk]||[],n=sl.length,i=sl.indexOf(kind);return 6+24*(n-i)};   // distância do fundo da caixa ao fundo do botão... (ver top)
-  for(const [tk,id,n,sd] of sibs||[]){const b=R(tk);if(!b)continue;
+  const CP=tin.classList.contains('compact'),big=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);return !CP||!e||e.classList.contains('cx')};   // vista compacta: só a âncora e a caixa aberta têm os botões completos
+  for(const [tk,id,n,sd] of sibs||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;   /* vista compacta: as janelas só nas caixas abertas (Tiago 30/11) */
     const lft=tk==='r'&&nsp>=2?R(`s${nsp%2?nsp-2:nsp-1}`):null;void lft;
     BT.push(`<button type="button" class="tmbtn tm-sib" data-act="sib" data-tk="${tk}" data-in="1" data-side="${sd||'l'}" style="${sd==='r'?`left:${b.r-7}px;transform:translateX(-100%)`:`transform:none;left:${b.l+7}px`};top:${b.b-pos(tk,'sib')-2}px" title="Mostrar os irmãos">${sd==='r'?`${n} ▶`:`◀ ${n}`}</button>`)}
-  for(const [tk,id,lab,side] of cjb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-cj" data-act="cj" data-tk="${tk}" data-side="${side}" style="left:${b.r-7}px;top:${b.b-pos(tk,'cj')-2}px;transform:translateX(-100%)" title="Mostrar os cônjuges">${lab}</button>`)}
-  for(const [tk,id,ou,ex,on] of dsb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${b.cx}px;top:${b.b+8}px;transform:translateX(-50%)" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">▼ ${ou?'outros ':''}descendentes</button>`)}
-  for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="${on?`left:${b.l+2}px;top:${b.t-24}px;transform:none`:`left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)`}" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">${on?'▲ −':'▲ ascendentes'}</button>`)}   // aberto: botão compacto à esquerda, fora da linha que desce da junção dos pais (Tiago 30/11)
+  for(const [tk,id] of tin._rob||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;const n=(tin._rol[tk]||[]).length;BT.push(`<button type="button" class="tmbtn tm-ro" data-act="ro" data-tk="${tk}" data-side="r" style="left:${b.r-7}px;top:${b.b-pos(tk,'ro')-2}px;transform:translateX(-100%)" title="Outras relações (não são parentesco)">${n} outro${n>1?'s':''} ▶</button>`)}
+  for(const [tk,id,lab,side] of cjb||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;BT.push(`<button type="button" class="tmbtn tm-cj" data-act="cj" data-tk="${tk}" data-side="${side}" style="left:${b.r-7}px;top:${b.b-pos(tk,'cj')-2}px;transform:translateX(-100%)" title="Mostrar os cônjuges">${lab}</button>`)}
+  for(const [tk,id,ou,ex,on] of dsb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
+    if(!ex){BT.push(`<button type="button" class="tmbtn tm-ds" data-act="ds" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'ds')-2}px;transform:none" title="Mostrar os ${ou?'outros ':''}descendentes (janela)">▼ ${ou?'outros ':''}descendentes</button>`);continue}   /* fechadas: só o ▼ que alarga; abertas: também «outros descendentes» */BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}${sm?' tmsm':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${sm?b.r-2:b.cx}px;top:${sm?b.b+2:b.b+8}px;transform:translateX(${sm?'-100%':'-50%'})" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">${sm?'▼':`▼ ${ou?'outros ':''}descendentes`}</button>`)}
+  for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
+    if(!ex){BT.push(`<button type="button" class="tmbtn tm-as" data-act="as" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'as')-2}px;transform:none" title="Mostrar os ascendentes (janela)">▲ ascendentes</button>`);continue}BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}${sm?' tmsm':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="${on||sm?`left:${b.l+(sm?0:2)}px;top:${b.t-(sm?17:24)}px;transform:none`:`left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)`}" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">${on?(sm?'−':'▲ −'):(sm?'▲':'▲ ascendentes')}</button>`)}   // aberto: botão compacto à esquerda, fora da linha que desce da junção dos pais (Tiago 30/11)
   svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.scrollHeight);
   svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t,nb])=>`<path class="${c}" d="${d}"><title>${esc((nb?'Nobiliário publicado — ':'Confirmado por assento — ')+t)}</title></path>`).join('');
   tin.querySelectorAll('.tmbtn').forEach(e=>e.remove());tin.insertAdjacentHTML('beforeend',BT.join(''));
@@ -876,7 +1011,7 @@ function show(p){
   FXP=p;CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
   H.push(`<div class="sec"><div class="meta g-only"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:p.mh_id?'id MyHeritage '+p.mh_id+' (criada a partir de '+esc(p.id)+')':'por criar no MyHeritage'}</span>${p.mh_id&&BY[p.mh_id]&&BY[p.mh_id]!==p?pl(p.mh_id,'mesma pessoa, vinda do GEDCOM'):''}${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>
-   <div class="hd">${fotoBox(p)}<div class="hdt">${p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}</h2>${notaveis(p)}${!GESTOR?'':ancA()===p.id?'<button class="anc-btn" disabled>⚓ Árvore ancorada nesta pessoa</button>':`<button class="anc-btn" data-anc="${esc(p.id)}">⚓ Ancorar árvore aqui</button>`}</div></div>
+   <div class="hd">${fotoBox(p)}<div class="hdt">${p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?'<span class="ancc cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore centrada nesta pessoa">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
    <div class="meta">${['no_mh',...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
@@ -920,6 +1055,7 @@ function show(p){
   $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
+  $('#main').querySelectorAll('[data-arv]').forEach(b=>b.onclick=()=>{const q=BY[b.dataset.arv];if(q)CUR=q.id;location.hash='arvore'});   /* «Árvore» ao lado do ⚓: abre a árvore centrada nesta pessoa (artifact v320) */
   if(window.innerWidth<=820)$('#main').scrollIntoView({block:'start'});
 }
 

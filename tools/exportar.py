@@ -43,6 +43,9 @@ def familia(d):
         q['fm'] = [{'c': m['c'], 'f': factos(m.get('f')), 'ok_assento': m.get('ok_assento')} for m in p.get('fm') or [] if m.get('c') in vivos or m.get('c') is None]
         q['pa'], q['cj'], q['fl'], q['ir'] = ok(p.get('pa')), ok(p.get('cj')), ok(p.get('fl')), ok(p.get('ir'))
         q['ln'] = [x for x in p.get('ln') or [] if x[0] in vivos]
+        q['ro'] = [{'id': r['id'], 'rel': r.get('rel')} for r in p.get('ro') or [] if r.get('id') in vivos]   # «outros» (protegidos), artifact v320
+        if p.get('npx'):
+            q['npx'] = p['npx']   # nome curto da vista compacta (nomes_proprios.json)
         # só as decisões que mudam o que se mostra: «notável» e prefixo do nome (aprovadas)
         q['dc'] = [{'campo': x.get('campo'), 'decisao': 'aprovado', 'valor_novo': x.get('valor_novo'), 'estado_mh': 'no_mh'}
                    for x in p.get('dc') or [] if x.get('decisao') == 'aprovado' and x.get('estado_mh') != 'substituida'
@@ -171,6 +174,16 @@ def main():
             if p['id'] in mh and not p.get('mh_id'):
                 p['mh_id'] = mh[p['id']]; n_mh += 1
         print(f'mh_id: {n_mh} pessoas novo:* com id real no MyHeritage')
+    # nome curto das caixas fechadas da vista compacta: exceções em nomes_proprios.json (id da pessoa ou id do MH)
+    npf = a.arvore / 'nomes_proprios.json'
+    if npf.exists():
+        NP = {k: v for k, v in json.loads(npf.read_text()).items() if not k.startswith('_')}
+        n_np = 0
+        for p in d['pessoas']:
+            v = NP.get(str(p['id'])) or (NP.get(str(p['mh_id'])) if p.get('mh_id') else None)
+            if v:
+                p['npx'] = v; n_np += 1
+        print(f'npx: {n_np} nomes curtos (nomes_proprios.json)')
     camadas = {'gestor': d, 'familia': familia(d)}
     out = RAIZ / 'export'
     out.mkdir(exist_ok=True)

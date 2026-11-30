@@ -1,42 +1,55 @@
-# Copia showSibs/renderTree/treeLines do artifact para a webapp, com as adaptações da webapp
+# Copia a árvore do artifact (site/index.html, v320+) para a webapp (arvore.js), com as adaptações da webapp.
+# Substitui o bloco «tbox … treeLines» (de `function tbox(` até antes de `function setEgo(`) pelo bloco do artifact
+# (de `let NPX=` até antes de `function setEgo(`) e aplica as adaptações:
+#  - centro da árvore = perfil ativo (CUR), não a âncora; clicar num nome recentra; clicar no centro abre a ficha
+#  - imagens privadas por APP.media (data-m), não pelo armazém do artifact (U/AM)
+#  - o ⚓ que ancora é só do gestor; a caixa central tem «abrir a ficha»
+#  - nomes curtos da vista compacta vêm nos dados (q.npx, exportar.py), não de nomes_proprios.json
+# Uso: python3 tools/portar_artifact.py <artifact index.html> arvore.js
 import sys,re
 A=open(sys.argv[1]).read(); WP=sys.argv[2]; W=open(WP).read()
+def rep(s,o,n,cnt=1):
+    assert s.count(o)==cnt,('FALHOU',s.count(o),o[:100]); return s.replace(o,n)
 def ext(src,f):
-    if f in ('layPed','placeLabs'):   # termina sem linha «}» sozinha: vai até à próxima linha que comece fora da indentação
-        m=re.search(r"^function "+f+r"\(.*?\n(?=\S)",src,re.S|re.M); assert m,f; return m.group(0).rstrip('\n')
     m=re.search(r"^function "+f+r"\(.*?^\}$",src,re.S|re.M); assert m,f; return m.group(0)
-def rep(s,o,n):
-    assert s.count(o)==1,('FALHOU',o[:90]); return s.replace(o,n)
-aR,aT,aS=ext(A,'renderTree'),ext(A,'treeLines'),ext(A,'showSibs'); wR,wT,wS=ext(W,'renderTree'),ext(W,'treeLines'),ext(W,'showSibs')
-wl=wR.splitlines()
-r=aR
+# ---- bloco da árvore
+a0=A.index('\nlet NPX=')+1; a1=A.index('\nfunction setEgo(')+1
+w0=W.index('\nfunction tbox(')+1; w1=W.index('\nfunction setEgo(')+1
+B=A[a0:a1]; wR=ext(W[w0:w1],'renderTree'); wl=wR.splitlines()
+# nomes curtos: nos dados (npx), sem fetch
+B=re.sub(r"^let NPX=\{\},_NCF=null;.*$","let NPX={},_NCF=null;   // webapp: os nomes curtos vêm nos dados (q.npx, exportar.py)",B,count=1,flags=re.M)
+B=rep(B,"const x=NPX[String(q.id)]||(q.mh?NPX[String(q.mh)]:'');","const x=q.npx||NPX[String(q.id)]||(q.mh?NPX[String(q.mh)]:'');")
+# tbox
+B=rep(B,"""<img class="tft" src="${esc(U(q.ft.web))}" alt="" loading="lazy">""","""<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">""")
+B=rep(B,"""${cls==='root'?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}""","""${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}""")
+B=rep(B,""":`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui\"""",""":!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui\"""")
+# showSibs
+B=rep(B,"function showSibs(id,tk,tin,stay,kind){","function showSibs(id,tk,tin,stay,pick,kind){")
+B=rep(B,"const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}","const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}")
+B=rep(B,"bt.classList.add('on');tin.appendChild(el);","bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);")
+# renderTree
+r=ext(B,'renderTree'); r0=r
 r=rep(r,"""  const A=ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="empty">Âncora não encontrada.</div>';return}""","\n".join(wl[1:4]))
-hdr=lambda t:next(l for l in t.splitlines() if l.startswith("  $('#main').innerHTML=`<div class=\"sec\"><h2>Árvore de"))
-r=rep(r,hdr(r),hdr(wR))
-r=rep(r,"""<div class="tlab">Âncora${sps.length?' e cônjuge':''}</div>""","""<div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}</div>""")
+r=rep(r,"try{TREE_KIN=egoKin(A)}","try{TREE_KIN=egoKin(ancA())}")   # parentescos relativos à âncora (o centro é o perfil ativo)
+r=rep(r,"Antepassados para cima, descendentes para baixo. ${A!==EGO?`<button","Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button")
+r=rep(r,":'Âncora: a pessoa base.'}",":' Âncora: a pessoa base.'}")
+r=rep(r,"""<div class="tlab">Âncora${sps.length?' e cônjuge':''}""","""<div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}""")
 i=next(k for k,l in enumerate(wl) if l.startswith('  // clicar num nome muda o perfil ativo'))
 r=rep(r,"  $('#main').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));","\n".join(wl[i:i+4]))
-m=re.search(r"  // [^\n]*\n  tin0=\$\('#tin'\);tin0\.addEventListener\(",r); assert m
-r=r[:m.start()]+"  window.APP.media($('#main'));\n  // botões da árvore (artifact): irmãos, cônjuges, ascendentes e descendentes abrem faixas; não mudam o centro nem a âncora\n  {const tin0=$('#tin');tin0.addEventListener("+r[m.end():]
-r,n=re.subn(r"showSibs\(e\[1\],(b\.dataset\.tk|k),tin0,stay,'",r"showSibs(e[1],\1,tin0,stay,pick,'",r); assert n>=4,n
-r=rep(r,"    if(id!==null&&id!==undefined)stay(id)});","    if(id!==null&&id!==undefined&&BY[id])recentra(id)})}")
-if not re.search(r"^  tin\._draw=draw;",r,re.M):   # o artifact antigo não expunha o draw: injeta-se
-    r,n=re.subn(r"  const tin=\$\('#tin'\),draw=\(","  const tin=$('#tin');tin._draw=()=>draw();const draw=(",r); assert n==1
-# «ancorar na pessoa base»: na webapp põe a base no centro (perfil ativo); o gestor também repõe a âncora
+r=rep(r,"  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A)","  window.APP.media($('#main'));\n  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A)")
+r,n=re.subn(r"showSibs\(e\[1\],(b\.dataset\.tk|k),tin0,stay,'",r"showSibs(e[1],\1,tin0,stay,pick,'",r); assert n>=5,n
+r=rep(r,"    if(id!==null&&id!==undefined)stay(id)});","    if(id!==null&&id!==undefined&&BY[id])recentra(id)});")
 r=rep(r,"const r2=$('#ancreset2');if(r2)r2.onclick=()=>stay(null);","const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};")
-# «ancorar aqui»: no artifact a árvore centra-se na âncora; na webapp o centro é o perfil ativo (CUR), por isso ancorar também põe a pessoa no centro (30/11)
 r=rep(r,"const stay=id=>{if(location.hash==='#arvore')setAnchor(id);","const stay=id=>{if(BY[id])CUR=id;if(location.hash==='#arvore')setAnchor(id);")
 assert 'stay(id)' not in r and 'go(b.dataset.go)' not in r
-s=aS
-s=rep(s,"function showSibs(id,tk,tin,stay,kind){","function showSibs(id,tk,tin,stay,pick,kind){")
-s=rep(s,"const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}","const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}")
-s=rep(s,"bt.classList.add('on');tin.appendChild(el);","bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);")
-W=rep(W,wR,r); W=rep(W,wT,aT); W=rep(W,wS,s)
-# estado global e funções auxiliares novas (v150+)
-gA=re.search(r"^let TREE_RO=.*$",A,re.M).group(0); W=re.sub(r"^let TREE_RO=.*$",lambda m:gA,W,count=1,flags=re.M)
-for f in ('layBands','layPed','placeLabs'):
-    if re.search(r"^function "+f+r"\(",A,re.M):
-        fa=ext(A,f)
-        if re.search(r"^function "+f+r"\(",W,re.M): W=rep(W,ext(W,f),fa)
-        else: W=rep(W,ext(W,'treeLines'),fa+"\n"+ext(W,'treeLines'))
+B=rep(B,r0,r)
+assert not re.search(r"(?<![A-Za-z_.$])U\(",B), 'U( do artifact'
+W=W[:w0]+B+W[w1:]
+# ---- parentescos: «cônjuge do pai X» e protegidos («outros», v320)
+ea=A[A.index('function egoKin('):]; ew=W[W.index('function egoKin('):]
+st="  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id))"
+end="out.set(p.id,{pr:t,g:null,ro:1})}}\n"
+ka=ea[ea.index(st):ea.index(end)+len(end)]
+kw=ew[ew.index(st):ew.index('\n',ew.index(st))+1]
+W=rep(W,kw,ka)
 open(WP,'w').write(W); print('ok')

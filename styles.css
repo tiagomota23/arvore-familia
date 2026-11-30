@@ -263,3 +263,57 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin:not(.compact) .tb .ta[data-anc]{display:none}
 .tin:not(.compact) .tb.anc::before{display:none}
 @media (pointer:coarse){.tin:not(.compact) .tb{--ib:32px}}
+/* ---- árvore do artifact até à v320 (30/11): coluna de gerações com anos, layDesc, vista compacta (toggle «Compact»), ⚓ redondo, janelas com bico, «outros» */
+.ancrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.ancc{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:50%;box-sizing:border-box;font:300 15px/1 var(--f-body);background:#fff;color:#333;border:1px solid #333;cursor:pointer}
+.ancc:hover{background:#eee}.ancc.cur{background:#111;color:#fff;border:1.5px solid #111;font-weight:700;box-shadow:0 0 0 1px var(--ink);cursor:default}
+.anc-tree{height:28px;box-sizing:border-box;background:var(--panel);border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:0 12px;cursor:pointer;font-size:.82rem;font-weight:500}.anc-tree:hover{background:var(--accent);color:var(--bg)}
+.tped{position:relative;min-height:40px}
+.tdesc{position:relative;align-self:stretch;min-height:40px}
+.tin:not(.compact) .tpedw{margin-bottom:26px}   /* espaço para o «▼» dos pais e o «▲» do cônjuge da âncora */.tdesc>.tb{position:absolute;margin:0}
+.tlabcol{position:absolute;top:0;background:var(--panel);border-right:1px solid var(--line);z-index:4;pointer-events:none}
+.tin .tplab,.tin .tdlab,.tin .tlab.tlabL{position:absolute;z-index:5;text-align:left;margin:0;padding:0 2px;background:none;line-height:1.25}
+.tin.compact .tplab,.tin.compact .tdlab,.tin.compact .tlab.tlabL{font-size:.6rem}
+.tin .tplab,.tin .tdlab,.tin .tlab.tlabL{white-space:normal;overflow-wrap:anywhere;letter-spacing:.03em}.tin .tyr.est{font-style:italic;opacity:.6}.tin .tyr{display:block;text-transform:none;letter-spacing:0;font-size:.95em;opacity:.85;white-space:nowrap}
+.tin .tlab.tlabL{position:absolute;width:78px;text-align:left;margin:0;padding:0 4px;background:none;z-index:5;grid-row:auto}
+.tin.compact .tlab.tlabL{width:58px;font-size:.6rem}
+/* vista compacta (experiência, só no artifact) */
+.tvsw{margin:8px 0 2px}
+.sibrow::before{content:'';position:absolute;width:0;height:0;border:7px solid transparent}
+.sibrow[data-side="r"]::before{left:-14px;top:var(--bico,16px);border-right-color:var(--accent)}
+.sibrow[data-side="l"]::before{right:-14px;top:var(--bico,16px);border-left-color:var(--accent)}
+.sibrow[data-side="d"]::before{top:-14px;left:var(--bico,16px);border-bottom-color:var(--accent)}
+.sibrow[data-side="u"]::before{bottom:-14px;left:var(--bico,16px);border-top-color:var(--accent)}
+.sibrow{z-index:3}   /* a coluna dos rótulos (z 4/5) fica sempre por cima */
+.tm-ro{color:var(--muted);border-color:var(--muted)}.tm-ro:hover,.tm-ro.on{background:var(--muted);color:var(--bg)}.sibrow .rorel{color:var(--muted);font-style:italic}
+.tsw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem;font-weight:600;color:var(--ink);user-select:none}
+.tsw input{position:absolute;opacity:0;width:1px;height:1px}
+.tsl{position:relative;width:38px;height:22px;border-radius:11px;background:var(--line);border:1px solid var(--muted);transition:background .15s,border-color .15s;flex:0 0 auto}
+.tsl::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
+.tsw input:checked+.tsl{background:var(--accent);border-color:var(--accent)}
+.tsw input:checked+.tsl::after{transform:translateX(16px)}
+.tsw input:focus-visible+.tsl{outline:2px solid var(--accent);outline-offset:2px}.tn1,.tbx{display:none}
+/* caixa aberta: × e ⚓ redondos no canto superior direito (Tiago 30/11); o texto quebra antes dos ícones */
+.tin.compact .tb.cx{--ib:24px;padding-right:calc(2 * var(--ib) + 12px)}
+.tin.compact .tb.cx>.tbx,.tin.compact .tb.cx>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:700 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box}
+.tin.compact .tb.cx>.tbx{right:3px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+.tin.compact .tb.cx>.tba{right:calc(var(--ib) + 7px);background:#fff;color:#333;border:1px solid #333;font-weight:300;box-shadow:none}
+.tin.compact .tb.cx>.tba.cur{background:#111;color:#fff;border:1.5px solid #111;font-weight:700;box-shadow:0 0 0 1px var(--ink);cursor:default}
+.tin.compact .tb.cx>.tba:not(.cur):hover{background:#eee}
+.tin.compact .tb.cx>.ta,.tin.compact .tb.cx .tbt>.ta{display:none}
+.tin.compact .tb .tn{pointer-events:none;cursor:default;text-decoration:none}
+.tin.compact .tb.cx.anc::before{display:none}
+@media (pointer:coarse){.tin.compact .tb.cx{--ib:32px}}
+/* vista NORMAL (Tiago 30/11): o mesmo ⚓ redondo no canto superior direito de cada caixa; sai o texto «⚓ ancorar aqui» e o distintivo antigo da âncora */
+.tin:not(.compact) .tb .ta{display:none}
+.tin.compact .tb.cx>.tbx:hover{color:var(--ink);border-color:var(--ink)}
+.tin.compact .tb.anc:not(.cx){padding-right:18px!important}
+.tin.compact{gap:44px}.tin.compact .tunit,.tin.compact .tcenter{gap:12px}.tin.compact .tkids{column-gap:10px;row-gap:16px}
+.tin.compact .tb:not(.cx){width:auto;max-width:116px;min-width:0;padding:3px 8px!important;margin-bottom:0!important;cursor:pointer;gap:0}
+.tin.compact .tb:not(.cx)>*:not(.tn1){display:none}
+.tin.compact .tb:not(.cx)>.tn1{display:block;font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tin.compact .tb.cx{box-shadow:0 0 0 2px var(--accent);z-index:3;cursor:pointer}
+.tmbtn.tmsm{padding:0 4px;font-size:.66rem;line-height:15px;min-width:0}
+.tin.compact .tplab{font-size:.6rem;width:58px}.tped>.tb{position:absolute;margin:0}.tped>.tplab{position:absolute;left:0;width:78px;text-align:left;padding:0 4px;background:none}
+/* webapp: a caixa central mantém «abrir a ficha» na vista normal */
+.tin:not(.compact) .tb.root .ta[data-go]{display:inline-block}
