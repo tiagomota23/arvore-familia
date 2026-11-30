@@ -222,8 +222,14 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 /* Linha de parentesco com os verdes da árvore (Tiago 30/11): caixa cheia = pleno, borda = citado, base/âncora azul com ✓; setas verdes = pai/mãe→filho confirmado */
 .linha .pl.lk-pleno{background:var(--okfill);border-color:var(--okl);box-shadow:inset 0 0 0 1px var(--okl)}
 .linha .pl.lk-citado{border:2px solid var(--okl)}
-.linha .pl.lk-base{background:var(--path-bg);border:2px solid var(--path);box-shadow:none;position:relative}
-.linha .pl.lk-base.lk-pleno::after,.linha .pl.lk-base.lk-citado::after{content:'✓';position:absolute;top:2px;right:5px;color:var(--okl);font-weight:700;font-size:.8rem}
+.linha .pl.lk-anc{position:relative;overflow:visible}
+.linha .pl.lk-anc::before{content:'\2693\FE0E';position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ink);color:var(--panel);font-weight:700;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none;top:-10px;right:-8px;width:22px;height:22px;font-size:13px}
 .linha .arr,.linha .arr-x{color:var(--muted)}
 .linha .arr.ok,.linha .arr-x.ok{color:var(--okl);font-weight:700}
 .fxi.fx-documento-oficial{border-left-color:var(--path)}.fx-documento-oficial .fxt{background:var(--path-bg);color:var(--path)}
+/* Tiago 30/11 (substitui o azul): a pessoa base e a âncora têm as cores normais (verde se confirmadas, senão cinzento); a âncora leva um ⚓ bem visível no canto */
+.tb.root,.tb.ego,.tb.root.ego{background:var(--panel);border:2px solid var(--line);box-shadow:none}
+.tb.oka-pleno,.tb.root.oka-pleno,.tb.ego.oka-pleno,.tb.root.ego.oka-pleno{background:var(--okfill);border:2px solid var(--okl);box-shadow:inset 0 0 0 1px var(--okl)}
+.tb.oka-citado,.tb.root.oka-citado,.tb.ego.oka-citado,.tb.root.ego.oka-citado{background:var(--panel);border:2px solid var(--okl);box-shadow:none}
+.tb.root.oka-pleno::after,.tb.ego.oka-pleno::after,.tb.root.oka-citado::after,.tb.ego.oka-citado::after{content:none}
+.tb.anc::before{content:'\2693\FE0E';position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ink);color:var(--panel);font-weight:700;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none;top:-12px;right:-10px;width:26px;height:26px;font-size:16px}

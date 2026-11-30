@@ -476,7 +476,7 @@ function tbox(id,cls,tk){
   // foto de perfil: miniatura fixa à esquerda (32×40), só quando existe; imagem privada preenchida por APP.media
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
   const ok=q.ok_assento?` oka-${q.ok_assento}`:'',okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
-  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${ft}<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(q.pr||'')}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}</div>`;
+  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${ft}<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(q.pr||'')}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 // irmã/irmãs só quando todos os irmãos mostrados são do sexo feminino (Tiago, 22/11)
@@ -788,8 +788,8 @@ function linha(p,ln){
       const nx=BY[ln[e][0]],t=LTYP[ln[e][1]],okl=q&&nx?(t==='fil'?nx.ok_pais?.[String(q.id)]:t==='par'?q.ok_pais?.[String(nx.id)]:''):'';
       const tt=okl?'Confirmado por assento — '+okl:'';
       arr=can?`<button class="arr arr-x${okl?' ok':''}" data-e="${e}" title="${esc((tt?tt+' · ':'')+'Mostrar o caminho completo desta ligação')}">→</button>`:`<span class="arr${okl?' ok':''}"${tt?` title="${esc(tt)}"`:' aria-hidden="true"'}>→</span>`}
-    const base=q&&(q.id===EGO||q.id===ancA()),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
-    steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${base?' lk-base':''}${lk}" data-id="${esc(q.id)}"${lkt}><span>${esc(q.n)}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
+    const anc=q&&q.id===ancA(),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
+    steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${anc?' lk-anc':''}${lk}" data-id="${esc(q.id)}"${lkt}><span>${esc(q.n)}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
   }
   const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio'].includes(LTYP[x[1]])&&expandLn(ln,e));
   return `<div class="muted">${n-1} passo(s) até ${esc(egoNome())} · ${esc(p.pr)}${ab?' · as setas sublinhadas abrem a ligação':''}${ln!==p.ln?' · <button class="linkbtn" data-reset="1">voltar à linha curta</button>':''}</div><div class="linha">${steps.join('')}</div>`;
