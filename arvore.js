@@ -189,6 +189,13 @@ function route(){
   show(p||BY[CUR]||BY[EGO]);
 }
 function pl(id,extra){const p=BY[id];if(!p)return '';return `<button class="pl${p.del?' del':''}" data-id="${esc(id)}"><span>${esc(p.n)}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small></button>`}
+// bloco «Família» com o código de cores da árvore (Tiago 30/11): nível da própria pessoa + ✓ da ligação (verde = assento, âmbar = nobiliário)
+const ligPa=(ch,pa)=>{const c=BY[ch],k=String(BY[pa]?.id??pa);if(!c)return null;const o=c.ok_pais?.[k];if(o)return {ok:o};const n=c.nob_pais?.[k];return n?{nob:n}:null};
+function plk(id,extra,lig){const p=BY[id];if(!p)return '';
+  const lk=p.ok_assento?` lk-${p.ok_assento}`:p.nob_ref?' lk-nob':'',anc=p.id===ancA()?' lk-anc':'';
+  const tt=p.ok_assento?(p.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(p.ok_ref||''):p.nob_ref?'Nobiliário publicado — '+p.nob_ref:'';
+  const lg=lig?`<span class="lig${lig.ok?'':' nob'}" title="${esc((lig.ok?'Ligação confirmada por assento — ':'Ligação em nobiliário publicado — ')+(lig.ok||lig.nob))}">✓</span>`:'';
+  return `<button class="pl${p.del?' del':''}${lk}${anc}" data-id="${esc(id)}"${tt?` title="${esc(tt)}"`:''}><span>${esc(p.n)}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small>${lg}</button>`}
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
 // respostas do Tiago: guardadas na base do artifact (coleção «respostas», um documento por item)
 let DB=null, RESP={}, DBSTATE='a ligar', CANWRITE=null;
@@ -831,12 +838,12 @@ function show(p){
    <div class="meta">${['no_mh',...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
   H.push(sec('linha','Linha de parentesco',linha(p)));
-  const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return pl(m.c,ff)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
+  const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
   H.push(sec('familia','Família',`<div class="rels">
-   <div><h3>Pais</h3>${p.pa.map(i=>pl(i)).join('')||'<span class="muted">—</span>'}</div>
+   <div><h3>Pais</h3>${p.pa.map(i=>plk(i,'',ligPa(p.id,i))).join('')||'<span class="muted">—</span>'}</div>
    <div><h3>Cônjuges</h3>${fam||'<span class="muted">—</span>'}</div>
-   <div><h3>Filhos (${p.fl.length})</h3>${p.fl.map(i=>pl(i)).join('')||'<span class="muted">—</span>'}</div>
-   <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>pl(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
+   <div><h3>Filhos (${p.fl.length})</h3>${p.fl.map(i=>plk(i,'',ligPa(i,p.id))).join('')||'<span class="muted">—</span>'}</div>
+   <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
   if(p.flp&&p.flp.length)H.push(sec('fontes-locais',`Fontes locais da pessoa (${p.flp.length})`,`<div class="muted">Afirmações das pastas Mota e Albuquerque que não correspondem a um facto da árvore (ou que são sobre a pessoa).</div><div class="items">${p.flp.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${esc(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`));

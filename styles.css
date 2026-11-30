@@ -241,3 +241,12 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .oklg .ln{height:0;border-top:3px dashed var(--todo);border-radius:0}
 .linha .arr.nob,.linha .arr-x.nob{color:var(--todo);font-weight:700}
 .linha .pl.lk-nob{border:2px dashed var(--todo)}
+/* bloco «Família» com as cores da árvore (Tiago 30/11) */
+.rels .pl.lk-pleno{background:var(--okfill);border-color:var(--okl);box-shadow:inset 0 0 0 1px var(--okl)}
+.rels .pl.lk-citado{border:2px solid var(--okl)}
+.rels .pl.lk-anc{position:relative;overflow:visible}
+.rels .pl.lk-anc::before{content:'\2693\FE0E';position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ink);color:var(--panel);font-weight:700;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none;top:-10px;right:-8px;width:22px;height:22px;font-size:13px}
+.rels .pl.lk-nob{border:2px dashed var(--todo)}
+.rels .pl{position:relative}
+.rels .pl .lig{position:absolute;top:4px;right:6px;color:var(--okl);font-weight:700;font-size:.85rem}.rels .pl .lig.nob{color:var(--todo)}
+.rels .pl:has(.lig){padding-right:22px}
