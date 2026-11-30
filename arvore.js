@@ -892,7 +892,7 @@ function fxList(f){
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
     return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}
-      ${x.img?` <button class="linkbtn" data-lb="${esc(x.img)}" data-box="${esc(JSON.stringify(x.box||e&&e.box||null))}" data-cap="${esc((x.titulo||'')+(x.ref?' · '+x.ref:''))}">ver imagem do assento</button>`:''}
+      ${x.img?` <button class="linkbtn" data-lb="${esc(x.img)}" data-box="${esc(JSON.stringify(x.box||e&&e.box||null))}" data-cap="${esc((x.titulo||'')+(x.ref?' · '+x.ref:''))}">${x.tipo==='assento'?'ver imagem do assento':'ver imagem do documento'}</button>`:''}
       ${x.excerto?`<div class="trans">${bold(x.excerto)}</div>`:''}
       ${e&&e.trans&&e.trans.length>(x.excerto||'').length+20?`<details><summary>ver transcrição completa</summary><div class="trans">${bold(e.trans)}</div></details>`:''}</div>`}).join('')}</div>`;
 }

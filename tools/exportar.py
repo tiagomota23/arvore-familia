@@ -70,6 +70,11 @@ def imagens(d):
         w = (p.get('ft') or {}).get('web')
         if w:
             out.add(w)
+        # imagens das fontes por facto que não estão em ig (ex.: documentos de identificação tapados, docid_*; §19, 30/11)
+        for f in (p.get('f') or []) + [g for m in p.get('fm') or [] for g in m.get('f') or []]:
+            for x in f.get('fx') or []:
+                if x.get('img') and not x['img'].startswith(SEM_IMG_PREF):
+                    out.add('img/' + x['img'])
     return sorted(out)
 
 # ---------- envio para o Supabase
