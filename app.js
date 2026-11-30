@@ -269,6 +269,15 @@
     gate(`A conta ${email} ainda não tem acesso. ${r && r.convite ? 'O pedido (com o convite) foi enviado ao Tiago' : 'O pedido foi enviado ao Tiago'}; volte a entrar depois de ser aprovado.`);
   }
   if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && ME) { ME = null; gate('Sessão terminada.'); } });
-  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // atualização automática (30/11): procura versão nova ao voltar à app e de 30 em 30 min; quando o service worker novo assume, recarrega uma vez
+  if ('serviceWorker' in navigator && !DEMO) {
+    const tinha = !!navigator.serviceWorker.controller; let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const ver = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ver(); });
+      setInterval(ver, 30 * 60 * 1000);
+    }).catch(() => {});
+  }
   entrar();
 })();
