@@ -2,6 +2,8 @@
 import sys,re
 A=open(sys.argv[1]).read(); WP=sys.argv[2]; W=open(WP).read()
 def ext(src,f):
+    if f=='layPed':   # termina sem linha «}» sozinha: vai até à próxima linha que comece fora da indentação
+        m=re.search(r"^function "+f+r"\(.*?\n(?=\S)",src,re.S|re.M); assert m,f; return m.group(0).rstrip('\n')
     m=re.search(r"^function "+f+r"\(.*?^\}$",src,re.S|re.M); assert m,f; return m.group(0)
 def rep(s,o,n):
     assert s.count(o)==1,('FALHOU',o[:90]); return s.replace(o,n)
@@ -30,7 +32,7 @@ s=rep(s,"bt.classList.add('on');tin.appendChild(el);","bt.classList.add('on');ti
 W=rep(W,wR,r); W=rep(W,wT,aT); W=rep(W,wS,s)
 # estado global e funções auxiliares novas (v150+)
 gA=re.search(r"^let TREE_RO=.*$",A,re.M).group(0); W=re.sub(r"^let TREE_RO=.*$",lambda m:gA,W,count=1,flags=re.M)
-for f in ('layBands',):
+for f in ('layBands','layPed'):
     if re.search(r"^function "+f+r"\(",A,re.M):
         fa=ext(A,f)
         if re.search(r"^function "+f+r"\(",W,re.M): W=rep(W,ext(W,f),fa)
