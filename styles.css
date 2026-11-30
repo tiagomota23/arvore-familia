@@ -252,3 +252,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .rels .pl .lig{position:absolute;top:4px;right:6px;color:var(--okl);font-weight:700;font-size:.85rem}.rels .pl .lig.nob{color:var(--todo)}
 .rels .pl:has(.lig){padding-right:22px}
 .tped{position:relative;min-height:40px}.tped>.tb{position:absolute;margin:0}.tped>.tplab{position:absolute;left:0;width:78px;text-align:left;padding:0 4px;background:none}
+.tin .tlab.tlabL{position:absolute;width:78px;text-align:left;margin:0;padding:0 4px;background:none;z-index:1;grid-row:auto}

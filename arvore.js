@@ -622,7 +622,7 @@ function renderTree(){
   const insb=slots;
   Object.keys(slots).forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.paddingBottom=(6+24*slots[tk].length)+'px'});
   dsb.forEach(([tk])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.marginBottom='28px'});   // espaço para o botão «descendentes», que fica por baixo da caixa
-  const tin=$('#tin'),draw=(n)=>{const pass=()=>{layPed(tin);layBands(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
+  const tin=$('#tin'),draw=(n)=>{const pass=()=>{layPed(tin);layBands(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
     // nenhuma caixa pode ficar cortada à esquerda por causa dos deslocamentos de centragem: a árvore ganha padding-left
     n=typeof n==='number'?n:0;if(n<5){const O=tin.getBoundingClientRect();let m=1e9;tin.querySelectorAll('.tb').forEach(e=>{if(!e.closest('.sibrow'))m=Math.min(m,e.getBoundingClientRect().left-O.left)});
       if(m<4){tin._padL=(tin._padL||0)+Math.ceil(4-m);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';draw(n+1)}}};
@@ -709,6 +709,11 @@ function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;ti
     tin._lastGap=gapN;tin._lastInc=Math.min(Math.ceil(gapN*2),600);tin._gapX=Math.min((tin._gapX||0)+tin._lastInc,900);layBands(tin,again+1);return}
   if(need>.5&&again<10){tin._padL=(tin._padL||0)+Math.ceil(need);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';layBands(tin,again+1)}
 }
+// rótulos das gerações abaixo do pedigree («Âncora e cônjuge», «Filhos (n)», «Netos (n)») na coluna da esquerda, como Pais/Avós/Bisavós (Tiago 30/11)
+function placeLabs(tin){const O=tin.getBoundingClientRect(),tp=tin.querySelector('#tped'),x=tp?tp.getBoundingClientRect().left-O.left:4;
+  const set=(lab,ref)=>{if(!lab||!ref)return;const r=ref.getBoundingClientRect();lab.classList.add('tlabL');lab.style.left=x+'px';lab.style.top=(r.top-O.top+r.height/2-8)+'px';const q=lab.getBoundingClientRect();lab.style.left=(x+(O.left+x-q.left))+'px';lab.style.top=(r.top-O.top+r.height/2-8+(r.top+r.height/2-8-q.top))+'px'};   // mede onde ficou e corrige: o «Netos» está dentro da grelha .tkids (deslocada com transform), que muda a referência do position:absolute
+  for(const g of [...tin.children].filter(e=>e.classList.contains('tgrp')&&!e.classList.contains('tpedw'))){set(g.querySelector(':scope>.tlab'),g.querySelector('[data-tk="r"]')||g.querySelector('.tunit .tb')||g.querySelector('.tb'))}
+  const nl=tin.querySelector('.tkids>.tlab');if(nl)set(nl,tin.querySelector('.tkids .tgk .tb'))}
 function layPed(tin){const P=tin._ped,c=tin.querySelector('#tped');if(!P||!c||!P.nodes.length)return;
   const GAP=24,V=78,TOP=34,LG=86,E=tk=>c.querySelector(`[data-tk="${tk}"]`),N={},bw={},rw={},bh={},ch={};
   for(const n of P.nodes){const e=E(n.tk);if(!e)continue;N[n.tk]=n;rw[n.tk]=e.offsetWidth;bw[n.tk]=Math.max(e.offsetWidth,168);bh[n.tk]=e.offsetHeight}   // 168: espaço para o botão «outros descendentes» por baixo
