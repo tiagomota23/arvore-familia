@@ -233,3 +233,11 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tb.oka-citado,.tb.root.oka-citado,.tb.ego.oka-citado,.tb.root.ego.oka-citado{background:var(--panel);border:2px solid var(--okl);box-shadow:none}
 .tb.root.oka-pleno::after,.tb.ego.oka-pleno::after,.tb.root.oka-citado::after,.tb.ego.oka-citado::after{content:none}
 .tb.anc::before{content:'\2693\FE0E';position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--ink);color:var(--panel);font-weight:700;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none;top:-12px;right:-10px;width:26px;height:26px;font-size:16px}
+
+/* nobiliário publicado a âmbar (ordens §20), como o artifact v282 */
+.tb.nob{border:2px dashed var(--todo)}
+.tin>svg path.nob{stroke:var(--todo);stroke-width:2.2;stroke-dasharray:6 4;opacity:1}
+.oklg .lnb{border:2px dashed var(--todo)}
+.oklg .ln{height:0;border-top:3px dashed var(--todo);border-radius:0}
+.linha .arr.nob,.linha .arr-x.nob{color:var(--todo);font-weight:700}
+.linha .pl.lk-nob{border:2px dashed var(--todo)}

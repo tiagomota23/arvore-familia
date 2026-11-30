@@ -34,7 +34,7 @@ def familia(d):
     for p in d['pessoas']:
         if p['id'] not in vivos:
             continue
-        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'ok_assento', 'ok_ref', 'ok_pais')}
+        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'ok_assento', 'ok_ref', 'ok_pais', 'nob_ref', 'nob_pais')}
         q['cf'] = [{k: c.get(k) for k in ('f', 'p', 'a', 'b', 'g')} for c in p.get('cf') or []]   # «Confirmado por N assentos» (Arquiteto 26/11)
         q.update(e='', o='', cnt={}, cr={}, cri=[], q=[], ex=[], h=[], ni=[], fi=[], gd=[], ge='', im=[], del_=None, sl=0, nc=p.get('nc', False), cd=False, pc=False)
         q['del'] = q.pop('del_')

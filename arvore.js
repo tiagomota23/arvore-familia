@@ -475,7 +475,7 @@ function tbox(id,cls,tk){
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   // foto de perfil: miniatura fixa à esquerda (32×40), só quando existe; imagem privada preenchida por APP.media
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  const ok=q.ok_assento?` oka-${q.ok_assento}`:'',okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
+  const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${ft}<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(q.pr||'')}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
@@ -571,7 +571,7 @@ function renderTree(){
   const gl=fl.length?[...around('fil'),...(ng?['LBL',...around('net')]:[])]:[];
   const nXf=rdB('fil').length,nXn=rdB('net').length,kids=gl.map((L,ri)=>{const r=ri+1;return L==='fil'?rdB('fil').map((h,k)=>`<div class="tunit" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>{const Sx=kCj(c).map((s,j)=>tbox(s,'',`c${i}s${j}`)),lf=lsp(c);return `<div class="tunit" style="grid-row:${r};grid-column:${i+1}">${lf?Sx[0]:''}${tbox(c,'',`c${i}`)}${Sx.slice(lf?1:0).join('')}</div>`}).join(''):L==='LBL'?`<div class="tlab" style="grid-row:${r}">Netos (${ng})</div>`:L==='net'?rdB('net').map((h,k)=>`<div class="tgk" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>`<div class="tgk" style="grid-row:${r};grid-column:${i+1}">${kFl(c).map((g,j)=>tbox(g,'',`g${i}_${j}`)).join('')}</div>`).join(''):bandH(L,`grid-row:${r};grid-column:1/-1`)}).join('');
   $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="muted">Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a pessoa base no centro da árvore">⚓ ancorar na pessoa base (${esc(egoNome())})</button> `:' Âncora: a pessoa base.'} A âncora é só o centro desta árvore; o âmbito, a geração e o ramo vêm da pessoa base (${esc(egoNome())}).</div></div>
-   <div class="oklg" aria-label="Legenda"><span><i class="lp"></i>confirmado por assento (facto vital)</span><span><i class="lc"></i>citado num assento</span><span><i class="ll"></i>ligação confirmada por assento</span><span class="muted">— passe o rato para ver a referência</span></div>
+   <div class="oklg" aria-label="Legenda"><span><i class="lp"></i>confirmado por assento (facto vital)</span><span><i class="lc"></i>citado num assento</span><span><i class="ll"></i>ligação confirmada por assento</span><span><i class="lnb"></i><i class="ln"></i>nobiliário publicado (NFP, Raízes da Beira…)</span><span class="muted">— passe o rato para ver a referência</span></div>
    <div class="tree"><div class="tin${upMore.length?' mup':''}${dnMore.length?' mdn':''}" id="tin"><svg id="tsvg" aria-hidden="true"></svg>${up}${ancPre}
    <div class="tgrp"><div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>i%2?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>i%2?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
    <div class="tgrp"><div class="tlab">Filhos (${fl.length})</div>${fl.length?`<div class="tkids" style="grid-template-columns:repeat(${fl.length+Math.max(nXf,nXn)},auto)">${kids}</div>`:'<span class="muted">—</span>'}</div></div></div>`;
@@ -693,17 +693,19 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const R=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);if(!e)return null;const r=e.getBoundingClientRect();return {l:r.left-O.left,r:r.right-O.left,t:r.top-O.top,b:r.bottom-O.top,cx:(r.left+r.right)/2-O.left,cy:(r.top+r.bottom)/2-O.top,el:e,pid:e.dataset.pid}};
   const P=[],C=[],G=[];   // G: troços confirmados por assento [d, classe, dica]
   const okPa=(ch,pa)=>ch&&pa&&BY[ch.pid]?.ok_pais?.[String(pa.pid)];
+  const nobPa=(ch,pa)=>ch&&pa&&!okPa(ch,pa)&&BY[ch.pid]?.nob_pais?.[String(pa.pid)];
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
+  const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
   const my=(a,b)=>(Math.max(a.t,b.t)+Math.min(a.b,b.b))/2;   // altura comum às duas caixas: o traço entre cônjuges é sempre horizontal
   const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;
     const y=ch.t-11;
     if(ps.length===2&&ps[0].r<ps[1].l){const ym=my(ps[0],ps[1]),m=(ps[0].r+ps[1].l)/2;   // casal: traço horizontal entre os dois e a linha do filho sai do meio
       push(`M${ps[0].r},${ym}H${ps[1].l}`,C,okCj(ps[0],ps[1]),'okcj');const k=okPa(ch,ps[0])&&okPa(ch,ps[1])?okPa(ch,ps[0]):'';
-      push(`M${m},${ym}V${y}M${Math.min(m,ch.cx)},${y}H${Math.max(m,ch.cx)}M${ch.cx},${y}V${ch.t}`,P,k);return}
+      pushN(`M${m},${ym}V${y}M${Math.min(m,ch.cx)},${y}H${Math.max(m,ch.cx)}M${ch.cx},${y}V${ch.t}`,P,k,!k&&nobPa(ch,ps[0])&&nobPa(ch,ps[1])?nobPa(ch,ps[0]):'');return}
     const xs=ps.map(p=>p.cx).concat([ch.cx]);
-    for(const p of ps)push(`M${p.cx},${p.b}V${y}`,P,okPa(ch,p));
+    for(const p of ps)pushN(`M${p.cx},${p.b}V${y}`,P,okPa(ch,p),nobPa(ch,p));
     push(`M${Math.min(...xs)},${y}H${Math.max(...xs)}M${ch.cx},${y}V${ch.t}`,P,ps.some(p=>okPa(ch,p))?ps.map(p=>okPa(ch,p)).find(Boolean):'')};
   rows.forEach((r,k)=>{for(let j=0;j<r.length;j+=2){const ch=R(k?`a${k-1}_${j>>1}`:'r');fam([R(`a${k}_${j}`),R(`a${k}_${j+1}`)],ch)}});
   // um só filho (ou neto) de um casal: fica centrado por baixo do meio do casal (Tiago, 22/11)
@@ -750,7 +752,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   for(const [tk,id,ou,ex,on] of dsb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${b.cx}px;top:${b.b+8}px;transform:translateX(-50%)" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">▼ ${ou?'outros ':''}descendentes</button>`)}
   for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b)continue;BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">▲ ascendentes</button>`)}
   svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.scrollHeight);
-  svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t])=>`<path class="${c}" d="${d}"><title>${esc('Confirmado por assento — '+t)}</title></path>`).join('');
+  svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t,nb])=>`<path class="${c}" d="${d}"><title>${esc((nb?'Nobiliário publicado — ':'Confirmado por assento — ')+t)}</title></path>`).join('');
   tin.querySelectorAll('.tmbtn').forEach(e=>e.remove());tin.insertAdjacentHTML('beforeend',BT.join(''));
   {const o=tin.querySelector('.sibrow');if(o){const b=tin.querySelector(`.tm-${o.dataset.kind||'sib'}[data-tk="${o.dataset.tk}"]`);if(b)b.classList.add('on')}}
   for(const q of tin._path||[]){const b=tin.querySelector(`.tm-${q.kind}[data-tk="${q.tk}"]`);if(b&&!b.classList.contains('tm-path')){b.classList.add('tm-path');b.title+=' — caminho até à pessoa base'}}
@@ -786,9 +788,10 @@ function linha(p,ln){
     if(k<n-1){const e=k+1, can=['ir','sob','prim','tio'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
       // verde = ligação pai/mãe → filho confirmada por assento (a mesma regra das linhas da árvore: id do progenitor em filho.ok_pais) (Tiago 30/11)
       const nx=BY[ln[e][0]],t=LTYP[ln[e][1]],okl=q&&nx?(t==='fil'?nx.ok_pais?.[String(q.id)]:t==='par'?q.ok_pais?.[String(nx.id)]:''):'';
-      const tt=okl?'Confirmado por assento — '+okl:'';
-      arr=can?`<button class="arr arr-x${okl?' ok':''}" data-e="${e}" title="${esc((tt?tt+' · ':'')+'Mostrar o caminho completo desta ligação')}">→</button>`:`<span class="arr${okl?' ok':''}"${tt?` title="${esc(tt)}"`:' aria-hidden="true"'}>→</span>`}
-    const anc=q&&q.id===ancA(),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
+      const nobl=!okl&&q&&nx?(t==='fil'?nx.nob_pais?.[String(q.id)]:t==='par'?q.nob_pais?.[String(nx.id)]:''):'';   // âmbar: nobiliário publicado (§20)
+      const tt=okl?'Confirmado por assento — '+okl:nobl?'Nobiliário publicado — '+nobl:'';
+      arr=can?`<button class="arr arr-x${okl?' ok':nobl?' nob':''}" data-e="${e}" title="${esc((tt?tt+' · ':'')+'Mostrar o caminho completo desta ligação')}">→</button>`:`<span class="arr${okl?' ok':nobl?' nob':''}"${tt?` title="${esc(tt)}"`:' aria-hidden="true"'}>→</span>`}
+    const anc=q&&q.id===ancA(),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:q&&q.nob_ref?' lk-nob':'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:q&&q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'';
     steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${anc?' lk-anc':''}${lk}" data-id="${esc(q.id)}"${lkt}><span>${esc(q.n)}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
   }
   const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio'].includes(LTYP[x[1]])&&expandLn(ln,e));
@@ -876,8 +879,8 @@ function fxList(f){
   if(!f.fx||!f.fx.length)return '';
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'GEDCOM','outra árvore':'outra árvore',outra:'outra'};
   return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${f.fx.map(x0=>{
-    // CC, BI e passaportes: nunca imagem, números nem excerto (privacidade; ordens §19)
-    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel}:x0;
+    // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
+    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box}:x0;   // imagens com números tapados (Tiago 30/11); sem excerto nem ref
     const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
