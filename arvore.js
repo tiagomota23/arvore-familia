@@ -874,8 +874,10 @@ function show(p){
 let FXP=null;
 function fxList(f){
   if(!f.fx||!f.fx.length)return '';
-  const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento',gedcom:'GEDCOM','outra árvore':'outra árvore',outra:'outra'};
-  return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${f.fx.map(x=>{
+  const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'GEDCOM','outra árvore':'outra árvore',outra:'outra'};
+  return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${f.fx.map(x0=>{
+    // CC, BI e passaportes: nunca imagem, números nem excerto (privacidade; ordens §19)
+    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel}:x0;
     const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');

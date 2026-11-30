@@ -226,3 +226,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .linha .pl.lk-base.lk-pleno::after,.linha .pl.lk-base.lk-citado::after{content:'✓';position:absolute;top:2px;right:5px;color:var(--okl);font-weight:700;font-size:.8rem}
 .linha .arr,.linha .arr-x{color:var(--muted)}
 .linha .arr.ok,.linha .arr-x.ok{color:var(--okl);font-weight:700}
+.fxi.fx-documento-oficial{border-left-color:var(--path)}.fx-documento-oficial .fxt{background:var(--path-bg);color:var(--path)}
