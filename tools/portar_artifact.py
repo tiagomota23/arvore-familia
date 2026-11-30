@@ -24,6 +24,8 @@ if not re.search(r"^  tin\._draw=draw;",r,re.M):   # o artifact antigo não expu
     r,n=re.subn(r"  const tin=\$\('#tin'\),draw=\(","  const tin=$('#tin');tin._draw=()=>draw();const draw=(",r); assert n==1
 # «ancorar na pessoa base»: na webapp põe a base no centro (perfil ativo); o gestor também repõe a âncora
 r=rep(r,"const r2=$('#ancreset2');if(r2)r2.onclick=()=>stay(null);","const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};")
+# «ancorar aqui»: no artifact a árvore centra-se na âncora; na webapp o centro é o perfil ativo (CUR), por isso ancorar também põe a pessoa no centro (30/11)
+r=rep(r,"const stay=id=>{if(location.hash==='#arvore')setAnchor(id);","const stay=id=>{if(BY[id])CUR=id;if(location.hash==='#arvore')setAnchor(id);")
 assert 'stay(id)' not in r and 'go(b.dataset.go)' not in r
 s=aS
 s=rep(s,"function showSibs(id,tk,tin,stay,kind){","function showSibs(id,tk,tin,stay,pick,kind){")
