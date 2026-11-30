@@ -144,7 +144,7 @@ function init(){
   }
   if(!location.hash)history.replaceState(null,'','#arvore');
   applyEgo();initEgo();
-  CUR=EGO;
+  CUR=ancA();   // abre centrada na âncora guardada, como o artifact (30/11)
   try{const s=JSON.parse(localStorage.getItem('arv-filtros')||'{}');for(const k in s){const el=$('#'+k);if(el){el.type==='checkbox'?el.checked=s[k]:el.value=s[k]}}}catch(e){}
   for(const id of ['q','fnot','fsl','fpend','fest','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
   window.addEventListener('hashchange',route);
