@@ -784,8 +784,12 @@ function linha(p,ln){
       const nx=BY[ln[k+1][0]];lab=`${rel} de ${esc(curto(nx?.n))}`}
     let arr='';
     if(k<n-1){const e=k+1, can=['ir','sob','prim','tio'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
-      arr=can?`<button class="arr arr-x" data-e="${e}" title="Mostrar o caminho completo desta ligação">→</button>`:'<span class="arr" aria-hidden="true">→</span>'}
-    steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl" data-id="${esc(q.id)}"><span>${esc(q.n)}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
+      // verde = ligação pai/mãe → filho confirmada por assento (a mesma regra das linhas da árvore: id do progenitor em filho.ok_pais) (Tiago 30/11)
+      const nx=BY[ln[e][0]],t=LTYP[ln[e][1]],okl=q&&nx?(t==='fil'?nx.ok_pais?.[String(q.id)]:t==='par'?q.ok_pais?.[String(nx.id)]:''):'';
+      const tt=okl?'Confirmado por assento — '+okl:'';
+      arr=can?`<button class="arr arr-x${okl?' ok':''}" data-e="${e}" title="${esc((tt?tt+' · ':'')+'Mostrar o caminho completo desta ligação')}">→</button>`:`<span class="arr${okl?' ok':''}"${tt?` title="${esc(tt)}"`:' aria-hidden="true"'}>→</span>`}
+    const base=q&&(q.id===EGO||q.id===ancA()),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:'';
+    steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${base?' lk-base':''}${lk}" data-id="${esc(q.id)}"${lkt}><span>${esc(q.n)}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
   }
   const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio'].includes(LTYP[x[1]])&&expandLn(ln,e));
   return `<div class="muted">${n-1} passo(s) até ${esc(egoNome())} · ${esc(p.pr)}${ab?' · as setas sublinhadas abrem a ligação':''}${ln!==p.ln?' · <button class="linkbtn" data-reset="1">voltar à linha curta</button>':''}</div><div class="linha">${steps.join('')}</div>`;
