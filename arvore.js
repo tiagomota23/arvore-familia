@@ -657,11 +657,17 @@ function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;ti
         const items=rg.map(g=>{const f=tin.querySelector(`[data-tk="${g.fromTk}"]`),q=f&&f.getBoundingClientRect(),bx=g.ids.map(y=>tin.querySelector(`[data-tk="x_${y}"]`)).filter(Boolean);return {g,bx,cx:q?q.left+q.width/2-(parseFloat((/translateX\((-?[\d.]+)px/.exec((f.closest('.tunit')||{style:{}}).style.transform)||[])[1])||0):0}}).sort((a,c)=>a.cx-c.cx);
         const anc=[...tc.children].filter(e=>!(e.dataset.tk||'').startsWith('x_')),first=anc[0],last=anc[anc.length-1];let lastR=last;
         for(const it of items){const left=it.cx<mid;it.g.side=left?'l':'r';if(left)it.bx.forEach(e=>tc.insertBefore(e,first));else it.bx.forEach(e=>{tc.insertBefore(e,lastR.nextSibling);lastR=e})}}}}
-  // a âncora e o cônjuge ficam centrados entre os vários filhos (Tiago, 22/11)
-  {const tc=tin.querySelector('.tcenter');if(tc){tc.style.transform='';const G=tin._cgrp||[];
-    if(G.length===1&&G[0].ks.length>1){const rt=tin.querySelector('[data-tk="r"]'),g=G[0].g,Q=e=>e&&e.getBoundingClientRect(),r=Q(rt),ks=G[0].ks.map(k=>Q(tin.querySelector(`.tunit [data-tk="${k}"]`))).filter(Boolean);let x0=r.left+r.width/2;
-      if(g){const sp=Q(tin.querySelector(`[data-tk="${g}"]`)),n=+g.slice(1),inn=n<2?r:Q(tin.querySelector(`[data-tk="s${n-2}"]`));if(sp&&inn){const dir=sp.left+sp.width/2>inn.left+inn.width/2;x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}
-      if(ks.length>1){const dx=(Math.min(...ks.map(k=>k.left+k.width/2))+Math.max(...ks.map(k=>k.left+k.width/2)))/2-x0;if(Math.abs(dx)>.5){tc.style.transform=`translateX(${dx}px)`;need=Math.max(need,tin.getBoundingClientRect().left+4-tc.firstElementChild.getBoundingClientRect().left)}}}}}
+  // filho centrado sob o meio dos pais (Tiago 30/11): a âncora fica com o centro no ponto médio dos pais (o cônjuge fica ao lado, sem a empurrar);
+  // depois o conjunto dos filhos fica centrado sob o meio do casal. Sem pais à vista, mantém-se a regra de 22/11 (âncora e cônjuge centrados entre os filhos).
+  {const tc=tin.querySelector('.tcenter'),kd=tin.querySelector('.tkids');if(tc){tc.style.transform='';if(kd)kd.style.transform='';
+    const Q=e=>e&&e.getBoundingClientRect(),cx=q=>q.left+q.width/2,rtE=tin.querySelector('[data-tk="r"]'),G=tin._cgrp||[];
+    const couple=()=>{const r=Q(rtE);let x0=cx(r);const g=G.length===1?G[0].g:null;if(g){const sp=Q(tin.querySelector(`[data-tk="${g}"]`)),n=+g.slice(1),inn=n<2?r:Q(tin.querySelector(`[data-tk="s${n-2}"]`));if(sp&&inn){const dir=cx(sp)>cx(inn);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}return x0};
+    const kids=()=>G.length===1?G[0].ks.map(k=>Q(tin.querySelector(`.tunit [data-tk="${k}"]`))).filter(Boolean):[];
+    const pa=['a0_0','a0_1'].map(k=>Q(tin.querySelector(`[data-tk="${k}"]`))).filter(Boolean).sort((a,b)=>a.left-b.left);
+    if(rtE&&pa.length){const tgt=pa.length===2?(pa[0].right+pa[1].left)/2:cx(pa[0]),dx=tgt-cx(Q(rtE));if(Math.abs(dx)>.5)tc.style.transform=`translateX(${dx}px)`;
+      const ks=kids();if(kd&&ks.length>1){const d2=couple()-(Math.min(...ks.map(cx))+Math.max(...ks.map(cx)))/2;if(Math.abs(d2)>.5)kd.style.transform=`translateX(${d2}px)`}}
+    else if(rtE){const ks=kids();if(ks.length>1){const dx=(Math.min(...ks.map(cx))+Math.max(...ks.map(cx)))/2-couple();if(Math.abs(dx)>.5)tc.style.transform=`translateX(${dx}px)`}}
+    {const L0=tin.getBoundingClientRect().left+4,ls=[tc.firstElementChild,...(kd?kd.querySelectorAll('.tb'):[])].filter(Boolean).map(e=>Q(e).left);if(ls.length)need=Math.max(need,L0-Math.min(...ls))}}}
   for(const b of tin._bands||[]){const el=tin.querySelector(`.tband[data-band="${b.id}"]`);if(!el)continue;el.style.marginLeft=tin._padL&&!tin.querySelector('.sibrow')?-tin._padL+'px':'';const E=el.getBoundingClientRect();let H=0,right=-1e9;
     const G=b.groups.map(g=>{const f=tin.querySelector(`[data-tk="${g.fromTk}"]`),fr=f&&f.getBoundingClientRect(),bx=g.ids.map(y=>el.querySelector(`[data-tk="x_${y}"]`)).filter(Boolean),ws=bx.map(e=>e.offsetWidth);
       return {cx:fr?(fr.left+fr.right)/2-E.left:E.width/2,off:g.kind==='as'&&bx.length===2?ws[0]+8:null,bx,ws,w:ws.reduce((a,x)=>a+x,0)+Math.max(0,bx.length-1)*16}}).sort((a,c)=>a.cx-c.cx);
