@@ -17,7 +17,7 @@ import argparse, base64, gzip, hashlib, shutil, json, os, re, subprocess, sys, u
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-ARVORE = Path.home() / 'Library/CloudStorage/OneDrive-Personal/Família/MyHeritage/Correspondências/arvore'
+ARVORE = Path.home() / 'Projects/myheritage/Correspondências/arvore'
 
 # ---------- camada «familia»
 FACTO_OK = ('tipo', 'data', 'local', 'valor', 'morada', 'padrinhos', 'celebrante', 'testemunhas', 'causa', 'cotas', 'imagens_assento', 'desc', 'fontes', 'fl', 'cit', 'fx', 'ok_assento')
