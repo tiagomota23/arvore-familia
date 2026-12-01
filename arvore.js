@@ -116,7 +116,7 @@ function renderHead(){
   const r=D.resumo, d=r.dados||{}, tot=r.dados_total||1;
   if(!GESTOR){
     $('#gen').innerHTML=`${r.pessoas} pessoas · atualizada em ${esc(r.gerado)}`;$('#stats').innerHTML='';
-    $('#tabs').innerHTML=[['arvore','Árvore'],['','Pessoas']].map(([h,t])=>`<button class="tab" data-h="${h}">${t}</button>`).join('');
+    $('#tabs').innerHTML=[['','Pessoas']].map(([h,t])=>`<button class="tab" data-h="${h}">${t}</button>`).join('');
     $('#tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{location.hash=b.dataset.h?b.dataset.h:('p'+hk(CUR||EGO))});
     const h=location.hash.slice(1);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));return}
   $('#gen').innerHTML=`Gerado ${esc(r.gerado)} · ${r.pessoas} pessoas, ${r.familias} famílias · base: ${esc(r.base||'GEDCOM')} + gravações e decisões registadas depois<br>${liveTxt()}`;
@@ -128,7 +128,7 @@ function renderHead(){
    <div class="stat"><b>${d.por_validar||0}</b><span>por validar</span></div>
    <div class="stat"><b>${r.pessoas}</b><span>pessoas (${r.pessoas_por_criar} por criar)</span></div>
    <div class="stat"><b>${r.correspondencias.por_gravar||0}</b><span>correspond. por aplicar</span></div>`;
-  $('#tabs').innerHTML=[['','Pessoas',r.pessoas],['arvore','Árvore',''],['tiago','À espera do Tiago',D.filas.por_decidir.length],['validar','Por validar',D.filas.por_validar.length],['operador','Para o Operador',D.npend],['gestao','Gestão','']]
+  $('#tabs').innerHTML=[['','Pessoas',r.pessoas],['tiago','À espera do Tiago',D.filas.por_decidir.length],['validar','Por validar',D.filas.por_validar.length],['operador','Para o Operador',D.npend],['gestao','Gestão','']]
     .map(([h,t,n])=>`<button class="tab" data-h="${h}">${t} <b>${n}</b></button>`).join('');
   $('#tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{location.hash=b.dataset.h?b.dataset.h:('p'+hk(CUR||EGO))});
   const h=location.hash.slice(1);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));
