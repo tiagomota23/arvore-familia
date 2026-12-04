@@ -283,18 +283,19 @@ function bindFg(root){
   root.querySelectorAll('[data-fg]').forEach(b=>b.addEventListener('click',()=>{const o=b.dataset.fg==='1';root.querySelectorAll('details.fg').forEach(d=>d.open=o)}));
 }
 function curto(n){const w=String(n||'').replace(/^D\.\s+/,'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1]:(w[0]||'')}
-const LTYP={'pai':'par','mãe':'par','filho':'fil','filha':'fil','irmão':'ir','irmã':'ir','tio':'tio','tia':'tio','sobrinho':'sob','sobrinha':'sob','primo':'prim','prima':'prim','marido':'cj','mulher':'cj'};
-const LINV={par:['filho','filha'],fil:['pai','mãe'],ir:['irmão','irmã'],tio:['sobrinho','sobrinha'],sob:['tio','tia'],prim:['primo','prima'],cj:['marido','mulher']};
-const LREL={tio:['tio','tia'],par:['pai','mãe'],fil:['filho','filha'],ir:['irmão','irmã'],prim:['primo','prima'],sob:['sobrinho','sobrinha'],cj:['marido','mulher']};
+const LTYP={'pai':'par','mãe':'par','filho':'fil','filha':'fil','irmão':'ir','irmã':'ir','tio':'tio','tia':'tio','sobrinho':'sob','sobrinha':'sob','primo':'prim','prima':'prim','tio-avô':'tioavo','tia-avó':'tioavo','sobrinho-neto':'sobneto','sobrinha-neta':'sobneto','marido':'cj','mulher':'cj'};
+const LINV={par:['filho','filha'],fil:['pai','mãe'],ir:['irmão','irmã'],tio:['sobrinho','sobrinha'],sob:['tio','tia'],prim:['primo','prima'],tioavo:['sobrinho-neto','sobrinha-neta'],sobneto:['tio-avô','tia-avó'],cj:['marido','mulher']};
+const LREL={tio:['tio','tia'],par:['pai','mãe'],fil:['filho','filha'],ir:['irmão','irmã'],prim:['primo','prima'],sob:['sobrinho','sobrinha'],tioavo:['tio-avô','tia-avó'],sobneto:['sobrinho-neto','sobrinha-neta'],cj:['marido','mulher']};
 const relOf=(t,id)=>(LREL[t]||['',''])[BY[id]?.s==='F'?1:0];
 const paOf=id=>BY[id]?.pa||[];
 const isSib=(x,y)=>x!==y&&paOf(x).some(g=>paOf(y).includes(g));
 // abre um nível de uma ligação abreviada (primo, sobrinho, irmão) na linha (ordem: do Tiago para a pessoa)
+// seta curta (irmão, sobrinho, tio, primo) a verde quando TODOS os passos que ela resume são pai/mãe→filho confirmados por assento (Tiago 04/12)
 function edgeOk(ln,e,d=0){
   const a=BY[ln[e-1][0]],b=BY[ln[e][0]],t=LTYP[ln[e][1]];if(!a||!b)return false;
   if(t==='fil')return !!b.ok_pais?.[String(a.id)];
   if(t==='par')return !!a.ok_pais?.[String(b.id)];
-  if(d>4||!['ir','sob','prim','tio'].includes(t))return false;
+  if(d>4||!['ir','sob','prim','tio','tioavo','sobneto'].includes(t))return false;
   const nl=expandLn(ln,e);if(!nl)return false;
   for(let j=e;j<=e+nl.length-ln.length;j++)if(!edgeOk(nl,j,d+1))return false;
   return true}
@@ -303,6 +304,8 @@ function expandLn(ln,e){
   if(t==='ir'){const g=paOf(b).find(g=>paOf(a).includes(g));if(g!==undefined)ins=[[g,relOf('par',g)],[b,relOf('fil',b)]]}
   else if(t==='sob'){const S=paOf(b).find(x=>isSib(x,a));if(S!==undefined)ins=[[S,relOf('ir',S)],[b,relOf('fil',b)]]}
   else if(t==='tio'){const P=paOf(a).find(x=>isSib(x,b));if(P!==undefined)ins=[[P,relOf('par',P)],[b,relOf('ir',b)]]}
+  else if(t==='tioavo'){outer:for(const P of paOf(a))for(const G of paOf(P))if(isSib(G,b)){ins=[[P,relOf('par',P)],[G,relOf('par',G)],[b,relOf('ir',b)]];break outer}}
+  else if(t==='sobneto'){outer:for(const F of paOf(b))for(const S of paOf(F))if(isSib(S,a)){ins=[[S,relOf('ir',S)],[F,relOf('fil',F)],[b,relOf('fil',b)]];break outer}}
   else if(t==='prim'){for(const U of paOf(b)){const P=paOf(a).find(x=>isSib(U,x));if(P!==undefined){ins=[[P,relOf('par',P)],[U,relOf('ir',U)],[b,relOf('fil',b)]];break}}}
   return ins?[...ln.slice(0,e),...ins,...ln.slice(e+1)]:null;
 }
@@ -363,7 +366,8 @@ function egoLines(ego){
     const sobs=[...new Set(sibs.flatMap(kFl))];
     const tios=[...new Set(pa.flatMap(pp=>[...new Set(kPa(pp).flatMap(kFl))].filter(u=>u!==pp&&!pa.includes(u))))];
     const primos=[...new Set(pa.flatMap(pp=>kPa(pp).flatMap(g=>kFl(g).filter(u=>u!==pp).flatMap(kFl))))].filter(x=>x!==i&&!sibs.includes(x));
-    const nb=[...pa.map(x=>[x,1,'par']),...kFl(i).map(x=>[x,1,'fil']),...sibs.map(x=>[x,1.001,'ir']),...tios.map(x=>[x,1.002,'tio']),...primos.map(x=>[x,1.003,'prim']),...sobs.map(x=>[x,1.002,'sob']),...kCj(i).map(x=>[x,1.5,'cj'])];
+    const avs=[...new Set(pa.flatMap(kPa))],tavs=[...new Set(avs.flatMap(g=>kPa(g).flatMap(kFl)))].filter(u=>!avs.includes(u)&&u!==i),sobn=[...new Set(sobs.flatMap(kFl))].filter(x=>x!==i);
+    const nb=[...pa.map(x=>[x,1,'par']),...kFl(i).map(x=>[x,1,'fil']),...sibs.map(x=>[x,1.001,'ir']),...tios.map(x=>[x,1.002,'tio']),...primos.map(x=>[x,1.003,'prim']),...sobs.map(x=>[x,1.002,'sob']),...tavs.map(x=>[x,1.004,'tioavo']),...sobn.map(x=>[x,1.004,'sobneto']),...kCj(i).map(x=>[x,1.5,'cj'])];
     for(const [n,w,r] of nb){const nd=d+w;if(nd<(dist.get(n)??1e9)){dist.set(n,nd);prev.set(n,[i,r]);push([nd,++c,n])}}}
   const L=new Map();
   for(const p of D.pessoas){const i=p.id;if(!dist.has(i)){L.set(i,[]);continue}
@@ -978,7 +982,7 @@ function linha(p,ln){
     else{const t=LTYP[ln[k+1][1]];const pair=LINV[t]||['',''];const rel=q&&q.s==='F'?pair[1]:pair[0];
       const nx=BY[ln[k+1][0]];lab=`${rel} de ${esc(curto(nx?.n))}`}
     let arr='';
-    if(k<n-1){const e=k+1, can=['ir','sob','prim','tio'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
+    if(k<n-1){const e=k+1, can=['ir','sob','prim','tio','tioavo','sobneto'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
       // verde = ligação pai/mãe → filho confirmada por assento (a mesma regra das linhas da árvore: id do progenitor em filho.ok_pais) (Tiago 30/11)
       const nx=BY[ln[e][0]],t=LTYP[ln[e][1]],okl=q&&nx?(t==='fil'?nx.ok_pais?.[String(q.id)]:t==='par'?q.ok_pais?.[String(nx.id)]:can&&edgeOk(ln,e)?'todos os passos desta ligação':''):'';
       const nobl=!okl&&q&&nx?(t==='fil'?nx.nob_pais?.[String(q.id)]:t==='par'?q.nob_pais?.[String(nx.id)]:''):'';   // âmbar: nobiliário publicado (§20)
@@ -987,7 +991,7 @@ function linha(p,ln){
     const anc=q&&q.id===ancA(),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:q&&q.nob_ref?' lk-nob':'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:q&&q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'';
     steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${anc?' lk-anc':''}${lk}" data-id="${esc(q.id)}"${lkt}><span>${esc(q.n)}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
   }
-  const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio'].includes(LTYP[x[1]])&&expandLn(ln,e));
+  const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio','tioavo','sobneto'].includes(LTYP[x[1]])&&expandLn(ln,e));
   return `<div class="muted">${n-1} passo(s) até ${esc(egoNome())} · ${esc(p.pr)}${ab?' · as setas sublinhadas abrem a ligação':''}${ln!==p.ln?' · <button class="linkbtn" data-reset="1">voltar à linha curta</button>':''}</div><div class="linha">${steps.join('')}</div>`;
 }
 function bindLinha(p){
