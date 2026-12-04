@@ -290,6 +290,14 @@ const relOf=(t,id)=>(LREL[t]||['',''])[BY[id]?.s==='F'?1:0];
 const paOf=id=>BY[id]?.pa||[];
 const isSib=(x,y)=>x!==y&&paOf(x).some(g=>paOf(y).includes(g));
 // abre um nível de uma ligação abreviada (primo, sobrinho, irmão) na linha (ordem: do Tiago para a pessoa)
+function edgeOk(ln,e,d=0){
+  const a=BY[ln[e-1][0]],b=BY[ln[e][0]],t=LTYP[ln[e][1]];if(!a||!b)return false;
+  if(t==='fil')return !!b.ok_pais?.[String(a.id)];
+  if(t==='par')return !!a.ok_pais?.[String(b.id)];
+  if(d>4||!['ir','sob','prim','tio'].includes(t))return false;
+  const nl=expandLn(ln,e);if(!nl)return false;
+  for(let j=e;j<=e+nl.length-ln.length;j++)if(!edgeOk(nl,j,d+1))return false;
+  return true}
 function expandLn(ln,e){
   const a=ln[e-1][0], b=ln[e][0], t=LTYP[ln[e][1]]; let ins=null;
   if(t==='ir'){const g=paOf(b).find(g=>paOf(a).includes(g));if(g!==undefined)ins=[[g,relOf('par',g)],[b,relOf('fil',b)]]}
@@ -972,7 +980,7 @@ function linha(p,ln){
     let arr='';
     if(k<n-1){const e=k+1, can=['ir','sob','prim','tio'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
       // verde = ligação pai/mãe → filho confirmada por assento (a mesma regra das linhas da árvore: id do progenitor em filho.ok_pais) (Tiago 30/11)
-      const nx=BY[ln[e][0]],t=LTYP[ln[e][1]],okl=q&&nx?(t==='fil'?nx.ok_pais?.[String(q.id)]:t==='par'?q.ok_pais?.[String(nx.id)]:''):'';
+      const nx=BY[ln[e][0]],t=LTYP[ln[e][1]],okl=q&&nx?(t==='fil'?nx.ok_pais?.[String(q.id)]:t==='par'?q.ok_pais?.[String(nx.id)]:can&&edgeOk(ln,e)?'todos os passos desta ligação':''):'';
       const nobl=!okl&&q&&nx?(t==='fil'?nx.nob_pais?.[String(q.id)]:t==='par'?q.nob_pais?.[String(nx.id)]:''):'';   // âmbar: nobiliário publicado (§20)
       const tt=okl?'Confirmado por assento — '+okl:nobl?'Nobiliário publicado — '+nobl:'';
       arr=can?`<button class="arr arr-x${okl?' ok':nobl?' nob':''}" data-e="${e}" title="${esc((tt?tt+' · ':'')+'Mostrar o caminho completo desta ligação')}">→</button>`:`<span class="arr${okl?' ok':nobl?' nob':''}"${tt?` title="${esc(tt)}"`:' aria-hidden="true"'}>→</span>`}
