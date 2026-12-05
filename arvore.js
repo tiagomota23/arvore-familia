@@ -163,12 +163,14 @@ let RELIVE=null;
 function relive(){clearTimeout(RELIVE);RELIVE=setTimeout(()=>{
   D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();refreshTabs();
 },60)}
+// notáveis que aparecem na árvore da pessoa âncora segundo as regras de âmbito, calculadas só a partir dela (Tiago 05/12)
+let NOTSC=null;const notScope=()=>{const a=ancA();if(!NOTSC||NOTSC.a!==a||NOTSC.d!==D)NOTSC={a,d:D,why:anchorCalc(a,true).why};return NOTSC.why};
 function list(){
   const q=nrm($('#q').value.trim()), pe=$('#fpend').checked, nt=$('#fnot').checked, sl=$('#fsl').checked, es=$('#fest').value, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
   try{localStorage.setItem('arv-filtros',JSON.stringify({fnot:nt,fsl:sl,fpend:pe,fest:es,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
   const terms=q.split(/\s+/).filter(Boolean);
   if(!terms.length&&!nt&&!sl&&!pe&&!es&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
-  let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del))&&(!sl||p.sl>0)&&(!pe||pend(p)>0)&&(!es||(p.cnt[es]||0)>0)&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
+  let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!sl||p.sl>0)&&(!pe||pend(p)>0)&&(!es||(p.cnt[es]||0)>0)&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
   if(pe||es)L.sort((a,b)=>pend(b)-pend(a));
   else if(terms.length){
     // palavras inteiras primeiro (ex.: «rei» encontra o prefixo «Rei» antes de «Ferreira»)
@@ -398,8 +400,8 @@ const nomeCurto=p=>{const full=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim
 const pNome=p=>{const w=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w[0]||''};
 const ancNome=()=>{const p=BY[EGO];if(!p)return 'Tiago';const w=String(p.n0||p.n).replace(/\(.*?\)/g,'').trim().split(/\s+/);return (p.np?p.np+' ':'')+w[0]+(w.length>1?' '+w[w.length-1]:'')};
 function tabOf(h){return h==='arvore'||h.startsWith('ancora-')?'arvore':(['tiago','validar','operador','gestao'].includes(h)?h:'')}
-function anchorCalc(A){
-  const sp=kCj(A)[0], roots=[A].concat(sp!==undefined?[sp]:[]);
+function anchorCalc(A,solo){
+  const sp=kCj(A)[0], roots=[A].concat(!solo&&sp!==undefined?[sp]:[]);   // solo: só as regras da própria pessoa, sem a família do cônjuge (lista de notáveis, Tiago 05/12)
   const gen=new Map();for(const r of roots)for(const [x,g] of kGen(r,kPa))if(!gen.has(x)||gen.get(x)>g)gen.set(x,g);
   const why=new Map(),add=(i,w)=>{if(!why.has(i))why.set(i,w)};
   const st=[...gen].filter(([,g])=>g===3).map(([i])=>i),desc=new Set();
