@@ -65,6 +65,8 @@ header{display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-bo
 .s-no_mh{background:var(--ok-bg);color:var(--ok)} .s-por_gravar{background:var(--todo-bg);color:var(--todo)}
 .s-por_decidir{background:var(--ask-bg);color:var(--ask)} .s-diferente_mh{background:var(--diff-bg);color:var(--diff)}
 .s-por_validar{background:var(--val-bg);color:var(--val)} .s-rejeitado{background:var(--line);color:var(--muted)}
+.s-substituida{background:var(--line);color:var(--muted)}
+.pill.mh{font-size:.64rem;padding:0 6px;opacity:.85;vertical-align:1px}   /* estado no MH: só um reflexo da árvore (Tiago 05/12) */
 .s-info{background:var(--accent-soft);color:var(--muted)}
 .d-no_mh{background:var(--ok)} .d-por_gravar{background:var(--todo)} .d-por_decidir{background:var(--ask)} .d-diferente_mh{background:var(--diff)} .d-por_validar{background:var(--val)}
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.85rem;color:var(--muted)}
