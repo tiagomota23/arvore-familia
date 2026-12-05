@@ -34,7 +34,7 @@ r=rep(r,"""  const A=ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="emp
 r=rep(r,"try{TREE_KIN=egoKin(A)}","try{TREE_KIN=egoKin(ancA())}")   # parentescos relativos à âncora (o centro é o perfil ativo)
 r=rep(r,"Antepassados para cima, descendentes para baixo. ${A!==EGO?`<button","Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button")
 r=rep(r,":'Âncora: a pessoa base.'}",":' Âncora: a pessoa base.'}")
-r=rep(r,"""<div class="tlab">Âncora${sps.length?' e cônjuge':''}""","""<div class="tlab">Perfil ativo${sps.length?' e cônjuge':''}""")
+r=rep(r,"""<div class="tlab">Âncora${""","""<div class="tlab">Perfil ativo${""")   # só «Perfil ativo», sem «e cônjuge» (Tiago 05/12)
 i=next(k for k,l in enumerate(wl) if l.startswith('  // clicar num nome muda o perfil ativo'))
 r=rep(r,"  $('#main').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));","\n".join(wl[i:i+4]))
 r=rep(r,"  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A)","  window.APP.media($('#main'));\n  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A)")
