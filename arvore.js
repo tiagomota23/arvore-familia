@@ -697,8 +697,7 @@ function renderTree(){
   const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};
   // «mais ascendentes» / «mais descendentes» / «irmãos»: mudam a âncora (Tiago, 22/11)
   window.APP.media($('#main'));
-  tin0=$('#tin');sps.forEach((s,i)=>{const e=tin0.querySelector(`[data-tk="s${i}"]`),w=Math.ceil(cjW(A,s));if(e&&w>12)e.style[cjL(i)?'marginRight':'marginLeft']=Math.max(0,w-(TREE_COMPACT?12:28)+8)+'px'});   // espaço para a data e o local do casamento da âncora (Tiago 05/12)
-  if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
+  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
   {const sw=$('#tvcomp');if(sw)sw.onchange=()=>{TREE_COMPACT=sw.checked;TREE_CXS.clear();try{localStorage.setItem('arv-compacta2',TREE_COMPACT?'1':'0')}catch(e){}const t=$('#tin');TREE_KEEP={x:t?t.parentElement.scrollLeft:0,y:window.scrollY};renderTree()}}
   // vista compacta (Tiago 30/11, 2.ª versão): todas as caixas começam fechadas (também a âncora); clicar numa fechada abre-a; o × fecha-a; várias abertas ao mesmo tempo
   tin0.addEventListener('click',ev=>{if(!TREE_COMPACT)return;const e=ev.target.closest('.tb');if(!e||e.closest('.sibrow'))return;const tk=e.dataset.tk;if(!tk)return;
@@ -739,7 +738,8 @@ function renderTree(){
   Object.keys(slots).forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.paddingBottom=(6+24*slots[tk].length)+'px'});
   Object.entries(tin0._roSib).forEach(([tk,w])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.setProperty('--rosib-w',w+'px')});
   dsb.filter(z=>z[3]).forEach(([tk])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.marginBottom='28px'});   // espaço para o botão «descendentes», que fica por baixo da caixa
-  const tin=$('#tin'),draw=(n)=>{tin.querySelectorAll('.tb.cx').forEach(z=>z.classList.remove('cx'));if(TREE_COMPACT)TREE_CXS.forEach(k=>{const z=tin.querySelector(`[data-tk="${k}"]`);if(z)z.classList.add('cx')});const pass=()=>{layPed(tin);layBands(tin);layDesc(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);if(tin.querySelector('.sibrow')&&tin._sibPlace)tin._sibPlace();   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
+  const tin=$('#tin'),draw=(n)=>{tin.querySelectorAll('.tb.cx').forEach(z=>z.classList.remove('cx'));if(TREE_COMPACT)TREE_CXS.forEach(k=>{const z=tin.querySelector(`[data-tk="${k}"]`);if(z)z.classList.add('cx')});sps.forEach((s,i)=>{const e=tin.querySelector(`[data-tk="s${i}"]`);if(!e)return;e.style.marginLeft=e.style.marginRight='';const w=Math.ceil(cjW(A,s)),vis=!TREE_COMPACT||TREE_CXS.has('r')||TREE_CXS.has(`s${i}`);if(vis&&w>12)e.style[cjL(i)?'marginRight':'marginLeft']=Math.max(0,w-(TREE_COMPACT?12:28)+8)+'px'});   // espaço para a data e o local do casamento da âncora, só com o casal aberto (Tiago 05/12)
+    const pass=()=>{layPed(tin);layBands(tin);layDesc(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);if(tin.querySelector('.sibrow')&&tin._sibPlace)tin._sibPlace();   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
     // nenhuma caixa pode ficar cortada à esquerda por causa dos deslocamentos de centragem: a árvore ganha padding-left
     n=typeof n==='number'?n:0;if(n<5){const O=tin.getBoundingClientRect(),LCW=lcw(tin)+6;let m=1e9;tin.querySelectorAll('.tb').forEach(e=>{if(!e.closest('.sibrow'))m=Math.min(m,e.getBoundingClientRect().left-O.left)});
       if(m<LCW){tin._padL=(tin._padL||0)+Math.ceil(LCW-m);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';draw(n+1)}}};
@@ -819,7 +819,7 @@ function layDesc(tin){const D=tin._desc,c=tin.querySelector('#tdesc');if(!D||!c)
   function lay(n){meas(n.tk);n.sp.forEach(z=>meas(z.tk));const gl=n.gr.map(grp),gOf=t=>gl.find(o=>o.g.sp===t);
     const comF=n.sp.filter(z=>gOf(z.tk)),semF=n.sp.filter(z=>!gOf(z.tk)),Rs=[],Ls=[];
     const sx0=BY[n.id]?.s;[...comF,...semF].forEach((z,i)=>(sx0==='M'?Rs:sx0==='F'?Ls:(i%2?Ls:Rs)).push(z));   // a mulher fica sempre à direita do marido (Tiago 05/12)
-    const yx=z=>{if(!(!TREE_COMPACT||TREE_CXS.has(n.tk)||TREE_CXS.has(z.tk)||n.tk==='r'||z.tk==='r'))return 0;return cjW(n.id,z.id)};const gapR=Rs.map(z=>GAP+yx(z)),gapL=Ls.map(z=>GAP+yx(z));n.inner={};
+    const yx=z=>{if(!(!TREE_COMPACT||TREE_CXS.has(n.tk)||TREE_CXS.has(z.tk)))return 0;return cjW(n.id,z.id)};const gapR=Rs.map(z=>GAP+yx(z)),gapL=Ls.map(z=>GAP+yx(z));n.inner={};
     const place=()=>{n.rowX={[n.tk]:0};let e=RW[n.tk]/2,ee=W[n.tk]/2,inT=n.tk;
       Rs.forEach((z,i)=>{const sx=ee+gapR[i]+W[z.tk]/2;n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((n.rowX[inT]+RW[inT]/2)+(sx-RW[z.tk]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=sx+W[z.tk]/2});n.R0=ee;
       ee=W[n.tk]/2;inT=n.tk;Ls.forEach((z,i)=>{const sx=-(ee+gapL[i]+W[z.tk]/2);n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((sx+RW[z.tk]/2)+(n.rowX[inT]-RW[inT]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=-sx+W[z.tk]/2});n.L0=ee;
@@ -937,7 +937,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
   const YR=[];   // ano do casamento sobre o traço do casal (Tiago 05/12): só o ano; «c. AAAA» se aproximado; nada sem casamento
   const cjAno=(a,b)=>a&&b?cjAnoId(a.pid,b.pid):'';
-  const yrVis=(l,r)=>!tin.classList.contains('compact')||[l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR)));
+  const yrVis=(l,r)=>!tin.classList.contains('compact')||[l,r].some(b=>b.el&&b.el.classList.contains('cx'));   // data e local do casamento só com uma das caixas do casal aberta (Tiago 05/12)
   const sep=(a,b)=>{if(!a||!b||!yrVis(a,b))return[a,b];const t=cjAno(a,b);if(!t)return[a,b];if(a.cx>b.cx)[a,b]=[b,a];const need=t.length*5.8+12,gap=b.l-a.r;if(gap>=need)return[a,b];const d=(need-gap)/2,sh=(e,x)=>{const c=parseFloat(e.style.translate)||0;e.style.translate=(c+x)+'px 0'};   // o ano do casamento abre espaço entre os cônjuges (Tiago 05/12)
     sh(a.el,-d);sh(b.el,d);return[R(a.el.dataset.tk),R(b.el.dataset.tk)]};
   const yrTxt=(l,r,ym)=>{if(!yrVis(l,r))return;const t=cjAno(l,r),lc=cjLocId(l.pid,r.pid),x=(l.r+r.l)/2,w=r.l-l.r;if(lc&&w>=lc.length*5.8+4)YR.push(`<text x="${x}" y="${ym-3}" text-anchor="middle" class="cjyr">${esc(lc)}</text>`);if(t&&w>=t.length*5.8+4)YR.push(`<text x="${x}" y="${ym-(lc&&w>=lc.length*5.8+4?15:3)}" text-anchor="middle" class="cjyr">${t}</text>`)};   // ano e, por baixo dele, o local do casamento (Tiago 05/12)
