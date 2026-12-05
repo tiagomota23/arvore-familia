@@ -833,11 +833,22 @@ function layDesc(tin){const D=tin._desc,c=tin.querySelector('#tdesc');if(!D||!c)
     n.L=n.L0;n.R=n.R0;for(const o of gl){if(!o.ks.length)continue;n.L=Math.max(n.L,o.gL-o.cx);n.R=Math.max(n.R,o.cx+o.gR)}n.gl=gl}
   // grupos de filhos da âncora: centrados na junção de cada casal da âncora (posição real da linha da âncora)
   const O=tin.getBoundingClientRect(),RR=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);return e&&e.getBoundingClientRect()};
-  const rt=RR('r');if(!rt)return;const keys=[...new Set(D.fg)];
-  const roots=keys.map(g=>{const ks=D.root.filter((t,i)=>D.fg[i]===g);const o=grp({kids:ks});let x0=(rt.left+rt.right)/2;
-    if(g){const sp=RR(g),n=+g.slice(1),inn=cjInn(n)<0?rt:RR(`s${cjInn(n)}`);if(sp&&inn){const dir=(sp.left+sp.right)>(inn.left+inn.right);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}
-    o.want=x0-O.left;return o}).sort((a,b)=>a.want-b.want);
-  let prev=-1e9;for(const o of roots){o.cx=Math.max(o.want,prev+GAP+o.gL);prev=o.cx+o.gR}
+  if(!RR('r'))return;const keys=[...new Set(D.fg)],sideOf=o=>!o.g0?'c':CJL_A[+o.g0.slice(1)]?'l':'r';
+  // cada grupo de filhos fica centrado por baixo da junção do seu casal; se não couber, o cônjuge afasta-se para fora (esquerda/direita) em vez de o grupo fugir da junção (Tiago 05/12)
+  let roots;
+  for(let it=0;it<12;it++){const rt=RR('r');
+    roots=keys.map(g=>{const ks=D.root.filter((t,i)=>D.fg[i]===g);const o=grp({kids:ks});o.g0=g;let x0=(rt.left+rt.right)/2;
+      if(g){const sp=RR(g),n=+g.slice(1),inn=cjInn(n)<0?rt:RR(`s${cjInn(n)}`);if(sp&&inn){const dir=(sp.left+sp.right)>(inn.left+inn.right);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}
+      o.want=x0-O.left;return o});
+    const C=roots.filter(o=>sideOf(o)==='c'),R=roots.filter(o=>sideOf(o)==='r').sort((a,b)=>a.want-b.want),L=roots.filter(o=>sideOf(o)==='l').sort((a,b)=>b.want-a.want);
+    let pr=-1e9,pl=1e9;C.forEach(o=>{o.cx=o.want;pr=Math.max(pr,o.cx+o.gR);pl=Math.min(pl,o.cx-o.gL)});
+    if(!C.length&&L.length&&R.length){const a=L[0].want+L[0].gR,b=R[0].want-R[0].gL;if(a+GAP>b){const m=(a+b)/2;pr=m-GAP/2;pl=m+GAP/2}}
+    R.forEach(o=>{o.cx=Math.max(o.want,pr+GAP+o.gL);pr=o.cx+o.gR});
+    L.forEach(o=>{o.cx=Math.min(o.want,pl-GAP-o.gR);pl=o.cx-o.gL});
+    let moved=false;
+    for(const o of [...R,...L]){const d=Math.abs(o.cx-o.want);if(d<=.5)continue;const e=tin.querySelector(`[data-tk="${o.g0}"]`);if(!e)continue;const k=sideOf(o)==='l'?'marginRight':'marginLeft';e.style[k]=((parseFloat(e.style[k])||0)+Math.ceil(2*d))+'px';moved=true}
+    if(!moved)break}
+  roots.sort((a,b)=>a.cx-b.cx);
   const X={};const put=(n,x)=>{for(const t in n.rowX)X[t]=x+n.rowX[t];for(const o of n.gl)o.ks.forEach((k,i)=>put(k,x+o.cx+o.pos[i]))};
   for(const o of roots)o.ks.forEach((k,i)=>put(k,o.cx+o.pos[i]));
   const dep={};for(const n of Object.values(N)){dep[n.tk]=n.d;n.sp.forEach(z=>dep[z.tk]=n.d)}
