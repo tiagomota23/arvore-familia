@@ -599,6 +599,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   tin._sibPlace=place;
   el.addEventListener('click',e=>{if(e.target.closest('.sibx')){el.remove();tin.querySelectorAll('.sibsel').forEach(z=>z.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(z=>z.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingRight||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingRight='';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}return}const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}const a=e.target.closest('[data-anc]');if(a)stay(BY[a.dataset.anc].id)});
 }
+let CJL_A=[];const cjInn=i=>{for(let j=i-1;j>=0;j--)if(CJL_A[j]===CJL_A[i])return j;return -1};   // cônjuge da âncora mais perto do mesmo lado (Tiago 05/12)
 function renderTree(){
   YRG={};
   // centro: o perfil ativo (a ficha aberta); a âncora só define o título, o âmbito e os parentescos
@@ -613,9 +614,10 @@ function renderTree(){
   const CELL=200+CELLX,W=rows.length?CELL*rows[rows.length-1].length:0;
   // cada geração ocupa a mesma largura: os pais ficam centrados por cima do filho
   const upH=rows.map((r,k)=>`<div class="tgrp" data-lv="a${k}"><div class="tlab">${LBLG[k]}</div><div class="trow" style="width:${W}px;grid-template-columns:repeat(${r.length},1fr)">${r.map((i,j)=>{const ch=k?rows[k-1][j>>1]:A;return ch===null?'<div></div>':tbox(i,'',`a${k}_${j}`)}).join('')}</div></div>`);
-  const sps=kCj(A),fl0=kFl(A),lsp=c=>{const s=kCj(c)[0];return s!==undefined&&s!==null&&kPa(s).length>0};   // cônjuge de um filho com pais conhecidos fica à esquerda do filho
+  const sps=kCj(A),cjL=i=>BY[A]?.s==='M'?false:BY[A]?.s==='F'?true:i%2===1,   // cônjuges da âncora: 1.º do lado certo (a mulher à direita do marido), os seguintes alternam (Tiago 05/12)
+    fl0=kFl(A),lsp=c=>{const s=kCj(c)[0];return s!==undefined&&s!==null&&kPa(s).length>0};   // cônjuge de um filho com pais conhecidos fica à esquerda do filho
   // os filhos ficam junto do cônjuge de quem são filhos (à esquerda, sem cônjuge mostrado ao meio, à direita) e a linha sai do traço entre os dois pais (Tiago, 22/11)
-  const oth=c=>kPa(c).find(x=>x!==A&&sps.includes(x)),rk=c=>{const o=oth(c);return o===undefined?1:sps.indexOf(o)%2?0:2};
+  const oth=c=>kPa(c).find(x=>x!==A&&sps.includes(x)),rk=c=>{const o=oth(c);if(o===undefined)return 0;const k=sps.indexOf(o);return cjL(k)?-(k+1):k+1};CJL_A=sps.map((x,i)=>cjL(i));
   const fl=fl0.map((c,i)=>[c,i]).sort((a,b)=>rk(a[0])-rk(b[0])||a[1]-b[1]).map(x=>x[0]);
   const fg=fl.map(c=>{const o=oth(c);return o===undefined?null:'s'+sps.indexOf(o)});
   // há mais gente para lá do que se mostra: linha tracejada para cima (pais dos bisavós) e para baixo (filhos dos netos)
@@ -623,7 +625,7 @@ function renderTree(){
   const sibs=[];{const nir=x=>x===null||x===undefined?0:(BY[x]?.ir||[]).filter(kOk).length,lbl=x=>{const L=(BY[x]?.ir||[]).filter(kOk);return `${L.length} ${irmL(L,L.length)}`};
     if(nir(A))sibs.push(['r',A,lbl(A)]);rows.forEach((r,k)=>r.forEach((x,j)=>{if(nir(x))sibs.push([`a${k}_${j}`,x,lbl(x)])}));
     // também os cônjuges da âncora e os dos filhos (os irmãos deles não aparecem na árvore): a faixa abre para o lado de fora
-    sps.forEach((x,i)=>{if(nir(x))sibs.push([`s${i}`,x,lbl(x),i%2?'l':'r'])});fl.forEach((c,i)=>kCj(c).forEach((x,j)=>{if(nir(x))sibs.push([`c${i}s${j}`,x,lbl(x),'r'])}))}
+    sps.forEach((x,i)=>{if(nir(x))sibs.push([`s${i}`,x,lbl(x),cjL(i)?'l':'r'])});fl.forEach((c,i)=>kCj(c).forEach((x,j)=>{if(nir(x))sibs.push([`c${i}s${j}`,x,lbl(x),'r'])}))}
   const dnMore=[];fl.forEach((c,i)=>kFl(c).forEach((g,j)=>{if(kFl(g).length)dnMore.push(`g${i}_${j}`)}));
   const ng=fl.reduce((n,c)=>n+kFl(c).length,0);
   // uma geração por linha: filhos (com os cônjuges) numa linha, netos na linha de baixo, cada grupo por baixo dos pais
@@ -655,7 +657,7 @@ function renderTree(){
     // a mesma geração fica sempre na mesma linha: os pais de quem está na linha dos filhos vão para a linha da âncora, etc. (Tiago, 22/11)
     const lv=lvOf(tk),tg=(kind==='as'?{fil:'anc',net:'fil'}:{anc:'fil',fil:'net'})[lv],ok=tg==='anc';   /* filhos e netos estão no bloco #tdesc: os pais abertos de quem lá está vão numa faixa por cima (Tiago 30/11) */
     const bid=ok?'rd:'+tg:(kind==='as'?'up:':'dn:')+lv;if(!bands.has(bid))bands.set(bid,{id:bid,groups:[]});
-    const mi=/^c(\d+)/.exec(tk),ms=/^s(\d+)$/.exec(tk);bands.get(bid).groups.push({fromTk:tk,kind,ids:L,side:mi?(+mi[1]*2<fl.length-1?'l':'r'):ms?(+ms[1]%2?'l':'r'):'r'});
+    const mi=/^c(\d+)/.exec(tk),ms=/^s(\d+)$/.exec(tk);bands.get(bid).groups.push({fromTk:tk,kind,ids:L,side:mi?(+mi[1]*2<fl.length-1?'l':'r'):ms?(cjL(+ms[1])?'l':'r'):'r'});
     if(lat(tk))L.forEach(y=>LATX.add('x_'+y));
     L.forEach(y=>{shown.add(y);tkOf.set(y,'x_'+y);lvX.set('x_'+y,ok?tg:bid);xkind.set(y,kind)})}}}
   // pedigree (Tiago 30/11): os ascendentes da âncora (pais, avós, bisavós e os níveis abertos com «▲ ascendentes» a partir deles) saem das faixas
@@ -680,7 +682,7 @@ function renderTree(){
   $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="tvsw"><label class="tsw" title="Caixas pequenas só com o 1.º nome; clicar numa pessoa abre a caixa dela"><input type="checkbox" role="switch" id="tvcomp"${TREE_COMPACT?' checked':''}><span class="tsl" aria-hidden="true"></span><span>Compact</span></label></div><div class="muted">Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a pessoa base no centro da árvore">⚓ ancorar na pessoa base (${esc(egoNome())})</button> `:' Âncora: a pessoa base.'} A âncora é só o centro desta árvore; o âmbito, a geração e o ramo vêm da pessoa base (${esc(egoNome())}).</div></div>
    <div class="oklg" aria-label="Legenda"><span><i class="lp"></i>confirmado por assento (facto vital)</span><span><i class="lc"></i>citado num assento</span><span><i class="ll"></i>ligação confirmada por assento</span><span><i class="lnb"></i><i class="ln"></i>nobiliário publicado (NFP, Raízes da Beira…)</span><span class="muted">— passe o rato para ver a referência</span></div>
    <div class="tree"><div class="tin${upMore.length?' mup':''}${dnMore.length?' mdn':''}" id="tin"><svg id="tsvg" aria-hidden="true"></svg>${up}${ancPre}
-   <div class="tgrp"><div class="tlab">Perfil ativo${anosLinha([A,...sps],0)}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>i%2?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>i%2?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
+   <div class="tgrp"><div class="tlab">Perfil ativo${anosLinha([A,...sps],0)}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>cjL(i)?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>cjL(i)?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
    ${descHtml}</div></div>`;
   fillYrs($('#main'));
   // clicar num nome muda o perfil ativo e recentra a árvore; clicar no centro abre a ficha
@@ -712,7 +714,7 @@ function renderTree(){
   const cjb=[],cjl={},cjo={};
   const addcj=(tk,x,side)=>{if(x===null||x===undefined)return;const L=kCj(x).filter(y=>!shown.has(y));if(L.length){const ja=kCj(x).some(y=>shown.has(y));   // «outro(s) cônjuge(s)» só se já se mostra algum cônjuge da pessoa
     cjl[tk]=L;cjo[tk]=ja;cjb.push([tk,x,`${L.length>1?L.length+' ':''}${ja?(L.length>1?'outros cônjuges':'outro cônjuge'):(L.length>1?'cônjuges':'cônjuge')} ${side==='l'?'◀':'▶'}`,side])}};
-  rows.forEach((r,k)=>r.forEach((x,j)=>addcj(`a${k}_${j}`,x,'r')));sps.forEach((x,i)=>addcj(`s${i}`,x,i%2?'l':'r'));
+  rows.forEach((r,k)=>r.forEach((x,j)=>addcj(`a${k}_${j}`,x,'r')));sps.forEach((x,i)=>addcj(`s${i}`,x,cjL(i)?'l':'r'));
   fl.forEach((c,i)=>{kCj(c).forEach((x,j)=>addcj(`c${i}s${j}`,x,'r'));kFl(c).forEach((g,j)=>addcj(`g${i}_${j}`,g,'r'))});
   // também as pessoas abertas pelos botões «ascendentes»/«descendentes» (ex.: a mãe do cônjuge de um filho) têm botões de cônjuges e irmãos
   xkind.forEach((k,y)=>{addcj('x_'+y,y,'r');const L=(BY[y]?.ir||[]).filter(kOk);if(L.length)sibs.push(['x_'+y,y,`${L.length} ${irmL(L,L.length)}`,'r'])});
@@ -813,7 +815,7 @@ function layDesc(tin){const D=tin._desc,c=tin.querySelector('#tdesc');if(!D||!c)
   // cônjuges com filhos alternados à volta da pessoa (1.º à direita, 2.º à esquerda…), cada um encostado com a sua junção; sem filhos nesta vista: do lado de fora (Tiago 30/11)
   function lay(n){meas(n.tk);n.sp.forEach(z=>meas(z.tk));const gl=n.gr.map(grp),gOf=t=>gl.find(o=>o.g.sp===t);
     const comF=n.sp.filter(z=>gOf(z.tk)),semF=n.sp.filter(z=>!gOf(z.tk)),Rs=[],Ls=[];
-    comF.forEach((z,i)=>(i%2?Ls:Rs).push(z));semF.forEach((z,i)=>((comF.length+i)%2?Ls:Rs).push(z));
+    const sx0=BY[n.id]?.s;[...comF,...semF].forEach((z,i)=>(sx0==='M'?Rs:sx0==='F'?Ls:(i%2?Ls:Rs)).push(z));   // a mulher fica sempre à direita do marido (Tiago 05/12)
     const yx=z=>{if(!(!TREE_COMPACT||TREE_CXS.has(n.tk)||TREE_CXS.has(z.tk)||n.tk==='r'||z.tk==='r'))return 0;return cjW(n.id,z.id)};const gapR=Rs.map(z=>GAP+yx(z)),gapL=Ls.map(z=>GAP+yx(z));n.inner={};
     const place=()=>{n.rowX={[n.tk]:0};let e=RW[n.tk]/2,ee=W[n.tk]/2,inT=n.tk;
       Rs.forEach((z,i)=>{const sx=ee+gapR[i]+W[z.tk]/2;n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((n.rowX[inT]+RW[inT]/2)+(sx-RW[z.tk]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=sx+W[z.tk]/2});n.R0=ee;
@@ -830,7 +832,7 @@ function layDesc(tin){const D=tin._desc,c=tin.querySelector('#tdesc');if(!D||!c)
   const O=tin.getBoundingClientRect(),RR=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);return e&&e.getBoundingClientRect()};
   const rt=RR('r');if(!rt)return;const keys=[...new Set(D.fg)];
   const roots=keys.map(g=>{const ks=D.root.filter((t,i)=>D.fg[i]===g);const o=grp({kids:ks});let x0=(rt.left+rt.right)/2;
-    if(g){const sp=RR(g),n=+g.slice(1),inn=n<2?rt:RR(`s${n-2}`);if(sp&&inn){const dir=(sp.left+sp.right)>(inn.left+inn.right);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}
+    if(g){const sp=RR(g),n=+g.slice(1),inn=cjInn(n)<0?rt:RR(`s${cjInn(n)}`);if(sp&&inn){const dir=(sp.left+sp.right)>(inn.left+inn.right);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}
     o.want=x0-O.left;return o}).sort((a,b)=>a.want-b.want);
   let prev=-1e9;for(const o of roots){o.cx=Math.max(o.want,prev+GAP+o.gL);prev=o.cx+o.gR}
   const X={};const put=(n,x)=>{for(const t in n.rowX)X[t]=x+n.rowX[t];for(const o of n.gl)o.ks.forEach((k,i)=>put(k,x+o.cx+o.pos[i]))};
@@ -882,7 +884,7 @@ function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;ti
   // depois o conjunto dos filhos fica centrado sob o meio do casal. Sem pais à vista, mantém-se a regra de 22/11 (âncora e cônjuge centrados entre os filhos).
   {const tc=tin.querySelector('.tcenter'),kd=tin.querySelector('.tkids');if(tc){tc.style.transform='';if(kd)kd.style.transform='';
     const Q=e=>e&&e.getBoundingClientRect(),cx=q=>q.left+q.width/2,rtE=tin.querySelector('[data-tk="r"]'),G=tin._cgrp||[];
-    const couple=()=>{const r=Q(rtE);let x0=cx(r);const g=G.length===1?G[0].g:null;if(g){const sp=Q(tin.querySelector(`[data-tk="${g}"]`)),n=+g.slice(1),inn=n<2?r:Q(tin.querySelector(`[data-tk="s${n-2}"]`));if(sp&&inn){const dir=cx(sp)>cx(inn);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}return x0};
+    const couple=()=>{const r=Q(rtE);let x0=cx(r);const g=G.length===1?G[0].g:null;if(g){const sp=Q(tin.querySelector(`[data-tk="${g}"]`)),n=+g.slice(1),inn=cjInn(n)<0?r:Q(tin.querySelector(`[data-tk="s${cjInn(n)}"]`));if(sp&&inn){const dir=cx(sp)>cx(inn);x0=((dir?inn.right:sp.right)+(dir?sp.left:inn.left))/2}}return x0};
     const kids=()=>G.length===1?G[0].ks.map(k=>Q(tin.querySelector(`.tunit [data-tk="${k}"]`))).filter(Boolean):[];
     const pa=['a0_0','a0_1'].map(k=>Q(tin.querySelector(`[data-tk="${k}"]`))).filter(Boolean).sort((a,b)=>a.left-b.left);
     if(rtE&&pa.length){const tgt=pa.length===2?(pa[0].right+pa[1].left)/2:cx(pa[0]),dx=tgt-cx(Q(rtE));if(Math.abs(dx)>.5)tc.style.transform=`translateX(${dx}px)`;
@@ -952,12 +954,12 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   tin.querySelectorAll('[data-ctr]').forEach(e=>{e.style.transform='';e.removeAttribute('data-ctr')});   /* filhos e netos: posições do layDesc (Tiago 30/11) */
   // casamento da âncora: traço entre os cônjuges
   const rt=R('r');
-  for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=i<2?rt:R(`s${i-2}`);if(s&&inn)push(i%2?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`,C,okCj(rt,s),'okcj')}   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
+  for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=cjInn(i)<0?rt:R(`s${cjInn(i)}`);if(s&&inn)push(s.l<inn.l?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`,C,okCj(rt,s),'okcj')}   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
   // filhos: descem do meio do traço entre a pessoa e o cônjuge de quem são filhos (ou da pessoa, se o outro progenitor não é um cônjuge mostrado)
   if(rt&&fl.length){for(const g of [...new Set(fg||[])]){
     const ks=fl.map((c,i)=>fg[i]===g?R(`c${i}`):null).filter(Boolean);if(!ks.length)continue;
     let x0=rt.cx,y0=rt.b;
-    if(g){const sp=R(g),n=+g.slice(1),inn=n<2?rt:R(`s${n-2}`);if(sp&&inn){const dir=sp.cx>inn.cx;x0=((dir?inn.r:sp.r)+(dir?sp.l:inn.l))/2;y0=my(sp,inn)}}
+    if(g){const sp=R(g),n=+g.slice(1),inn=cjInn(n)<0?rt:R(`s${cjInn(n)}`);if(sp&&inn){const dir=sp.cx>inn.cx;x0=((dir?inn.r:sp.r)+(dir?sp.l:inn.l))/2;y0=my(sp,inn)}}
     const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]);
     const sp0=g?R(g):null,okk=k=>okPa(k,rt)&&(!sp0||okPa(k,sp0))?okPa(k,rt):'';
     push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
