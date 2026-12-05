@@ -259,16 +259,16 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 /* vista NORMAL (Tiago 30/11; artifact v309): ⚓ redondo no canto superior direito de cada caixa; sai o texto «⚓ ancorar aqui» e o distintivo antigo da âncora. Na webapp o botão só aparece ao gestor; o «abrir a ficha» (.ta sem data-anc) fica */
 .tin:not(.compact) .tb{--ib:24px}
 .tin:not(.compact) .tb:not(.empty){padding-right:calc(var(--ib) + 8px)}
-.tin:not(.compact) .tb>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;right:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:300 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box;background:#fff;color:#333;border:1px solid #333}
+.tin:not(.compact) .tb>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;right:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:300 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box;background:transparent;color:var(--ink);border:1.5px dashed var(--ink)}
 .tin:not(.compact) .tb>.tba.cur{background:var(--ink);color:var(--panel);border:1.5px solid var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:default}
-.tin:not(.compact) .tb>.tba:not(.cur):hover{background:#eee}
+.tin:not(.compact) .tb>.tba:not(.cur):hover{background:rgba(255,255,255,.12)}
 .tin:not(.compact) .tb .ta[data-anc]{display:none}
 .tin:not(.compact) .tb.anc::before{display:none}
 @media (pointer:coarse){.tin:not(.compact) .tb{--ib:32px}}
 /* ---- árvore do artifact até à v320 (30/11): coluna de gerações com anos, layDesc, vista compacta (toggle «Compact»), ⚓ redondo, janelas com bico, «outros» */
 .ancrow{display:flex;align-items:center;gap:8px;margin-top:6px}
-.ancc{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:50%;box-sizing:border-box;font:300 15px/1 var(--f-body);background:#fff;color:#333;border:1px solid #333;cursor:pointer}
-.ancc:hover{background:#eee}.ancc.cur{background:#111;color:#fff;border:1.5px solid #111;font-weight:700;box-shadow:0 0 0 1px var(--ink);cursor:default}
+.ancc{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:50%;box-sizing:border-box;font:300 15px/1 var(--f-body);background:transparent;color:var(--ink);border:1.5px dashed var(--ink);cursor:pointer}   /* «ancorar aqui»: contorno; a âncora atual é o círculo branco cheio (Tiago 05/12) */
+.ancc:hover{background:rgba(255,255,255,.12)}.ancc.cur{background:var(--ink);color:var(--panel);border:1.5px solid var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:default}
 .anc-tree{height:28px;box-sizing:border-box;background:var(--panel);border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:0 12px;cursor:pointer;font-size:.82rem;font-weight:500}.anc-tree:hover{background:var(--accent);color:var(--bg)}
 .tped{position:relative;min-height:40px}
 .tdesc{position:relative;align-self:stretch;min-height:40px}
@@ -299,9 +299,9 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.compact .tb.cx{--ib:24px;padding-right:calc(2 * var(--ib) + 12px)}
 .tin.compact .tb.cx>.tbx,.tin.compact .tb.cx>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:700 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box}
 .tin.compact .tb.cx>.tbx{right:3px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
-.tin.compact .tb.cx>.tba{right:calc(var(--ib) + 7px);background:#fff;color:#333;border:1px solid #333;font-weight:300;box-shadow:none}
+.tin.compact .tb.cx>.tba{right:calc(var(--ib) + 7px);background:transparent;color:var(--ink);border:1.5px dashed var(--ink);font-weight:300;box-shadow:none}
 .tin.compact .tb.cx>.tba.cur{background:var(--ink);color:var(--panel);border:1.5px solid var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:default}   /* âncora: ⚓ branco como o distintivo das caixas fechadas (Tiago 05/12) */
-.tin.compact .tb.cx>.tba:not(.cur):hover{background:#eee}
+.tin.compact .tb.cx>.tba:not(.cur):hover{background:rgba(255,255,255,.12)}
 .tin.compact .tb.cx>.ta,.tin.compact .tb.cx .tbt>.ta{display:none}
 .tin.compact .tb .tn{pointer-events:none;cursor:default;text-decoration:none}
 .tin.compact .tb.cx.anc::before{display:none}
