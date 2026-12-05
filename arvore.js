@@ -513,12 +513,13 @@ function nomeCx(q){const nz=w=>String(w).normalize('NFD').replace(/[\u0300-\u036
    if(out.some(w=>nz(w)==='maria')){const j=ws.findIndex((w,i)=>i>=out.length-1&&nz(w)===nz(out[out.length-1]))+1;if(j>0&&['de','da','do','das','dos'].includes(nz(ws[j]||''))&&MAR.has(nz(ws[j+1]||'')))out.push(ws[j],ws[j+1])}}
   const r=[...pre,...out].join(' ')||ws[0]||'?';_NCF.c.set(q.id,r);return r}
 let TREE_KIN=null;const prA=q=>(TREE_KIN&&TREE_KIN.get(q.id)?.pr)||q.pr||'';   /* parentesco relativo à âncora (Tiago 30/11) */
+const lcCurto=(q,k)=>{if(TREE_COMPACT)return'';const T=k==='n'?['Nascimento','Batizado','Batismo']:['Morte','Sepultamento'];for(const t of T){const f=(q.f||[]).find(g=>g.tipo===t&&g.local);if(f){const l=String(f.local).split(',').map(x=>x.trim()).filter(x=>x&&!/^portugal$/i.test(x))[0];if(l)return l}}return''};   // local curto (1.º elemento) ao lado das datas, só na vista expandida (Tiago 05/12)
 function tbox(id,cls,tk){
   const q=id!==undefined&&id!==null?BY[id]:null;
   const k=tk?` data-tk="${tk}"`:'';
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small><small>${esc(prA(q))}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
+  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}</button><small>${q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?'}${q.nm?' · † '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):''):''}</small><small>${esc(prA(q))}</small>${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1">${esc(nomeCx(q))}</span>`;
   return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?'<span class="tba cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
@@ -903,7 +904,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
   const YR=[];   // ano do casamento sobre o traço do casal (Tiago 05/12): só o ano; «c. AAAA» se aproximado; nada sem casamento
   const cjAno=(a,b)=>{if(!a||!b)return'';for(const [x,y] of [[a.pid,b.pid],[b.pid,a.pid]])for(const m of (BY[x]?.fm||[]).filter(m=>String(m.c)===String(y)))for(const f of m.f||[]){if(f.tipo!=='Casamento'||!f.data)continue;const g=/\b(\d{4})\b/.exec(f.data);if(g)return(/c\.|ant|antes|depois|aprox|\[\?\]/i.test(f.data)?'c. ':'')+g[1]}return''};
-  const yrTxt=(l,r,ym)=>{if(tin.classList.contains('compact')&&![l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR))))return;const t=cjAno(l,r);if(t&&r.l-l.r>=t.length*6+6)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
+  const yrTxt=(l,r,ym)=>{if(tin.classList.contains('compact')&&![l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR))))return;const t=cjAno(l,r);if(t)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr"${r.l-l.r<t.length*6+6?' style="font-size:9px"':''}>${t}</text>`)};
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo

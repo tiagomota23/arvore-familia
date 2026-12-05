@@ -318,4 +318,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 /* webapp: a caixa central mantém «abrir a ficha» na vista normal */
 .tin:not(.compact) .tb.root .ta[data-go]{display:inline-block}
 /* ano do casamento sobre o traço do casal (artifact, 05/12) */
-.tin>svg .cjyr{font-size:10px;fill:var(--muted);pointer-events:none;font-family:inherit}
+.tin>svg .cjyr{font-size:10px;fill:var(--muted);pointer-events:none;font-family:inherit;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
