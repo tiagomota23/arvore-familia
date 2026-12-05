@@ -834,11 +834,12 @@ function layPed(tin){const P=tin._ped,c=tin.querySelector('#tped');if(!P||!c||!P
   N.ROOT={tk:'ROOT',d:-1,par:P.root};bw.ROOT=0;rw.ROOT=0;
   for(const k in N)for(const t of N[k].par)if(N[t])ch[t]=k;
   const pad=P.pad,par=tk=>(N[tk].par||[]).filter(t=>N[t]);let cx={};
+  const gp=tk=>{const ps=par(tk);if(ps.length!==2)return GAP;if(CP&&!ps.some(t=>TREE_CXS.has(t)))return GAP;const y=cjAnoId(E(ps[0])?.dataset.pid,E(ps[1])?.dataset.pid);return GAP+(y?Math.ceil(y.length*5.8+12):0)};   // caixa aberta: espaço para o ano do casamento entre o pai e a mãe (Tiago 05/12)
   for(let it=0;it<40;it++){const W={};
-    const wf=tk=>{if(W[tk]!==undefined)return W[tk];const ps=par(tk);const s=ps.reduce((a,t)=>a+wf(t),0)+(ps.length>1?(ps.length-1)*GAP+(pad[tk]||0):0);return W[tk]=Math.max(bw[tk],s)};
+    const wf=tk=>{if(W[tk]!==undefined)return W[tk];const ps=par(tk);const s=ps.reduce((a,t)=>a+wf(t),0)+(ps.length>1?(ps.length-1)*gp(tk)+(pad[tk]||0):0);return W[tk]=Math.max(bw[tk],s)};
     cx={};const place=(tk,x0)=>{const ps=par(tk);if(!ps.length){cx[tk]=x0+wf(tk)/2;return}
-      const S=ps.reduce((a,t)=>a+wf(t),0)+(ps.length-1)*GAP+(ps.length>1?(pad[tk]||0):0);let x=x0+(wf(tk)-S)/2;
-      ps.forEach((t,i)=>{place(t,x);x+=wf(t)+GAP+(i===0&&ps.length>1?(pad[tk]||0):0)});
+      const S=ps.reduce((a,t)=>a+wf(t),0)+(ps.length-1)*gp(tk)+(ps.length>1?(pad[tk]||0):0);let x=x0+(wf(tk)-S)/2;
+      ps.forEach((t,i)=>{place(t,x);x+=wf(t)+gp(tk)+(i===0&&ps.length>1?(pad[tk]||0):0)});
       cx[tk]=ps.length>=2?((cx[ps[0]]+rw[ps[0]]/2)+(cx[ps[ps.length-1]]-rw[ps[ps.length-1]]/2))/2:cx[ps[0]]};
     wf('ROOT');place('ROOT',0);
     // sobreposições na mesma geração: alarga entre o pai e a mãe do descendente comum
