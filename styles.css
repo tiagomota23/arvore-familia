@@ -334,6 +334,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .pmbox .mx{position:absolute;top:8px;right:10px;background:none;border:0;font-size:1.1rem;cursor:pointer;color:var(--muted)}
 .pmbox .mhd{display:flex;gap:12px;align-items:flex-start;margin-right:24px}.pmbox .mfoto{width:96px;height:auto;max-height:130px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .pmbox h2{margin:0 0 4px;font-size:1.15rem}.pmbox .mprof{font-style:italic}.pmbox .msec{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.9rem}.pmbox .mrow{margin:3px 0}
+.mord{font-size:.85rem;margin-top:3px;display:flex;flex-direction:column;gap:1px}   /* condecorações na janela da pessoa (Tiago 05/12) */
 .pmbox .mlk{background:none;border:0;padding:0;margin:0 2px;color:var(--accent);cursor:pointer;text-decoration:underline;font:inherit}.pmbox .mnota{font-size:.85rem;color:var(--muted)}
 .pmbox .mbtns{margin-top:14px;display:flex;gap:8px;justify-content:flex-end}.pmbox .mbtns button{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}.pmbox .mfull{border-color:var(--accent)!important}
 @media (max-width:700px){.pmodal{padding:6px}.pmbox{width:100%;max-height:96vh}}
