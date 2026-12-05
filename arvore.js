@@ -903,7 +903,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
   const YR=[];   // ano do casamento sobre o traço do casal (Tiago 05/12): só o ano; «c. AAAA» se aproximado; nada sem casamento
   const cjAno=(a,b)=>{if(!a||!b)return'';for(const [x,y] of [[a.pid,b.pid],[b.pid,a.pid]])for(const m of (BY[x]?.fm||[]).filter(m=>String(m.c)===String(y)))for(const f of m.f||[]){if(f.tipo!=='Casamento'||!f.data)continue;const g=/\b(\d{4})\b/.exec(f.data);if(g)return(/c\.|ant|antes|depois|aprox|\[\?\]/i.test(f.data)?'c. ':'')+g[1]}return''};
-  const yrTxt=(l,r,ym)=>{const t=cjAno(l,r);if(t&&r.l-l.r>=t.length*6+6)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
+  const yrTxt=(l,r,ym)=>{if(tin.classList.contains('compact')&&![l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR))))return;const t=cjAno(l,r);if(t&&r.l-l.r>=t.length*6+6)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
