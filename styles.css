@@ -132,6 +132,8 @@ details.sec > .body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .trow{display:grid;justify-items:center;gap:0}
 .tlab{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);padding:0 6px;position:relative;z-index:1}
 .tb{position:relative;z-index:1;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:5px 7px;min-width:0;width:150px;display:flex;flex-direction:column;gap:2px;font-size:.8rem}
+.tin:not(.compact) .tb.astop,.tin.compact .tb.cx.astop{padding-top:32px}   /* espaço para o «▲ ascendentes» no topo (Tiago 05/12) */
+.tin:not(.compact) .tb[style*="--rosib-w"],.tin .tb.cx[style*="--rosib-w"]{min-width:var(--rosib-w)}   /* «irmãos» e «outros» na mesma linha (Tiago 05/12) */
 .tb.empty{border-style:dashed;background:var(--bg);color:var(--muted);justify-content:center;align-items:center;min-height:38px}
 .tb.root{border:2px solid var(--path);background:var(--path-bg);width:auto;min-width:200px}
 .tb .tn{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink);font-weight:500;overflow-wrap:anywhere}

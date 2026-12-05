@@ -560,7 +560,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   const yr=x=>{const z=BY[x]||{},F=z.f||[];for(const tp of [['Nascimento'],['Batizado','Batismo']]){const f=F.find(g=>tp.includes(g.tipo)&&/\d{4}/.test(g.data||''));if(f){const m=/(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{1,2})\/(\d{4})|(\d{4})/.exec(f.data);return m[3]?+m[3]*10000+m[2]*100+ +m[1]:m[5]?+m[5]*10000+m[4]*100:+m[6]*10000}}const m=/\d{4}/.exec(z.nb||'');return m?+m[0]*10000:99999999};
   const L=kind==='ro'?[...((tin._rol||{})[tk]||[])]:kind==='cj'?[...((tin._cjl||{})[tk]||[])]:kind==='as'?[...((tin._asl||{})[tk]||[])]:kind==='ds'?[...((tin._dsl||{})[tk]||[])].sort((a,b)=>yr(a)-yr(b)):[...((tin._sbl||{})[tk]||(q.ir||[]).filter(kOk))].sort((a,b)=>yr(a)-yr(b));
   const old=tin.querySelector('.sibrow'),again=old&&old.dataset.tk===tk&&old.dataset.kind===kind;
-  tin.querySelectorAll('.sibrow').forEach(e=>e.remove());tin.querySelectorAll('.sibsel').forEach(e=>e.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(e=>e.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}
+  tin.querySelectorAll('.sibrow').forEach(e=>e.remove());tin.querySelectorAll('.sibsel').forEach(e=>e.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(e=>e.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingRight||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingRight='';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}
   if(again||!L.length)return;
   // o próprio botão «irmãos» é a ligação: a faixa abre logo à esquerda dele, à altura da caixa da pessoa
   const el=document.createElement('div');el.className='sibrow';el.dataset.tk=tk;el.dataset.kind=kind;el.style.cssText='left:0;top:0;visibility:hidden';
@@ -580,10 +580,10 @@ function showSibs(id,tk,tin,stay,pick,kind){
     let side=sideBtn,w=w0;el.style.width=w+'px';let h=el.getBoundingClientRect().height;
     const fits=s=>s==='r'?B.right+GAP>=vl&&B.right+GAP+w<=vr:s==='l'?B.left-GAP-w>=vl&&B.left-GAP<=vr:true;
     if(narrow&&(side==='r'||side==='l'))side='d';   /* telemóvel: abre sempre por baixo da caixa */
-    if((side==='r'||side==='l')&&!fits(side)){const op=side==='r'?'l':'r';
-      if(fits(op))side=op;
-      else{const room=t=>t==='r'?(tr.scrollWidth-tr.clientWidth-tr.scrollLeft)-((B.right+GAP+w)-vr):tr.scrollLeft-(vl-(B.left-GAP-w));   /* quanto a árvore ainda pode deslizar para esse lado */
-        side=narrow||w>vr-vl?'d':room(side)>=0?side:room(op)>=0?op:'d'}}
+    if((side==='r'||side==='l')&&!fits(side)){   /* a janela abre sempre para onde a seta aponta (Tiago 05/12): desliza a árvore e, se ela acabar, abre espaço com margem */
+      const room=t=>t==='r'?(tr.scrollWidth-tr.clientWidth-tr.scrollLeft)-((B.right+GAP+w)-vr):tr.scrollLeft-(vl-(B.left-GAP-w));   /* quanto a árvore ainda pode deslizar para esse lado */
+      if(w>vr-vl)side='d';
+      else if(room(side)<0){const need=Math.ceil(-room(side))+8;if(side==='l'){tin.style.paddingLeft=((parseFloat(tin.style.paddingLeft)||0)+need)+'px'}else{tin.style.paddingRight=((parseFloat(tin.style.paddingRight)||0)+need)+'px'}return place()}}
     if((side==='d'||side==='u')&&w>vr-vl){w=Math.max(150,vr-vl);el.style.width=w+'px';h=el.getBoundingClientRect().height}
     if((side==='d'||side==='u')&&narrow){w=Math.max(150,vr-vl);el.style.width=w+'px';h=el.getBoundingClientRect().height}
     let x,y;const by=T.top+T.height/2;
@@ -595,7 +595,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
     const E=el.getBoundingClientRect();if(E.left<vl)tr.scrollLeft-=vl-E.left;else if(E.right>vr)tr.scrollLeft+=E.right-vr};
   place();el.style.visibility='';requestAnimationFrame(()=>{place();const E=el.getBoundingClientRect();if(E.bottom>innerHeight)window.scrollBy(0,E.bottom-innerHeight+8);else if(E.top<0)window.scrollBy(0,E.top-8)});   /* só na vertical: deslizar a árvore na horizontal poria a janela por cima da coluna */
   tin._sibPlace=place;
-  el.addEventListener('click',e=>{if(e.target.closest('.sibx')){el.remove();tin.querySelectorAll('.sibsel').forEach(z=>z.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(z=>z.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}return}const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}const a=e.target.closest('[data-anc]');if(a)stay(BY[a.dataset.anc].id)});
+  el.addEventListener('click',e=>{if(e.target.closest('.sibx')){el.remove();tin.querySelectorAll('.sibsel').forEach(z=>z.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(z=>z.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingRight||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingRight='';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}return}const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}const a=e.target.closest('[data-anc]');if(a)stay(BY[a.dataset.anc].id)});
 }
 function renderTree(){
   YRG={};
@@ -695,7 +695,7 @@ function renderTree(){
   {const sw=$('#tvcomp');if(sw)sw.onchange=()=>{TREE_COMPACT=sw.checked;TREE_CXS.clear();try{localStorage.setItem('arv-compacta2',TREE_COMPACT?'1':'0')}catch(e){}const t=$('#tin');TREE_KEEP={x:t?t.parentElement.scrollLeft:0,y:window.scrollY};renderTree()}}
   // vista compacta (Tiago 30/11, 2.ª versão): todas as caixas começam fechadas (também a âncora); clicar numa fechada abre-a; o × fecha-a; várias abertas ao mesmo tempo
   tin0.addEventListener('click',ev=>{if(!TREE_COMPACT)return;const e=ev.target.closest('.tb');if(!e||e.closest('.sibrow'))return;const tk=e.dataset.tk;if(!tk)return;
-    if(ev.target.closest('.tbx')){ev.stopPropagation();TREE_CXS.delete(tk);e.classList.remove('cx')}
+    if(ev.target.closest('.tbx')){ev.stopPropagation();tin0.querySelector('.sibrow .sibx')?.click();TREE_CXS.delete(tk);e.classList.remove('cx')}   /* fechar a caixa fecha também as janelas abertas por cima (irmãos, cônjuges, descendentes…) (Tiago 05/12) */
     else if(!e.classList.contains('cx')){ev.preventDefault();ev.stopPropagation();TREE_CXS.add(tk);e.classList.add('cx')}
     else return;
     tin0._draw&&tin0._draw()},true);
@@ -727,9 +727,10 @@ function renderTree(){
     sibLab=(L,M)=>{const w=irmL(M,M.length),ja=M.length<L.length,f=w==='irmã'||w==='irmãs';return `${M.length} ${ja?(f?(M.length>1?'outras ':'outra '):(M.length>1?'outros ':'outro ')):''}${w}`};
   tin0._sbl={};tin0._sbo={};
   for(let i=sibs.length-1;i>=0;i--){const z=sibs[i],[L,M]=sibLM(z[1]);if(!M.length){sibs.splice(i,1);continue}z[2]=sibLab(L,M);tin0._sbl[z[0]]=M;tin0._sbo[z[0]]=M.length<L.length}
-  const slots={};sibs.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('sib'));cjb.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('cj'));rob.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('ro'));
+  const slots={};sibs.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('sib'));cjb.forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('cj'));tin0._roSib={};rob.forEach(z=>{const sb=sibs.find(y=>y[0]===z[0]);if(sb&&sb[3]!=='r'){const n=(tin0._rol[z[0]]||[]).length;tin0._roSib[z[0]]=Math.ceil((String(sb[2]).length+2)*6.4+16+(`${n} outro${n>1?'s':''} ▶`).length*6.4+16+30);return}(slots[z[0]]=slots[z[0]]||[]).push('ro')});   // «irmãos» à esquerda e «outros» à direita na mesma linha (Tiago 05/12)
   const insb=slots;
   Object.keys(slots).forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.paddingBottom=(6+24*slots[tk].length)+'px'});
+  Object.entries(tin0._roSib).forEach(([tk,w])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.setProperty('--rosib-w',w+'px')});
   dsb.filter(z=>z[3]).forEach(([tk])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.marginBottom='28px'});   // espaço para o botão «descendentes», que fica por baixo da caixa
   const tin=$('#tin'),draw=(n)=>{tin.querySelectorAll('.tb.cx').forEach(z=>z.classList.remove('cx'));if(TREE_COMPACT)TREE_CXS.forEach(k=>{const z=tin.querySelector(`[data-tk="${k}"]`);if(z)z.classList.add('cx')});const pass=()=>{layPed(tin);layBands(tin);layDesc(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);if(tin.querySelector('.sibrow')&&tin._sibPlace)tin._sibPlace();   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
     // nenhuma caixa pode ficar cortada à esquerda por causa dos deslocamentos de centragem: a árvore ganha padding-left
@@ -745,7 +746,8 @@ function renderTree(){
     if(!has(cjb,tk))addcj(tk,id,'r');
     if(!has(asb,tk)&&kPa(id).some(x=>!shown.has(x)))addas(tk,id);
     if(!has(dsb,tk)){const D2=kFl(id).filter(y=>!shown.has(y));if(D2.length){dsl[tk]=D2;dso[tk]=kFl(id).some(y=>shown.has(y));dsb.push([tk,id,dso[tk],false,false])}}}
-   asb.filter(z=>!z[2]).forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('as'));dsb.filter(z=>!z[3]).forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('ds'));
+   tin0._asTop=new Set(asb.filter(z=>!z[2]).map(z=>z[0]));   // «▲ ascendentes» no topo da caixa, por cima do nome e da foto (Tiago 05/12)
+   tin0._asTop.forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.classList.add('astop')});dsb.filter(z=>!z[3]).forEach(z=>(slots[z[0]]=slots[z[0]]||[]).push('ds'));
    Object.keys(slots).forEach(tk=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.paddingBottom=(6+24*slots[tk].length)+'px'})}
   tin._bands=[...bands.values()];tin._xg=[...tin._bands.flatMap(b=>b.groups),...pedG];
   tin._ped={nodes:pedNodes,root:['a0_0','a0_1'].filter(t=>pedTk.has(t)),maxD,pad:{}};
@@ -968,7 +970,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   // níveis expandidos: pais por cima / filhos por baixo da pessoa
   for(const g of tin._xg||[]){const f=R(g.fromTk);if(!f)continue;if(g.kind==='as')fam(g.ids.map(y=>R('x_'+y)),f);else g.ids.forEach(y=>fam([f],R('x_'+y)))}
   const BT=[];
-  const pos=(tk,kind)=>{const sl=insb&&insb[tk]||[],n=sl.length,i=sl.indexOf(kind);return 6+24*(n-i)};   // distância do fundo da caixa ao fundo do botão... (ver top)
+  const pos=(tk,kind)=>{if(kind==='ro'&&tin._roSib&&tin._roSib[tk])kind='sib';const sl=insb&&insb[tk]||[],n=sl.length,i=sl.indexOf(kind);return 6+24*(n-i)};   // distância do fundo da caixa ao fundo do botão... (ver top)
   const CP=tin.classList.contains('compact'),big=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);return !CP||!e||e.classList.contains('cx')};   // vista compacta: só a âncora e a caixa aberta têm os botões completos
   for(const [tk,id,n,sd] of sibs||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;   /* vista compacta: as janelas só nas caixas abertas (Tiago 30/11) */
     const lft=tk==='r'&&nsp>=2?R(`s${nsp%2?nsp-2:nsp-1}`):null;void lft;
@@ -978,7 +980,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   for(const [tk,id,ou,ex,on] of dsb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
     if(!ex){BT.push(`<button type="button" class="tmbtn tm-ds" data-act="ds" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'ds')-2}px;transform:none" title="Mostrar os ${ou?'outros ':''}descendentes (janela)">▼ ${ou?'outros ':''}descendentes</button>`);continue}   /* fechadas: só o ▼ que alarga; abertas: também «outros descendentes» */BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}${sm?' tmsm':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${sm?b.r-2:b.cx}px;top:${sm?b.b+2:b.b+8}px;transform:translateX(${sm?'-100%':'-50%'})" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">${sm?'▼':`▼ ${ou?'outros ':''}descendentes`}</button>`)}
   for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
-    if(!ex){BT.push(`<button type="button" class="tmbtn tm-as" data-act="as" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'as')-2}px;transform:none" title="Mostrar os ascendentes (janela)">▲ ascendentes</button>`);continue}BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}${sm?' tmsm':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="${on||sm?`left:${b.l+(sm?0:2)}px;top:${b.t-(sm?17:24)}px;transform:none`:`left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)`}" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">${on?(sm?'−':'▲ −'):(sm?'▲':'▲ ascendentes')}</button>`)}   // aberto: botão compacto à esquerda, fora da linha que desce da junção dos pais (Tiago 30/11)
+    if(!ex){BT.push(`<button type="button" class="tmbtn tm-as" data-act="as" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.t+6}px;transform:none" title="Mostrar os ascendentes (janela)">▲ ascendentes</button>`);continue}BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}${sm?' tmsm':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="${on||sm?`left:${b.l+(sm?0:2)}px;top:${b.t-(sm?17:24)}px;transform:none`:`left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)`}" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">${on?(sm?'−':'▲ −'):(sm?'▲':'▲ ascendentes')}</button>`)}   // aberto: botão compacto à esquerda, fora da linha que desce da junção dos pais (Tiago 30/11)
   svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.scrollHeight);
   svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t,nb])=>`<path class="${c}" d="${d}"><title>${esc((nb?'Nobiliário publicado — ':'Confirmado por assento — ')+t)}</title></path>`).join('')+YR.join('');
   tin.querySelectorAll('.tmbtn').forEach(e=>e.remove());tin.insertAdjacentHTML('beforeend',BT.join(''));
