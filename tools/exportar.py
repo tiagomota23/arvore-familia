@@ -161,6 +161,21 @@ def main():
     site = a.arvore / 'site'
     d = json.loads((site / 'data.json').read_text())
     hidrata_trans(d, site)
+    # fontes do perfil (src) e nota/fonte das decisões (dc[i]) estão em det.json desde 05/12 (p.dk=1): repõem-se aqui, como o hidrataDet do artifact
+    dj = site / 'det.json'
+    if dj.exists():
+        DET = json.loads(dj.read_text()); n_det = 0
+        for p in d['pessoas']:
+            e_ = DET.get(str(p['id']))
+            if not e_:
+                continue
+            n_det += 1
+            if e_.get('s') and not p.get('src'):
+                p['src'] = e_['s']
+            for i, v in (e_.get('d') or {}).items():
+                if int(i) < len(p.get('dc') or []):
+                    p['dc'][int(i)].update(v)
+        print(f'det.json: {n_det} pessoas com fontes/notas repostas')
     # mh_id das pessoas novo:* já criadas no MH: o build grava-o em pessoas.jsonl mas não no data.json (Arquiteto 26/11)
     pj = a.arvore / 'pessoas.jsonl'
     if pj.exists():

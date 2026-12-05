@@ -901,6 +901,9 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const okPa=(ch,pa)=>ch&&pa&&BY[ch.pid]?.ok_pais?.[String(pa.pid)];
   const nobPa=(ch,pa)=>ch&&pa&&!okPa(ch,pa)&&BY[ch.pid]?.nob_pais?.[String(pa.pid)];
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
+  const YR=[];   // ano do casamento sobre o traço do casal (Tiago 05/12): só o ano; «c. AAAA» se aproximado; nada sem casamento
+  const cjAno=(a,b)=>{if(!a||!b)return'';for(const [x,y] of [[a.pid,b.pid],[b.pid,a.pid]])for(const m of (BY[x]?.fm||[]).filter(m=>String(m.c)===String(y)))for(const f of m.f||[]){if(f.tipo!=='Casamento'||!f.data)continue;const g=/\b(\d{4})\b/.exec(f.data);if(g)return(/c\.|ant|antes|depois|aprox|\[\?\]/i.test(f.data)?'c. ':'')+g[1]}return''};
+  const yrTxt=(l,r,ym)=>{const t=cjAno(l,r);if(t&&r.l-l.r>=t.length*6+6)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
@@ -908,7 +911,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;
     const y=ch.t-11;
     if(ps.length===2&&ps[0].r<ps[1].l){const ym=my(ps[0],ps[1]),m=(ps[0].r+ps[1].l)/2;   // casal: traço horizontal entre os dois e a linha do filho sai do meio
-      push(`M${ps[0].r},${ym}H${ps[1].l}`,C,okCj(ps[0],ps[1]),'okcj');const k=okPa(ch,ps[0])&&okPa(ch,ps[1])?okPa(ch,ps[0]):'';
+      push(`M${ps[0].r},${ym}H${ps[1].l}`,C,okCj(ps[0],ps[1]),'okcj');yrTxt(ps[0],ps[1],ym);const k=okPa(ch,ps[0])&&okPa(ch,ps[1])?okPa(ch,ps[0]):'';
       pushN(`M${m},${ym}V${y}M${Math.min(m,ch.cx)},${y}H${Math.max(m,ch.cx)}M${ch.cx},${y}V${ch.t}`,P,k,!k&&nobPa(ch,ps[0])&&nobPa(ch,ps[1])?nobPa(ch,ps[0]):'');return}
     const xs=ps.map(p=>p.cx).concat([ch.cx]);
     for(const p of ps)pushN(`M${p.cx},${p.b}V${y}`,P,okPa(ch,p),nobPa(ch,p));
@@ -928,7 +931,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
   // descendentes (layDesc): traço de casamento entre a pessoa e cada cônjuge (encostados, à direita); os filhos de cada casal descem da junção
   for(const n of Object.values(tin._desc?.by||{})){const pb=R(n.tk);if(!pb)continue;
-    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;const l=b.cx<inn.cx?b:inn,r=b.cx<inn.cx?inn:b;push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj')}
+    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;const l=b.cx<inn.cx?b:inn,r=b.cx<inn.cx?inn:b;push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj');yrTxt(l,r,my(l,r))}
     for(const o of n.gl||[]){const ks=o.ks.map(k=>R(k.tk)).filter(Boolean);if(!ks.length)continue;let x0=pb.cx,y0=pb.b,sp=null;
       if(o.g.sp){sp=R(o.g.sp);const inn=R((n.inner||{})[o.g.sp]||n.tk);if(sp&&inn){const l=sp.cx<inn.cx?sp:inn,r=sp.cx<inn.cx?inn:sp;x0=(l.r+r.l)/2;y0=my(l,r)}}
       const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]),okk=k=>okPa(k,pb)&&(!sp||okPa(k,sp))?okPa(k,pb):'';
@@ -949,7 +952,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
     if(!ex){BT.push(`<button type="button" class="tmbtn tm-as" data-act="as" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'as')-2}px;transform:none" title="Mostrar os ascendentes (janela)">▲ ascendentes</button>`);continue}BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}${sm?' tmsm':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="${on||sm?`left:${b.l+(sm?0:2)}px;top:${b.t-(sm?17:24)}px;transform:none`:`left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)`}" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">${on?(sm?'−':'▲ −'):(sm?'▲':'▲ ascendentes')}</button>`)}   // aberto: botão compacto à esquerda, fora da linha que desce da junção dos pais (Tiago 30/11)
   svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.scrollHeight);
-  svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t,nb])=>`<path class="${c}" d="${d}"><title>${esc((nb?'Nobiliário publicado — ':'Confirmado por assento — ')+t)}</title></path>`).join('');
+  svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t,nb])=>`<path class="${c}" d="${d}"><title>${esc((nb?'Nobiliário publicado — ':'Confirmado por assento — ')+t)}</title></path>`).join('')+YR.join('');
   tin.querySelectorAll('.tmbtn').forEach(e=>e.remove());tin.insertAdjacentHTML('beforeend',BT.join(''));
   {const o=tin.querySelector('.sibrow');if(o){const b=tin.querySelector(`.tm-${o.dataset.kind||'sib'}[data-tk="${o.dataset.tk}"]`);if(b)b.classList.add('on')}}
   for(const q of tin._path||[]){const b=tin.querySelector(`.tm-${q.kind}[data-tk="${q.tk}"]`);if(b&&!b.classList.contains('tm-path')){b.classList.add('tm-path');b.title+=' — caminho até à pessoa base'}}
