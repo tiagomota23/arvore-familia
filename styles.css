@@ -319,3 +319,6 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin:not(.compact) .tb.root .ta[data-go]{display:inline-block}
 /* ano do casamento sobre o traço do casal (artifact, 05/12) */
 .tin>svg .cjyr{font-size:10px;fill:var(--muted);pointer-events:none;font-family:inherit;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+/* ecrã ≤700px: rótulos de geração rodados, coluna estreita (artifact v395) */
+@media (max-width:700px){.tin.narrow .tplab,.tin.narrow .tdlab,.tin.narrow .tlab.tlabL{writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);margin-top:8px;white-space:nowrap;overflow-wrap:normal;text-align:center;width:auto!important;font-size:.6rem;line-height:1.15}
+.tin.narrow .tlab.tlabL .tyr,.tin.narrow .tplab .tyr,.tin.narrow .tdlab .tyr{display:block;font-size:.9em}}

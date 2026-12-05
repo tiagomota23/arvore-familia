@@ -14,7 +14,7 @@ def ext(src,f):
     m=re.search(r"^function "+f+r"\(.*?^\}$",src,re.S|re.M); assert m,f; return m.group(0)
 # ---- bloco da árvore
 a0=A.index('\nlet NPX=')+1; a1=A.index('\nfunction setEgo(')+1
-w0=W.index('\nfunction tbox(')+1; w1=W.index('\nfunction setEgo(')+1
+w0=(W.index('\nlet NPX=') if '\nlet NPX=' in W else W.index('\nfunction tbox('))+1; w1=W.index('\nfunction setEgo(')+1
 B=A[a0:a1]; wR=ext(W[w0:w1],'renderTree'); wl=wR.splitlines()
 # nomes curtos: nos dados (npx), sem fetch
 B=re.sub(r"^let NPX=\{\},_NCF=null;.*$","let NPX={},_NCF=null;   // webapp: os nomes curtos vêm nos dados (q.npx, exportar.py)",B,count=1,flags=re.M)
@@ -29,7 +29,8 @@ B=rep(B,"const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}","
 B=rep(B,"bt.classList.add('on');tin.appendChild(el);","bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);")
 # renderTree
 r=ext(B,'renderTree'); r0=r
-r=rep(r,"""  const A=ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="empty">Âncora não encontrada.</div>';return}""","\n".join(wl[1:4]))
+i0=next(k for k,l in enumerate(wl) if l.startswith('  // centro: o perfil ativo')); i1=next(k for k,l in enumerate(wl) if l.startswith('  const A=BY[CUR]'))
+r=rep(r,"""  const A=ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="empty">Âncora não encontrada.</div>';return}""","\n".join(wl[i0:i1+1]))
 r=rep(r,"try{TREE_KIN=egoKin(A)}","try{TREE_KIN=egoKin(ancA())}")   # parentescos relativos à âncora (o centro é o perfil ativo)
 r=rep(r,"Antepassados para cima, descendentes para baixo. ${A!==EGO?`<button","Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==EGO?` <button")
 r=rep(r,":'Âncora: a pessoa base.'}",":' Âncora: a pessoa base.'}")
@@ -45,11 +46,19 @@ assert 'stay(id)' not in r and 'go(b.dataset.go)' not in r
 B=rep(B,r0,r)
 assert not re.search(r"(?<![A-Za-z_.$])U\(",B), 'U( do artifact'
 W=W[:w0]+B+W[w1:]
+# globais da árvore fora do bloco (no artifact estão junto das fichas): ficam na webapp logo antes de `function tbox(`
+for g in ('const lcCurto=','const NARROW_Q=','const cjAnoId='):
+    if '\n'+g not in A: continue
+    i=A.index('\n'+g)+1; la=A[i:A.index('\n',i)+1]
+    if '\n'+g in W:
+        j=W.index('\n'+g)+1; W=W[:j]+la+W[W.index('\n',j)+1:]
+    else:
+        W=W.replace('\nfunction tbox(','\n'+la+'function tbox(',1)
 # ---- parentescos: «cônjuge do pai X» e protegidos («outros», v320)
 ea=A[A.index('function egoKin('):]; ew=W[W.index('function egoKin('):]
 st="  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id))"
 end="out.set(p.id,{pr:t,g:null,ro:1})}}\n"
 ka=ea[ea.index(st):ea.index(end)+len(end)]
 kw=ew[ew.index(st):ew.index('\n',ew.index(st))+1]
-W=rep(W,kw,ka)
+if end not in ew[:ew.index('\n}\n')]: W=rep(W,kw,ka)   # já portado: não duplicar
 open(WP,'w').write(W); print('ok')

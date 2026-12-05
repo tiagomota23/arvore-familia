@@ -514,6 +514,8 @@ function nomeCx(q){const nz=w=>String(w).normalize('NFD').replace(/[\u0300-\u036
   const r=[...pre,...out].join(' ')||ws[0]||'?';_NCF.c.set(q.id,r);return r}
 let TREE_KIN=null;const prA=q=>(TREE_KIN&&TREE_KIN.get(q.id)?.pr)||q.pr||'';   /* parentesco relativo à âncora (Tiago 30/11) */
 const lcCurto=(q,k)=>{if(TREE_COMPACT)return'';const T=k==='n'?['Nascimento','Batizado','Batismo']:['Morte','Sepultamento'];for(const t of T){const f=(q.f||[]).find(g=>g.tipo===t&&g.local);if(f){const l=String(f.local).split(',').map(x=>x.trim()).filter(x=>x&&!/^portugal$/i.test(x))[0];if(l)return l}}return''};   // local curto (1.º elemento) ao lado das datas, só na vista expandida (Tiago 05/12)
+const NARROW_Q=window.matchMedia('(max-width:700px)'),lcw=t=>NARROW_Q.matches?36:(t.classList.contains('compact')?84:100);   // ecrã estreito: rótulos de geração rodados 90°, coluna só com a largura do texto (Tiago 05/12)
+const cjAnoId=(a0,b0)=>{if(a0==null||b0==null)return'';for(const [x,y] of [[a0,b0],[b0,a0]])for(const m of (BY[x]?.fm||[]).filter(m=>String(m.c)===String(y)))for(const f of m.f||[]){if(f.tipo!=='Casamento'||!f.data)continue;const g=/\b(\d{4})\b/.exec(f.data);if(g)return(/c\.|ant|antes|depois|aprox|\[\?\]/i.test(f.data)?'c. ':'')+g[1]}return''};
 function tbox(id,cls,tk){
   const q=id!==undefined&&id!==null?BY[id]:null;
   const k=tk?` data-tk="${tk}"`:'';
@@ -551,7 +553,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   // janela encostada à caixa, do lado da seta (▶ direita, ◀ esquerda, ▲ cima, ▼ baixo), com bico; vira ou desliza a árvore se não couber; nunca tapa a coluna dos rótulos (Tiago 30/11)
   const PAD=14,GAP=10,w0=Math.max(200,[...el.querySelectorAll('.sibcols .tb')].reduce((a,x)=>a+x.getBoundingClientRect().width,0)+(L.length-1)*8+PAD);
   el.style.width=w0+'px';
-  const tr=tin.parentElement,LCW=tin.querySelector('.tlabcol')?(tin.classList.contains('compact')?84:100):0;
+  const tr=tin.parentElement,LCW=tin.querySelector('.tlabcol')?lcw(tin):0;
   const place=()=>{const box=tin.querySelector(`[data-tk="${tk}"]`),btn=tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`);if(!box)return;
     const O=tin.getBoundingClientRect(),B=box.getBoundingClientRect(),T=btn?btn.getBoundingClientRect():B,V=tr.getBoundingClientRect(),vl=V.left+LCW+6,vr=V.right-6;
     const sideBtn=kind==='as'?'u':kind==='ds'?'d':(btn&&btn.dataset.side==='l'?'l':'r');
@@ -669,7 +671,7 @@ function renderTree(){
   const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};
   // «mais ascendentes» / «mais descendentes» / «irmãos»: mudam a âncora (Tiago, 22/11)
   window.APP.media($('#main'));
-  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);
+  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
   {const sw=$('#tvcomp');if(sw)sw.onchange=()=>{TREE_COMPACT=sw.checked;TREE_CXS.clear();try{localStorage.setItem('arv-compacta2',TREE_COMPACT?'1':'0')}catch(e){}const t=$('#tin');TREE_KEEP={x:t?t.parentElement.scrollLeft:0,y:window.scrollY};renderTree()}}
   // vista compacta (Tiago 30/11, 2.ª versão): todas as caixas começam fechadas (também a âncora); clicar numa fechada abre-a; o × fecha-a; várias abertas ao mesmo tempo
   tin0.addEventListener('click',ev=>{if(!TREE_COMPACT)return;const e=ev.target.closest('.tb');if(!e||e.closest('.sibrow'))return;const tk=e.dataset.tk;if(!tk)return;
@@ -711,7 +713,7 @@ function renderTree(){
   dsb.filter(z=>z[3]).forEach(([tk])=>{const e=document.querySelector(`#tin [data-tk="${tk}"]`);if(e)e.style.marginBottom='28px'});   // espaço para o botão «descendentes», que fica por baixo da caixa
   const tin=$('#tin'),draw=(n)=>{tin.querySelectorAll('.tb.cx').forEach(z=>z.classList.remove('cx'));if(TREE_COMPACT)TREE_CXS.forEach(k=>{const z=tin.querySelector(`[data-tk="${k}"]`);if(z)z.classList.add('cx')});const pass=()=>{layPed(tin);layBands(tin);layDesc(tin);treeLines(tin,rows,sps.length,fl.map(c=>[kCj(c).length,kFl(c).length,lsp(c)]),upMore,dnMore,sibs,fg,cjb,insb,asb,dsb)};pass();pass();pass();placeLabs(tin);if(tin.querySelector('.sibrow')&&tin._sibPlace)tin._sibPlace();   // 2.ª e 3.ª passagens: os deslocamentos de centragem dos filhos mudam a posição de quem pediu os pais
     // nenhuma caixa pode ficar cortada à esquerda por causa dos deslocamentos de centragem: a árvore ganha padding-left
-    n=typeof n==='number'?n:0;if(n<5){const O=tin.getBoundingClientRect(),LCW=(tin.classList.contains('compact')?84:100)+6;let m=1e9;tin.querySelectorAll('.tb').forEach(e=>{if(!e.closest('.sibrow'))m=Math.min(m,e.getBoundingClientRect().left-O.left)});
+    n=typeof n==='number'?n:0;if(n<5){const O=tin.getBoundingClientRect(),LCW=lcw(tin)+6;let m=1e9;tin.querySelectorAll('.tb').forEach(e=>{if(!e.closest('.sibrow'))m=Math.min(m,e.getBoundingClientRect().left-O.left)});
       if(m<LCW){tin._padL=(tin._padL||0)+Math.ceil(LCW-m);if(!tin.querySelector('.sibrow'))tin.style.paddingLeft=tin._padL+'px';draw(n+1)}}};
   // «ascendentes» dos cônjuges (da âncora e dos filhos): os pais deles, se houver na árvore
   const asb=[],asl={};const addas=(tk,x)=>{if(x===null||x===undefined)return;const P2=kPa(x);if(P2.length){asl[tk]=P2;asb.push([tk,x,DIRS.has(tk),TREE_EXP.has('as:'+x)])}};
@@ -769,7 +771,7 @@ function fillYrs(root){const now=new Date().getFullYear(),G=Object.keys(YRG).map
     const ks=G.filter(k=>R[k].a!==null).sort((x,y)=>(Math.abs(x-g)-Math.abs(y-g))||(y-x));if(!ks.length){sp.remove();continue}
     const k=ks[0],dy=30*(g-k),a=R[k].a+dy,b=R[k].b!==null?R[k].b+dy:a+70;
     sp.textContent=`c. ${a}–${b>=now?'hoje':b}`;sp.classList.add('est');sp.title='estimativa: sem datas nesta geração'}}
-function placeLabs(tin){const O=tin.getBoundingClientRect(),tr=tin.parentElement,sl=tr?tr.scrollLeft:0,LCW=tin.classList.contains('compact')?84:100;
+function placeLabs(tin){const O=tin.getBoundingClientRect(),tr=tin.parentElement,sl=tr?tr.scrollLeft:0,LCW=lcw(tin);
   let col=tin.querySelector(':scope>.tlabcol');if(!col){col=document.createElement('div');col.className='tlabcol';tin.appendChild(col)}
   col.style.left=sl+'px';col.style.width=LCW+'px';col.style.height=tin.scrollHeight+'px';
   const put=(lab,cont)=>{const off=cont?cont.getBoundingClientRect().left-O.left:0;lab.style.left=(sl+4-off)+'px';lab.style.width=(LCW-8)+'px'};
@@ -788,7 +790,7 @@ function layDesc(tin){const D=tin._desc,c=tin.querySelector('#tdesc');if(!D||!c)
   function lay(n){meas(n.tk);n.sp.forEach(z=>meas(z.tk));const gl=n.gr.map(grp),gOf=t=>gl.find(o=>o.g.sp===t);
     const comF=n.sp.filter(z=>gOf(z.tk)),semF=n.sp.filter(z=>!gOf(z.tk)),Rs=[],Ls=[];
     comF.forEach((z,i)=>(i%2?Ls:Rs).push(z));semF.forEach((z,i)=>((comF.length+i)%2?Ls:Rs).push(z));
-    const gapR=Rs.map(()=>GAP),gapL=Ls.map(()=>GAP);n.inner={};
+    const yx=z=>{if(!(!TREE_COMPACT||TREE_CXS.has(n.tk)||TREE_CXS.has(z.tk)||n.tk==='r'||z.tk==='r'))return 0;const t=cjAnoId(n.id,z.id);return t?t.length*5.8+12:0};const gapR=Rs.map(z=>GAP+yx(z)),gapL=Ls.map(z=>GAP+yx(z));n.inner={};
     const place=()=>{n.rowX={[n.tk]:0};let e=RW[n.tk]/2,ee=W[n.tk]/2,inT=n.tk;
       Rs.forEach((z,i)=>{const sx=ee+gapR[i]+W[z.tk]/2;n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((n.rowX[inT]+RW[inT]/2)+(sx-RW[z.tk]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=sx+W[z.tk]/2});n.R0=ee;
       ee=W[n.tk]/2;inT=n.tk;Ls.forEach((z,i)=>{const sx=-(ee+gapL[i]+W[z.tk]/2);n.rowX[z.tk]=sx;const o=gOf(z.tk);if(o)o.cx=((sx+RW[z.tk]/2)+(n.rowX[inT]-RW[inT]/2))/2;n.inner[z.tk]=inT;inT=z.tk;ee=-sx+W[z.tk]/2});n.L0=ee;
@@ -897,19 +899,22 @@ function layBands(tin,again){again=again||0;if(!again){tin._lastGap=undefined;ti
 function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const svg=tin.querySelector('#tsvg');if(!svg||!tin.isConnected)return;
   const O=tin.getBoundingClientRect();
+  tin.querySelectorAll('.tb').forEach(e=>{e.style.translate=''});   // afastamentos do ano do casamento recalculados em cada desenho
   const R=tk=>{const e=tin.querySelector(`[data-tk="${tk}"]`);if(!e)return null;const r=e.getBoundingClientRect();return {l:r.left-O.left,r:r.right-O.left,t:r.top-O.top,b:r.bottom-O.top,cx:(r.left+r.right)/2-O.left,cy:(r.top+r.bottom)/2-O.top,el:e,pid:e.dataset.pid}};
   const P=[],C=[],G=[];   // G: troços confirmados por assento [d, classe, dica]
   const okPa=(ch,pa)=>ch&&pa&&BY[ch.pid]?.ok_pais?.[String(pa.pid)];
   const nobPa=(ch,pa)=>ch&&pa&&!okPa(ch,pa)&&BY[ch.pid]?.nob_pais?.[String(pa.pid)];
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
   const YR=[];   // ano do casamento sobre o traço do casal (Tiago 05/12): só o ano; «c. AAAA» se aproximado; nada sem casamento
-  const cjAno=(a,b)=>{if(!a||!b)return'';for(const [x,y] of [[a.pid,b.pid],[b.pid,a.pid]])for(const m of (BY[x]?.fm||[]).filter(m=>String(m.c)===String(y)))for(const f of m.f||[]){if(f.tipo!=='Casamento'||!f.data)continue;const g=/\b(\d{4})\b/.exec(f.data);if(g)return(/c\.|ant|antes|depois|aprox|\[\?\]/i.test(f.data)?'c. ':'')+g[1]}return''};
-  const yrTxt=(l,r,ym)=>{if(tin.classList.contains('compact')&&![l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR))))return;const t=cjAno(l,r);if(t)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr"${r.l-l.r<t.length*6+6?' style="font-size:9px"':''}>${t}</text>`)};
+  const cjAno=(a,b)=>a&&b?cjAnoId(a.pid,b.pid):'';
+  const sep=(a,b)=>{if(!a||!b)return[a,b];const t=cjAno(a,b);if(!t)return[a,b];if(a.cx>b.cx)[a,b]=[b,a];const need=t.length*5.8+12,gap=b.l-a.r;if(gap>=need)return[a,b];const d=(need-gap)/2,sh=(e,x)=>{const c=parseFloat(e.style.translate)||0;e.style.translate=(c+x)+'px 0'};   // o ano do casamento abre espaço entre os cônjuges (Tiago 05/12)
+    sh(a.el,-d);sh(b.el,d);return[R(a.el.dataset.tk),R(b.el.dataset.tk)]};
+  const yrTxt=(l,r,ym)=>{if(tin.classList.contains('compact')&&![l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR))))return;const t=cjAno(l,r);if(t)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
   const my=(a,b)=>(Math.max(a.t,b.t)+Math.min(a.b,b.b))/2;   // altura comum às duas caixas: o traço entre cônjuges é sempre horizontal
-  const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;
+  const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;if(ps.length===2&&ps[0].r<ps[1].l)ps=sep(ps[0],ps[1]);ch=R(ch.el.dataset.tk)||ch;
     const y=ch.t-11;
     if(ps.length===2&&ps[0].r<ps[1].l){const ym=my(ps[0],ps[1]),m=(ps[0].r+ps[1].l)/2;   // casal: traço horizontal entre os dois e a linha do filho sai do meio
       push(`M${ps[0].r},${ym}H${ps[1].l}`,C,okCj(ps[0],ps[1]),'okcj');yrTxt(ps[0],ps[1],ym);const k=okPa(ch,ps[0])&&okPa(ch,ps[1])?okPa(ch,ps[0]):'';
@@ -932,7 +937,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
   // descendentes (layDesc): traço de casamento entre a pessoa e cada cônjuge (encostados, à direita); os filhos de cada casal descem da junção
   for(const n of Object.values(tin._desc?.by||{})){const pb=R(n.tk);if(!pb)continue;
-    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;const l=b.cx<inn.cx?b:inn,r=b.cx<inn.cx?inn:b;push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj');yrTxt(l,r,my(l,r))}
+    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;let [l,r]=b.cx<inn.cx?[b,inn]:[inn,b];if(l.r<r.l)[l,r]=sep(l,r);push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj');yrTxt(l,r,my(l,r))}
     for(const o of n.gl||[]){const ks=o.ks.map(k=>R(k.tk)).filter(Boolean);if(!ks.length)continue;let x0=pb.cx,y0=pb.b,sp=null;
       if(o.g.sp){sp=R(o.g.sp);const inn=R((n.inner||{})[o.g.sp]||n.tk);if(sp&&inn){const l=sp.cx<inn.cx?sp:inn,r=sp.cx<inn.cx?inn:sp;x0=(l.r+r.l)/2;y0=my(l,r)}}
       const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]),okk=k=>okPa(k,pb)&&(!sp||okPa(k,sp))?okPa(k,pb):'';
