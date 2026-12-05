@@ -195,14 +195,14 @@ function route(){
   const p=h.startsWith('p')?BY[h.slice(1)]:null;
   show(p||BY[CUR]||BY[EGO]);
 }
-function pl(id,extra){const p=BY[id];if(!p)return '';return `<button class="pl${p.del?' del':''}" data-id="${esc(id)}"><span>${esc(p.n)}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small></button>`}
+function pl(id,extra){const p=BY[id];if(!p)return '';return `<button class="pl${p.del?' del':''}" data-id="${esc(id)}"><span title="${esc(p.n)}">${esc(nomeCurto(p))}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small></button>`}
 // bloco «Família» com o código de cores da árvore (Tiago 30/11): nível da própria pessoa + ✓ da ligação (verde = assento, âmbar = nobiliário)
 const ligPa=(ch,pa)=>{const c=BY[ch],k=String(BY[pa]?.id??pa);if(!c)return null;const o=c.ok_pais?.[k];if(o)return {ok:o};const n=c.nob_pais?.[k];return n?{nob:n}:null};
 function plk(id,extra,lig){const p=BY[id];if(!p)return '';
   const lk=p.ok_assento?` lk-${p.ok_assento}`:p.nob_ref?' lk-nob':'',anc=p.id===ancA()?' lk-anc':'';
   const tt=p.ok_assento?(p.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(p.ok_ref||''):p.nob_ref?'Nobiliário publicado — '+p.nob_ref:'';
   const lg=lig?`<span class="lig${lig.ok?'':' nob'}" title="${esc((lig.ok?'Ligação confirmada por assento — ':'Ligação em nobiliário publicado — ')+(lig.ok||lig.nob))}">✓</span>`:'';
-  return `<button class="pl${p.del?' del':''}${lk}${anc}" data-id="${esc(id)}"${tt?` title="${esc(tt)}"`:''}><span>${esc(p.n)}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small>${lg}</button>`}
+  return `<button class="pl${p.del?' del':''}${lk}${anc}" data-id="${esc(id)}"${tt?` title="${esc(tt)}"`:''}><span title="${esc(p.n)}">${esc(nomeCurto(p))}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small>${lg}</button>`}
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
 // respostas do Tiago: guardadas na base do artifact (coleção «respostas», um documento por item)
 let DB=null, RESP={}, DBSTATE='a ligar', CANWRITE=null;
