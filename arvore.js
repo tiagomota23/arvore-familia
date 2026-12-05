@@ -405,8 +405,8 @@ function anchorCalc(A,solo){
   const gen=new Map();for(const r of roots)for(const [x,g] of kGen(r,kPa))if(!gen.has(x)||gen.get(x)>g)gen.set(x,g);
   const why=new Map(),add=(i,w)=>{if(!why.has(i))why.set(i,w)};
   const st=[...gen].filter(([,g])=>g===3).map(([i])=>i),desc=new Set();
-  while(st.length){const i=st.pop();if(desc.has(i))continue;desc.add(i);for(const s of kCj(i)){add(s,'cônjuge de descendente dos bisavós');st.push(...kFl(s))}st.push(...kFl(i))}
-  for(const i of desc)add(i,'descendente dos bisavós');
+  const cjd=[];while(st.length){const i=st.pop();if(desc.has(i))continue;desc.add(i);for(const s of kCj(i)){cjd.push(s);st.push(...kFl(s))}st.push(...kFl(i))}
+  for(const i of desc)add(i,'descendente dos bisavós');for(const s of cjd)add(s,'cônjuge de descendente dos bisavós');   // descendente ganha a cônjuge (Tiago 05/12)
   for(const [i,w] of [...why])if(w==='cônjuge de descendente dos bisavós')for(const s2 of kCj(i))add(s2,'outro cônjuge de cônjuge');
   for(const [i,g] of gen)add(i,`antepassado G${g}`);
   for(const [a,g] of gen){if(g<3)continue;
