@@ -15,7 +15,12 @@ function bindSecs(root){root.querySelectorAll('details.sec').forEach(d=>d.addEve
 
 // arranque: app.js chama ARV.start(dados, contexto) depois do login (ou em modo de demonstração)
 let GESTOR=false, CTX={};
-window.ARV={start(d,ctx){CTX=ctx||{};GESTOR=!!CTX.gestor;document.body.classList.toggle('gestor',GESTOR);D0=d;D=structuredClone(d);init()},rerender:()=>route(),pessoas:()=>D?D.pessoas:[],by:id=>BY[id],nome:id=>BY[id]?BY[id].n:String(id),hk:id=>hk(id)};
+window.ARV={start(d,ctx){CTX=ctx||{};GESTOR=!!CTX.gestor;document.body.classList.toggle('gestor',GESTOR);D0=d;D=structuredClone(d);
+  try{init()}catch(e1){   // estado guardado (ego, âncora, filtros, hash) pode rebentar o arranque: limpa e tenta uma vez sem ele
+    try{['arv-ego','arv-ancora','arv-filtros'].forEach(k=>localStorage.removeItem(k))}catch(_){}
+    EGO=ROOT0;ANCORA=null;D=structuredClone(d);try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+    try{init()}catch(e2){const m=document.querySelector('#main');if(m)m.innerHTML='<div class="empty">Erro ao abrir a árvore: '+String(e2&&e2.message||e2).replace(/</g,'&lt;')+'</div>';console.error(e2)}
+  }},rerender:()=>route(),pessoas:()=>D?D.pessoas:[],by:id=>BY[id],nome:id=>BY[id]?BY[id].n:String(id),hk:id=>hk(id)};
 
 // ---------- dados: snapshot (data.json, do build) + sobreposição ao vivo (base do artifact: «decisoes» e «feito»)
 let D0=null;
