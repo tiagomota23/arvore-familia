@@ -47,13 +47,16 @@ B=rep(B,r0,r)
 assert not re.search(r"(?<![A-Za-z_.$])U\(",B), 'U( do artifact'
 W=W[:w0]+B+W[w1:]
 # globais da árvore fora do bloco (no artifact estão junto das fichas): ficam na webapp logo antes de `function tbox(`
-for g in ('const lcCurto=','const NARROW_Q=','const cjAnoId='):
-    if '\n'+g not in A: continue
-    i=A.index('\n'+g)+1; la=A[i:A.index('\n',i)+1]
-    if '\n'+g in W:
-        j=W.index('\n'+g)+1; W=W[:j]+la+W[W.index('\n',j)+1:]
-    else:
-        W=W.replace('\nfunction tbox(','\n'+la+'function tbox(',1)
+# bloco contíguo no artifact: de `const profCurta=` (ou `const lcCurto=`) até ao fim da linha `const cjAnoId=` (há helpers com mais de uma linha)
+def gblk(S):
+    st=[S.index('\n'+g)+1 for g in ('const profCurta=','const lcCurto=') if '\n'+g in S]
+    if not st or '\nconst cjAnoId=' not in S: return None
+    i=min(st); j=S.index('\nconst cjAnoId=')+1; return i,S.index('\n',j)+1
+ga=gblk(A)
+if ga:
+    la=A[ga[0]:ga[1]]; gw=gblk(W)
+    if gw: W=W[:gw[0]]+la+W[gw[1]:]
+    else: W=W.replace('\nfunction tbox(','\n'+la+'function tbox(',1)
 # ---- parentescos: «cônjuge do pai X» e protegidos («outros», v320)
 ea=A[A.index('function egoKin('):]; ew=W[W.index('function egoKin('):]
 st="  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id))"
