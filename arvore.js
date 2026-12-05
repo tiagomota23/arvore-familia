@@ -802,7 +802,7 @@ function fillYrs(root){const now=new Date().getFullYear(),G=Object.keys(YRG).map
     sp.textContent=`c. ${a}–${b>=now?'hoje':b}`;sp.classList.add('est');sp.title='estimativa: sem datas nesta geração'}}
 function placeLabs(tin){const O=tin.getBoundingClientRect(),tr=tin.parentElement,sl=tr?tr.scrollLeft:0,LCW=lcw(tin);
   let col=tin.querySelector(':scope>.tlabcol');if(!col){col=document.createElement('div');col.className='tlabcol';tin.appendChild(col)}
-  col.style.left=sl+'px';col.style.width=LCW+'px';col.style.height=tin.scrollHeight+'px';
+  col.style.left=sl+'px';col.style.width=LCW+'px';col.style.height=tin.offsetHeight+'px';
   const put=(lab,cont)=>{const off=cont?cont.getBoundingClientRect().left-O.left:0;lab.style.left=(sl+4-off)+'px';lab.style.width=(LCW-8)+'px'};
   const tp=tin.querySelector('#tped'),td=tin.querySelector('#tdesc');
   if(tp)tp.querySelectorAll(':scope>.tplab').forEach(l=>put(l,tp));if(td)td.querySelectorAll(':scope>.tdlab').forEach(l=>put(l,td));
@@ -988,7 +988,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     if(!ex){BT.push(`<button type="button" class="tmbtn tm-ds" data-act="ds" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'ds')-2}px;transform:none" title="Mostrar os ${ou?'outros ':''}descendentes (janela)">▼ ${ou?'outros ':''}descendentes</button>`);continue}   /* fechadas: só o ▼ que alarga; abertas: também «outros descendentes» */BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}${sm?' tmsm':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${sm?b.r-2:b.cx}px;top:${sm?b.b+2:b.b+8}px;transform:translateX(${sm?'-100%':'-50%'})" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">${sm?'▼':`▼ ${ou?'outros ':''}descendentes`}</button>`)}
   for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
     if(!ex){BT.push(`<button type="button" class="tmbtn tm-as" data-act="as" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.t+6}px;transform:none" title="Mostrar os ascendentes (janela)">▲ ascendentes</button>`);continue}BT.push(`<button type="button" class="tmbtn tm-as${on?' xpd':''}${sm?' tmsm':''}" data-act="as" data-tk="${tk}"${ex?' data-xp="1"':''} style="${on||sm?`left:${b.l+(sm?0:2)}px;top:${b.t-(sm?17:24)}px;transform:none`:`left:${b.cx}px;top:${b.t-26}px;transform:translateX(-50%)`}" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os ascendentes'}">${on?(sm?'−':'▲ −'):(sm?'▲':'▲ ascendentes')}</button>`)}   // aberto: botão compacto à esquerda, fora da linha que desce da junção dos pais (Tiago 30/11)
-  svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.scrollHeight);
+  svg.setAttribute('width',tin.scrollWidth);svg.setAttribute('height',tin.offsetHeight);
   svg.innerHTML=`<path d="${P.join('')}"/>`+(C.length?`<path class="cj" d="${C.join('')}"/>`:'')+G.map(([d,c,t,nb])=>`<path class="${c}" d="${d}"><title>${esc((nb?'Nobiliário publicado — ':'Confirmado por assento — ')+t)}</title></path>`).join('')+YR.join('');
   tin.querySelectorAll('.tmbtn').forEach(e=>e.remove());tin.insertAdjacentHTML('beforeend',BT.join(''));
   {const o=tin.querySelector('.sibrow');if(o){const b=tin.querySelector(`.tm-${o.dataset.kind||'sib'}[data-tk="${o.dataset.tk}"]`);if(b)b.classList.add('on')}}
