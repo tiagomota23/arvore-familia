@@ -911,9 +911,10 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const okCj=(a,b)=>a&&b&&(BY[a.pid]?.fm||[]).find(m=>String(m.c)===String(b.pid))?.ok_assento;
   const YR=[];   // ano do casamento sobre o traço do casal (Tiago 05/12): só o ano; «c. AAAA» se aproximado; nada sem casamento
   const cjAno=(a,b)=>a&&b?cjAnoId(a.pid,b.pid):'';
-  const sep=(a,b)=>{if(!a||!b)return[a,b];const t=cjAno(a,b);if(!t)return[a,b];if(a.cx>b.cx)[a,b]=[b,a];const need=t.length*5.8+12,gap=b.l-a.r;if(gap>=need)return[a,b];const d=(need-gap)/2,sh=(e,x)=>{const c=parseFloat(e.style.translate)||0;e.style.translate=(c+x)+'px 0'};   // o ano do casamento abre espaço entre os cônjuges (Tiago 05/12)
+  const yrVis=(l,r)=>!tin.classList.contains('compact')||[l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR)));
+  const sep=(a,b)=>{if(!a||!b||!yrVis(a,b))return[a,b];const t=cjAno(a,b);if(!t)return[a,b];if(a.cx>b.cx)[a,b]=[b,a];const need=t.length*5.8+12,gap=b.l-a.r;if(gap>=need)return[a,b];const d=(need-gap)/2,sh=(e,x)=>{const c=parseFloat(e.style.translate)||0;e.style.translate=(c+x)+'px 0'};   // o ano do casamento abre espaço entre os cônjuges (Tiago 05/12)
     sh(a.el,-d);sh(b.el,d);return[R(a.el.dataset.tk),R(b.el.dataset.tk)]};
-  const yrTxt=(l,r,ym)=>{if(tin.classList.contains('compact')&&![l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR))))return;const t=cjAno(l,r);if(t)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
+  const yrTxt=(l,r,ym)=>{if(!yrVis(l,r))return;const t=cjAno(l,r);if(t)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
@@ -1031,6 +1032,34 @@ function notaveis(p){
   const d=N[N.length-1];
   return `<div class="notavel">${esc(d.valor_novo)}${d.estado_mh!=='no_mh'?' '+pill(d.estado_mh):''}</div>`;
 }
+// ---------- pop-up da pessoa (v397, Tiago 05/12): clicar no NOME ou na FOTO de uma caixa da árvore abre o resumo; os outros cliques ficam como estavam
+let MODAL_ID=null;
+function ensureDet(cb){cb&&cb()}   // webapp: fontes/notas (det.json) já vêm nos dados (exportar.py)
+function modalHtml(p){
+  const L=(f)=>[f.data,f.local].filter(Boolean).join(' · ');
+  const F=(t)=>(p.f||[]).filter(f=>t.includes(f.tipo)&&(f.data||f.local)).map(f=>`<div class="mrow"><b>${esc(f.tipo==='Batizado'?'Batismo':f.tipo)}</b> ${esc(L(f))}</div>`).join('');
+  const prof=[...new Set((p.f||[]).filter(f=>f.tipo==='Profissão'||f.tipo==='Ocupação').map(f=>profCurta({f:[f]})).filter(Boolean))].slice(0,4);
+  const cas=(p.fm||[]).flatMap(m=>(m.f||[]).filter(f=>f.tipo==='Casamento').map(f=>`<div class="mrow"><b>Casamento</b> ${esc(L(f))||'—'} <span class="muted">com</span> <button type="button" class="mlk" data-mid="${esc(m.c)}">${esc(BY[m.c]?.n||m.c)}</button></div>`)).join('');
+  const lk=(a)=>(a||[]).filter(i=>BY[i]).map(i=>`<button type="button" class="mlk" data-mid="${esc(i)}">${esc(BY[i].n)}</button>`).join(' ')||'<span class="muted">—</span>';
+  const nota=notavelTxt(p)||(((p.nt||[]).find(n=>n.texto)||{}).texto||'');
+  const f=p.ft&&p.ft.web?`<img class="mfoto" data-m="${esc(p.ft.web)}" alt="Foto de ${esc(p.n)}">`:'';
+  const ns=(p.ig||[]).length,nsrc=(p.src||[]).length;
+  return `<div class="mhd">${f}<div><h2 id="mtit">${esc(p.n)}</h2>${conhecidoPor(p)?`<div class="muted"><i>${esc(conhecidoPor(p))}</i></div>`:''}${prof.length?`<div class="mprof">${prof.map(esc).join(' · ')}</div>`:''}${prA(p)?`<div class="muted">${esc(prA(p))}</div>`:''}</div></div>
+  <div class="msec">${F(['Nascimento'])||''}${F(['Batizado','Batismo'])}${cas}${F(['Morte','Sepultamento'])}${!(p.f||[]).some(f=>['Nascimento','Batizado','Batismo','Morte'].includes(f.tipo)&&(f.data||f.local))&&!cas?'<div class="muted">Sem datas conhecidas.</div>':''}</div>
+  <div class="msec"><div class="mrow"><b>Pais</b> ${lk(p.pa)}</div><div class="mrow"><b>Cônjuges</b> ${lk(p.cj)}</div><div class="mrow"><b>Filhos</b> ${lk(p.fl)}</div></div>
+  ${nota?`<div class="msec mnota">${esc(String(nota).slice(0,320))}${String(nota).length>320?'…':''}</div>`:''}
+  <div class="msec muted">${ns?ns+(ns>1?' assentos':' assento'):'Sem assentos'}${nsrc?' · '+nsrc+(nsrc>1?' fontes do perfil':' fonte do perfil'):''}</div>
+  <div class="mbtns"><button type="button" class="mctr" data-mctr="${esc(p.id)}">Centrar a árvore aqui</button><button type="button" class="mfull" data-mfull="${esc(p.id)}">Abrir página completa</button><button type="button" class="mclose">Fechar</button></div>`}
+function modalClose(){const m=document.getElementById('pmodal');if(m)m.remove();MODAL_ID=null}
+function modalOpen(id){
+  const p=BY[id];if(!p)return;MODAL_ID=p.id;
+  let m=document.getElementById('pmodal');
+  if(!m){m=document.createElement('div');m.id='pmodal';m.className='pmodal';m.innerHTML='<div class="pmbox" role="dialog" aria-modal="true" aria-labelledby="mtit"><button type="button" class="mx" aria-label="Fechar">✕</button><div id="pmbody"></div></div>';document.body.appendChild(m);
+    m.addEventListener('click',e=>{if(e.target===m||e.target.closest('.mx,.mclose'))return modalClose();const l=e.target.closest('[data-mid]');if(l)return modalOpen(l.dataset.mid);const c=e.target.closest('[data-mctr]');if(c){const q=BY[c.dataset.mctr];modalClose();if(q){CUR=q.id;if(location.hash==='#arvore')renderTree();else location.hash='arvore'}return}const f=e.target.closest('[data-mfull]');if(f){const i=f.dataset.mfull;modalClose();go(i)}})}
+  const draw=()=>{const q=BY[MODAL_ID];if(q){const b=document.getElementById('pmbody');b.innerHTML=modalHtml(q);if(window.APP&&APP.media)APP.media(b)}};draw();ensureDet(draw);
+  const b=m.querySelector('.mclose');b&&b.focus()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('pmodal')){e.stopPropagation();modalClose()}},true);
+document.addEventListener('click',e=>{const t=e.target.closest('#tin .tb .tn[data-go], #tin .tb img');if(!t)return;const b=t.closest('.tb'),n=b&&b.querySelector('.tn[data-go]');if(!n)return;e.preventDefault();e.stopPropagation();modalOpen(n.dataset.go)},true);
 function show(p){
   if(!p){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
   FXP=p;CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));

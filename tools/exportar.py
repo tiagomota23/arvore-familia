@@ -38,7 +38,7 @@ def familia(d):
         q['cf'] = [{k: c.get(k) for k in ('f', 'p', 'a', 'b', 'g')} for c in p.get('cf') or []]   # «Confirmado por N assentos» (Arquiteto 26/11)
         q.update(e='', o='', cnt={}, cr={}, cri=[], q=[], ex=[], h=[], ni=[], fi=[], gd=[], ge='', im=[], del_=None, sl=0, nc=p.get('nc', False), cd=False, pc=False)
         q['del'] = q.pop('del_')
-        q['nv'] = [{'v': x.get('v'), 't': x.get('t')} for x in p.get('nv') or []]
+        q['nv'] = [{k: x.get(k) for k in ('v', 't', 'ox') if x.get(k) is not None} for x in p.get('nv') or []]   # ox: nome «anterior» errado, fora das caixas (v397)
         q['f'] = factos(p.get('f'))
         q['fm'] = [{'c': m['c'], 'f': factos(m.get('f')), 'ok_assento': m.get('ok_assento')} for m in p.get('fm') or [] if m.get('c') in vivos or m.get('c') is None]
         q['pa'], q['cj'], q['fl'], q['ir'] = ok(p.get('pa')), ok(p.get('cj')), ok(p.get('fl')), ok(p.get('ir'))

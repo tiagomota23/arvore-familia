@@ -324,3 +324,14 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.narrow .tlab.tlabL .tyr,.tin.narrow .tplab .tyr,.tin.narrow .tdlab .tyr{display:block;font-size:.9em}}
 /* profissão e «conhecido por» nas caixas (artifact v396) */
 .tin .tb .tprof,.tin .tb .tkn{display:block;font-style:italic;color:var(--muted);font-size:.72rem;line-height:1.2;overflow-wrap:anywhere}
+/* pop-up da pessoa (artifact v397) */
+.pmodal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:12px}
+.pmbox{position:relative;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.pmbox .mx{position:absolute;top:8px;right:10px;background:none;border:0;font-size:1.1rem;cursor:pointer;color:var(--muted)}
+.pmbox .mhd{display:flex;gap:12px;align-items:flex-start;margin-right:24px}.pmbox .mfoto{width:96px;height:auto;max-height:130px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.pmbox h2{margin:0 0 4px;font-size:1.15rem}.pmbox .mprof{font-style:italic}.pmbox .msec{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:.9rem}.pmbox .mrow{margin:3px 0}
+.pmbox .mlk{background:none;border:0;padding:0;margin:0 2px;color:var(--accent);cursor:pointer;text-decoration:underline;font:inherit}.pmbox .mnota{font-size:.85rem;color:var(--muted)}
+.pmbox .mbtns{margin-top:14px;display:flex;gap:8px;justify-content:flex-end}.pmbox .mbtns button{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}.pmbox .mfull{border-color:var(--accent)!important}
+@media (max-width:700px){.pmodal{padding:6px}.pmbox{width:100%;max-height:96vh}}
+.tin.compact .tb.cx .tn{pointer-events:auto;cursor:pointer}
+.pmbox .mctr{margin-right:auto}
