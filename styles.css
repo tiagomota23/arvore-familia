@@ -314,6 +314,8 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.compact .tb:not(.cx){width:auto;max-width:116px;min-width:0;padding:3px 8px!important;margin-bottom:0!important;cursor:pointer;gap:0}
 .tin.compact .tb:not(.cx)>*:not(.tn1){display:none}
 .tin.compact .tb:not(.cx)>.tn1{display:block;font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmed{margin-left:4px;font-size:.85em;cursor:help}
+.tin.compact .tb:not(.cx)>.tn1{display:flex;align-items:baseline}.tin.compact .tb:not(.cx)>.tn1>.tn1t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn1>.tmed{flex:none}   /* a medalha não é cortada pelas reticências; 🎖️ condecorado com ordem honorífica (Tiago 05/12) */
 .tin.compact .tb.cx{box-shadow:0 0 0 2px var(--accent);z-index:3;cursor:pointer}
 .tmbtn.tmsm{padding:0 4px;font-size:.66rem;line-height:15px;min-width:0}
 .tin.compact .tplab{font-size:.6rem;width:58px}.tped>.tb{position:absolute;margin:0}.tped>.tplab{position:absolute;left:0;width:78px;text-align:left;padding:0 4px;background:none}
