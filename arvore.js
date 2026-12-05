@@ -592,7 +592,8 @@ function renderTree(){
   const rows=[];let lvl=[A];
   for(let k=1;k<=3;k++){lvl=lvl.flatMap(i=>i===null?[null,null]:pais(i));if(lvl.every(x=>x===null))break;rows.push(lvl)}
   const LBLG=['Pais','Avós','Bisavós'];
-  const CELL=200,W=rows.length?CELL*rows[rows.length-1].length:0;
+  let CELLX=0;rows.forEach((r,k)=>{for(let j=0;j+1<r.length;j+=2){const a=r[j],b=r[j+1];if(a==null||b==null)continue;if(TREE_COMPACT&&!TREE_CXS.has(`a${k}_${j}`)&&!TREE_CXS.has(`a${k}_${j+1}`))continue;const t=cjAnoId(a,b);if(t)CELLX=Math.max(CELLX,Math.ceil(t.length*5.8+12+8-24))}});   // o ano do casamento entra no cálculo: células mais largas quando algum casal de antepassados o mostra (Arquiteto 05/12)
+  const CELL=200+CELLX,W=rows.length?CELL*rows[rows.length-1].length:0;
   // cada geração ocupa a mesma largura: os pais ficam centrados por cima do filho
   const upH=rows.map((r,k)=>`<div class="tgrp" data-lv="a${k}"><div class="tlab">${LBLG[k]}</div><div class="trow" style="width:${W}px;grid-template-columns:repeat(${r.length},1fr)">${r.map((i,j)=>{const ch=k?rows[k-1][j>>1]:A;return ch===null?'<div></div>':tbox(i,'',`a${k}_${j}`)}).join('')}</div></div>`);
   const sps=kCj(A),fl0=kFl(A),lsp=c=>{const s=kCj(c)[0];return s!==undefined&&s!==null&&kPa(s).length>0};   // cônjuge de um filho com pais conhecidos fica à esquerda do filho
@@ -914,12 +915,12 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const yrVis=(l,r)=>!tin.classList.contains('compact')||[l,r].some(b=>b.el&&(b.el.classList.contains('cx')||b.el.classList.contains('anc')||String(b.pid)===String(CUR)));
   const sep=(a,b)=>{if(!a||!b||!yrVis(a,b))return[a,b];const t=cjAno(a,b);if(!t)return[a,b];if(a.cx>b.cx)[a,b]=[b,a];const need=t.length*5.8+12,gap=b.l-a.r;if(gap>=need)return[a,b];const d=(need-gap)/2,sh=(e,x)=>{const c=parseFloat(e.style.translate)||0;e.style.translate=(c+x)+'px 0'};   // o ano do casamento abre espaço entre os cônjuges (Tiago 05/12)
     sh(a.el,-d);sh(b.el,d);return[R(a.el.dataset.tk),R(b.el.dataset.tk)]};
-  const yrTxt=(l,r,ym)=>{if(!yrVis(l,r))return;const t=cjAno(l,r);if(t)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
+  const yrTxt=(l,r,ym)=>{if(!yrVis(l,r))return;const t=cjAno(l,r);if(t&&r.l-l.r>=t.length*5.8+4)YR.push(`<text x="${(l.r+r.l)/2}" y="${ym-3}" text-anchor="middle" class="cjyr">${t}</text>`)};
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
   const my=(a,b)=>(Math.max(a.t,b.t)+Math.min(a.b,b.b))/2;   // altura comum às duas caixas: o traço entre cônjuges é sempre horizontal
-  const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;if(ps.length===2&&ps[0].r<ps[1].l)ps=sep(ps[0],ps[1]);ch=R(ch.el.dataset.tk)||ch;
+  const fam=(ps,ch)=>{ps=ps.filter(Boolean).sort((a,b)=>a.cx-b.cx);if(!ps.length||!ch)return;
     const y=ch.t-11;
     if(ps.length===2&&ps[0].r<ps[1].l){const ym=my(ps[0],ps[1]),m=(ps[0].r+ps[1].l)/2;   // casal: traço horizontal entre os dois e a linha do filho sai do meio
       push(`M${ps[0].r},${ym}H${ps[1].l}`,C,okCj(ps[0],ps[1]),'okcj');yrTxt(ps[0],ps[1],ym);const k=okPa(ch,ps[0])&&okPa(ch,ps[1])?okPa(ch,ps[0]):'';
@@ -942,7 +943,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     push(`M${x0},${y0}V${y}M${Math.min(...xs)},${y}H${Math.max(...xs)}`,P,ks.every(okk)?okk(ks[0]):'');for(const k of ks)push(`M${k.cx},${y}V${k.t}`,P,okk(k))}}
   // descendentes (layDesc): traço de casamento entre a pessoa e cada cônjuge (encostados, à direita); os filhos de cada casal descem da junção
   for(const n of Object.values(tin._desc?.by||{})){const pb=R(n.tk);if(!pb)continue;
-    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;let [l,r]=b.cx<inn.cx?[b,inn]:[inn,b];if(l.r<r.l)[l,r]=sep(l,r);push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj');yrTxt(l,r,my(l,r))}
+    for(const z of n.sp){const b=R(z.tk),inn=R((n.inner||{})[z.tk]||n.tk);if(!b||!inn)continue;const l=b.cx<inn.cx?b:inn,r=b.cx<inn.cx?inn:b;push(`M${l.r},${my(l,r)}H${r.l}`,C,okCj(pb,b),'okcj');yrTxt(l,r,my(l,r))}
     for(const o of n.gl||[]){const ks=o.ks.map(k=>R(k.tk)).filter(Boolean);if(!ks.length)continue;let x0=pb.cx,y0=pb.b,sp=null;
       if(o.g.sp){sp=R(o.g.sp);const inn=R((n.inner||{})[o.g.sp]||n.tk);if(sp&&inn){const l=sp.cx<inn.cx?sp:inn,r=sp.cx<inn.cx?inn:sp;x0=(l.r+r.l)/2;y0=my(l,r)}}
       const y=Math.min(...ks.map(k=>k.t))-11,xs=ks.map(k=>k.cx).concat([x0]),okk=k=>okPa(k,pb)&&(!sp||okPa(k,sp))?okPa(k,pb):'';
