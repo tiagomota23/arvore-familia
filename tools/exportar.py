@@ -46,6 +46,8 @@ def familia(d):
         q['ro'] = [{'id': r['id'], 'rel': r.get('rel')} for r in p.get('ro') or [] if r.get('id') in vivos]   # «outros» (protegidos), artifact v320
         if p.get('npx'):
             q['npx'] = p['npx']   # nome curto da vista compacta (nomes_proprios.json)
+        if p.get('pp'):
+            q['pp'] = p['pp']   # profissão principal generalizada (prof_principal.json; «-» = não mostrar), artifact pp 05/12
         # só as decisões que mudam o que se mostra: «notável» e prefixo do nome (aprovadas)
         q['dc'] = [{'campo': x.get('campo'), 'decisao': 'aprovado', 'valor_novo': x.get('valor_novo'), 'estado_mh': 'no_mh'}
                    for x in p.get('dc') or [] if x.get('decisao') == 'aprovado' and x.get('estado_mh') != 'substituida'

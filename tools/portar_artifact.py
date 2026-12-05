@@ -49,7 +49,7 @@ W=W[:w0]+B+W[w1:]
 # globais da árvore fora do bloco (no artifact estão junto das fichas): ficam na webapp logo antes de `function tbox(`
 # bloco contíguo no artifact: de `const profCurta=` (ou `const lcCurto=`) até ao fim da linha `const cjAnoId=` (há helpers com mais de uma linha)
 def gblk(S):
-    st=[S.index('\n'+g)+1 for g in ('const profCurta=','const lcCurto=') if '\n'+g in S]
+    st=[S.index('\n'+g)+1 for g in ('const PROF_GEN=','const profCurta=','const lcCurto=') if '\n'+g in S]
     if not st or '\nconst cjAnoId=' not in S: return None
     i=min(st); j=S.index('\nconst cjAnoId=')+1; return i,S.index('\n',j)+1
 ga=gblk(A)
