@@ -260,7 +260,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin:not(.compact) .tb{--ib:24px}
 .tin:not(.compact) .tb:not(.empty){padding-right:calc(var(--ib) + 8px)}
 .tin:not(.compact) .tb>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;right:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:300 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box;background:#fff;color:#333;border:1px solid #333}
-.tin:not(.compact) .tb>.tba.cur{background:#111;color:#fff;border:1.5px solid #111;font-weight:700;box-shadow:0 0 0 1px var(--ink);cursor:default}
+.tin:not(.compact) .tb>.tba.cur{background:var(--ink);color:var(--panel);border:1.5px solid var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:default}
 .tin:not(.compact) .tb>.tba:not(.cur):hover{background:#eee}
 .tin:not(.compact) .tb .ta[data-anc]{display:none}
 .tin:not(.compact) .tb.anc::before{display:none}
@@ -300,7 +300,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.compact .tb.cx>.tbx,.tin.compact .tb.cx>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:700 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box}
 .tin.compact .tb.cx>.tbx{right:3px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
 .tin.compact .tb.cx>.tba{right:calc(var(--ib) + 7px);background:#fff;color:#333;border:1px solid #333;font-weight:300;box-shadow:none}
-.tin.compact .tb.cx>.tba.cur{background:#111;color:#fff;border:1.5px solid #111;font-weight:700;box-shadow:0 0 0 1px var(--ink);cursor:default}
+.tin.compact .tb.cx>.tba.cur{background:var(--ink);color:var(--panel);border:1.5px solid var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:default}   /* âncora: ⚓ branco como o distintivo das caixas fechadas (Tiago 05/12) */
 .tin.compact .tb.cx>.tba:not(.cur):hover{background:#eee}
 .tin.compact .tb.cx>.ta,.tin.compact .tb.cx .tbt>.ta{display:none}
 .tin.compact .tb .tn{pointer-events:none;cursor:default;text-decoration:none}

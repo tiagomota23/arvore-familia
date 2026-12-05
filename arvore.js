@@ -568,7 +568,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   if(again||!L.length)return;
   // o próprio botão «irmãos» é a ligação: a faixa abre logo à esquerda dele, à altura da caixa da pessoa
   const el=document.createElement('div');el.className='sibrow';el.dataset.tk=tk;el.dataset.kind=kind;el.style.cssText='left:0;top:0;visibility:hidden';
-  el.innerHTML=`<div class="sibhd"><span>${kind==='ro'?'Outras relações':kind==='as'?'Ascendentes':kind==='ds'?((tin._dso||{})[tk]?'Outros descendentes':'Descendentes'):kind==='cj'?((tin._cjo||{})[tk]?'Outros cônjuges':'Cônjuges'):esc(((tin._sbo||{})[tk]?(L.every(x=>BY[x]?.s==='F')?'Outras ':'Outros '):'')+(L.length&&L.every(x=>BY[x]?.s==='F')?((tin._sbo||{})[tk]?'irmãs':'Irmãs'):((tin._sbo||{})[tk]?'irmãos':'Irmãos')))} de ${esc(q.n)} (${L.length})</span><button type="button" class="sibx" aria-label="Fechar">✕</button></div><div class="sibcols">${L.map(x=>tbox(x,'')).join('')}</div>`;
+  el.innerHTML=`<div class="sibhd"><span>${kind==='ro'?'Outras relações':kind==='as'?'Ascendentes':kind==='ds'?((tin._dso||{})[tk]?'Outros descendentes':'Descendentes'):kind==='cj'?((tin._cjo||{})[tk]?'Outros cônjuges':'Cônjuges'):esc(((tin._sbo||{})[tk]?(L.every(x=>BY[x]?.s==='F')?'Outras ':'Outros '):'')+(L.length&&L.every(x=>BY[x]?.s==='F')?((tin._sbo||{})[tk]?'irmãs':'Irmãs'):((tin._sbo||{})[tk]?'irmãos':'Irmãos')))} de ${esc(nomeCx(q))} (${L.length})</span><button type="button" class="sibx" aria-label="Fechar">✕</button></div><div class="sibcols">${L.map(x=>tbox(x,'')).join('')}</div>`;
   if(kind==='ro'){const rel=(tin._rorel||{})[tk]||{};el.querySelectorAll('.sibcols>.tb').forEach((b,i)=>{const r=rel[String(L[i])];if(r)b.insertAdjacentHTML('beforeend',`<small class="rorel">— ${esc(r)}</small>`)})}   /* protegido/a (Tiago 30/11) */
   if(kind==='sib'){const P0=kPa(id);el.querySelectorAll('.sibcols>.tb').forEach((b,i)=>{const P1=kPa(L[i]),com=P1.filter(v=>P0.includes(v));if(com.length===1&&(P0.length>1||P1.length>1)){const g=BY[com[0]]?.s,fm=BY[L[i]]?.s==='F';b.insertAdjacentHTML('beforeend',`<small class="rorel">(${fm?'meia-irmã':'meio-irmão'}${g==='M'?', por parte do pai':g==='F'?', por parte da mãe':''})</small>`)}})}   /* meios-irmãos (Tiago 30/11) */
   bx.classList.add('sibsel');bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);
@@ -697,7 +697,8 @@ function renderTree(){
   const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};
   // «mais ascendentes» / «mais descendentes» / «irmãos»: mudam a âncora (Tiago, 22/11)
   window.APP.media($('#main'));
-  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
+  tin0=$('#tin');sps.forEach((s,i)=>{const e=tin0.querySelector(`[data-tk="s${i}"]`),w=Math.ceil(cjW(A,s));if(e&&w>12)e.style[cjL(i)?'marginRight':'marginLeft']=Math.max(0,w-(TREE_COMPACT?12:28)+8)+'px'});   // espaço para a data e o local do casamento da âncora (Tiago 05/12)
+  if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
   {const sw=$('#tvcomp');if(sw)sw.onchange=()=>{TREE_COMPACT=sw.checked;TREE_CXS.clear();try{localStorage.setItem('arv-compacta2',TREE_COMPACT?'1':'0')}catch(e){}const t=$('#tin');TREE_KEEP={x:t?t.parentElement.scrollLeft:0,y:window.scrollY};renderTree()}}
   // vista compacta (Tiago 30/11, 2.ª versão): todas as caixas começam fechadas (também a âncora); clicar numa fechada abre-a; o × fecha-a; várias abertas ao mesmo tempo
   tin0.addEventListener('click',ev=>{if(!TREE_COMPACT)return;const e=ev.target.closest('.tb');if(!e||e.closest('.sibrow'))return;const tk=e.dataset.tk;if(!tk)return;
@@ -956,7 +957,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   tin.querySelectorAll('[data-ctr]').forEach(e=>{e.style.transform='';e.removeAttribute('data-ctr')});   /* filhos e netos: posições do layDesc (Tiago 30/11) */
   // casamento da âncora: traço entre os cônjuges
   const rt=R('r');
-  for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=cjInn(i)<0?rt:R(`s${cjInn(i)}`);if(s&&inn)push(s.l<inn.l?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`,C,okCj(rt,s),'okcj')}   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
+  for(let i=0;i<nsp;i++){const s=R(`s${i}`),inn=cjInn(i)<0?rt:R(`s${cjInn(i)}`);if(s&&inn){push(s.l<inn.l?`M${s.r},${my(s,inn)}H${inn.l}`:`M${inn.r},${my(s,inn)}H${s.l}`,C,okCj(rt,s),'okcj');const i2={...inn,pid:rt.pid};yrTxt(s.l<inn.l?s:i2,s.l<inn.l?i2:s,my(s,inn))}}   // data e local do casamento da âncora, dos dois lados (Tiago 05/12)   // cônjuges de um lado e do outro da âncora (1.º à direita, 2.º à esquerda…), ligados a ela
   // filhos: descem do meio do traço entre a pessoa e o cônjuge de quem são filhos (ou da pessoa, se o outro progenitor não é um cônjuge mostrado)
   if(rt&&fl.length){for(const g of [...new Set(fg||[])]){
     const ks=fl.map((c,i)=>fg[i]===g?R(`c${i}`):null).filter(Boolean);if(!ks.length)continue;

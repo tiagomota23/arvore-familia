@@ -37,7 +37,7 @@ r=rep(r,":'Âncora: a pessoa base.'}",":' Âncora: a pessoa base.'}")
 r=rep(r,"""<div class="tlab">Âncora${""","""<div class="tlab">Perfil ativo${""")   # só «Perfil ativo», sem «e cônjuge» (Tiago 05/12)
 i=next(k for k,l in enumerate(wl) if l.startswith('  // clicar num nome muda o perfil ativo'))
 r=rep(r,"  $('#main').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));","\n".join(wl[i:i+4]))
-r=rep(r,"  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A)","  window.APP.media($('#main'));\n  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A)")
+r=rep(r,"\n  tin0=$('#tin');","\n  window.APP.media($('#main'));\n  tin0=$('#tin');")   # imagens privadas antes de medir a árvore
 r,n=re.subn(r"showSibs\(e\[1\],(b\.dataset\.tk|k),tin0,stay,'",r"showSibs(e[1],\1,tin0,stay,pick,'",r); assert n>=5,n
 r=rep(r,"    if(id!==null&&id!==undefined)stay(id)});","    if(id!==null&&id!==undefined&&BY[id])recentra(id)});")
 r=rep(r,"const r2=$('#ancreset2');if(r2)r2.onclick=()=>stay(null);","const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=EGO;if(GESTOR&&ANCORA!==null)setAnchor(null);else renderTree()};")
