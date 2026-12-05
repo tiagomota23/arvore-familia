@@ -575,7 +575,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   bx.classList.add('sibsel');bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);
   for(const q of tin._path||[]){if(q.tk===tk&&q.kind===kind){const a=el.querySelector(`[data-anc="${q.id}"]`),t=a&&a.closest('.tb');if(t)t.classList.add('tb-path')}}
   // janela encostada à caixa, do lado da seta (▶ direita, ◀ esquerda, ▲ cima, ▼ baixo), com bico; vira ou desliza a árvore se não couber; nunca tapa a coluna dos rótulos (Tiago 30/11)
-  const PAD=14,GAP=10,w0=Math.max(200,[...el.querySelectorAll('.sibcols .tb')].reduce((a,x)=>a+x.getBoundingClientRect().width,0)+(L.length-1)*8+PAD);
+  const PAD=14,GAP=10,mw=()=>Math.max(200,[...el.querySelectorAll('.sibcols .tb')].reduce((a,x)=>a+x.getBoundingClientRect().width,0)+(L.length-1)*8+PAD);let w0=Math.max(200,[...el.querySelectorAll('.sibcols .tb')].reduce((a,x)=>a+x.getBoundingClientRect().width,0)+(L.length-1)*8+PAD);
   el.style.width=w0+'px';
   const tr=tin.parentElement,LCW=tin.querySelector('.tlabcol')?lcw(tin):0;
   const place=()=>{const box=tin.querySelector(`[data-tk="${tk}"]`),btn=tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`);if(!box)return;
@@ -599,8 +599,10 @@ function showSibs(id,tk,tin,stay,pick,kind){
     // se ficou fora do visível (ou por cima da coluna dos rótulos), desliza a árvore
     const E=el.getBoundingClientRect();if(E.left<vl)tr.scrollLeft-=vl-E.left;else if(E.right>vr)tr.scrollLeft+=E.right-vr};
   place();el.style.visibility='';requestAnimationFrame(()=>{place();const E=el.getBoundingClientRect();if(E.bottom>innerHeight)window.scrollBy(0,E.bottom-innerHeight+8);else if(E.top<0)window.scrollBy(0,E.top-8)});   /* só na vertical: deslizar a árvore na horizontal poria a janela por cima da coluna */
-  tin._sibPlace=place;
-  el.addEventListener('click',e=>{if(e.target.closest('.sibx')){el.remove();tin.querySelectorAll('.sibsel').forEach(z=>z.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(z=>z.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingRight||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingRight='';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}return}const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}const a=e.target.closest('[data-anc]');if(a)stay(BY[a.dataset.anc].id)});
+  tin._sibPlace=place;el._refit=()=>{el.style.width='max-content';w0=mw();place()};   // caixa aberta/fechada dentro da janela: a janela ajusta a largura
+  el.addEventListener('click',e=>{if(e.target.closest('.sibx')){el.remove();tin.querySelectorAll('.sibsel').forEach(z=>z.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(z=>z.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingRight||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingRight='';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}return}
+    const b=e.target.closest('.tb');if(b&&TREE_COMPACT){if(e.target.closest('.tbx')){b.classList.remove('cx');el._refit();return}if(!b.classList.contains('cx')&&!e.target.closest('[data-anc]')){b.classList.add('cx');el._refit();return}}   // vista compacta: clicar num familiar da janela abre a caixa dele (Tiago 05/12)
+    const g=e.target.closest('[data-go]');if(g){pick(BY[g.dataset.go]?.id);return}const a=e.target.closest('[data-anc]');if(a)stay(BY[a.dataset.anc].id)});
 }
 let CJL_A=[];const cjInn=i=>{for(let j=i-1;j>=0;j--)if(CJL_A[j]===CJL_A[i])return j;return -1};   // cônjuge da âncora mais perto do mesmo lado (Tiago 05/12)
 function renderTree(){
