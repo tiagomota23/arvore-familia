@@ -553,7 +553,7 @@ function tbox(id,cls,tk){
   const k=tk?` data-tk="${tk}"`:'';
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?'}${q.nm?' · † '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):''):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
+  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}</span>`;
   return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?'<span class="tba cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
@@ -1218,6 +1218,12 @@ const hlCas=T=>hlRe(T,'\\b(?:casa(?:r|ram|ment[a-z]*)|casou|casei|matrimoni[a-z]
 function hlCasExt(T,q,f,a,b){const N=[a,b].filter(p=>p!==q).flatMap(p=>hlB(boldPessoa(T,p,true,''))[1]),Dt=hlData(T,f.data),C=hlCas(T),L=hlLoc(T,f.local),hit=(S,i,j)=>S.some(x=>x[0]>=i&&x[0]<j);
   const ok=[...T.matchAll(/[^.;\n]+/g)].map(m=>[m.index,m.index+m[0].length]).filter(([i,j])=>hit(Dt,i,j)||(hit(C,i,j)&&hit(N,i,j)));
   const inOk=x=>ok.some(([i,j])=>x[0]>=i&&x[0]<j);return N.concat(Dt,C.filter(inOk),L.filter(inOk))}
+const EVT={n:[/^(Nascimento|Batizado|Batismo|Baptismo)/,'\\b(?:batiz[a-z]*|baptiz[a-z]*|bautiz[a-z]*|nasce[a-z]*|nascid[a-z]*|nasceo)\\b','Nascimento e batismo'],d:[/^(Morte|Óbito|Obito|Falecimento|Sepultamento|Enterro)/,'\\b(?:falec[a-z]*|obito|morre[a-z]*|morte|sepult[a-z]*|enterr[a-z]*)\\b','Óbito']};
+function evSrc(q,w){const L=[],seen=new Set();for(const f of (q.f||[]).filter(f=>EVT[w][0].test(f.tipo||'')))for(const r of factSrc(q,f)){const x=r[2],e=x.ig!=null&&q.ig?q.ig[x.ig]:null,k=x.img||(e&&e.f)||(x.cap&&x.cap.img)||x.excerto||x.titulo;if(k&&seen.has(k))continue;seen.add(k);L.push(r)}return L}
+const evLink=(q,w,h)=>evSrc(q,w).length?`<span class="tev src" data-sp="${w}" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento">${h}</span>`:h;
+function hlEvExt(T,q,f,w){const N=hlB(boldPessoa(T,q,true,''))[1],Dt=(q.f||[]).filter(g=>EVT[w][0].test(g.tipo||'')).flatMap(g=>hlData(T,g.data)),W=hlRe(T,EVT[w][1]),L=hlLoc(T,f.local),hit=(S,i,j)=>S.some(x=>x[0]>=i&&x[0]<j);
+  const ok=[...T.matchAll(/[^.;\n]+/g)].map(m=>[m.index,m.index+m[0].length]).filter(([i,j])=>hit(Dt,i,j)||(hit(W,i,j)&&hit(N,i,j)));
+  const inOk=x=>ok.some(([i,j])=>x[0]>=i&&x[0]<j);return Dt.concat(W.filter(inOk),L.filter(inOk))}
 function medFs(q){return (q.f||[]).filter(f=>/^(Condecora|Pr[ée]mio|Not[áa]vel)/i.test(f.tipo||'')&&ordensDe({f:[f]}).length)}
 function medSrc(q,k){return medFs(q).filter(f=>medK(ordensDe({f:[f]})[0])===k).flatMap(f=>factSrc(q,f))}   // a medalha abre a fonte da condecoração (Tiago 06/12)
 function srcPop(tit,sub,L,ext){
@@ -1236,6 +1242,7 @@ function srcPop(tit,sub,L,ext){
   m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-spx]'))m.remove()});
 }   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans)
 function srcGo(el){const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q),(T,q2,f)=>hlProf(T,[profCurta(q),f.valor,f.desc]))}
+  else if(d.sp==='n'||d.sp==='d'){const q=BY[d.a],w=d.sp;if(q)srcPop(EVT[w][2],q.n,evSrc(q,w),(T,q2,f)=>hlEvExt(T,q,f,w))}
   else if(d.sp==='m'){const q=BY[d.a];if(q)srcPop('Condecoração',q.n,medSrc(q,d.k||''),(T,q2,f)=>hlProf(T,[ordensDe({f:[f]})[0]]).concat(hlData(T,f.data)))}
   else{const a=BY[d.a],b=BY[d.b];if(a&&b)srcPop('Casamento',`${a.n} × ${b.n}`,cjSrc(a.id,b.id),(T,q,f)=>hlCasExt(T,q,f,a,b))}}
 document.addEventListener('click',e=>{let t=e.target.closest('[data-sp]');
