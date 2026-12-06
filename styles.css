@@ -182,6 +182,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .del,.pl.del>span:first-child{text-decoration:line-through;text-decoration-color:var(--diff)}
 .delban{background:var(--diff-bg);border:1px solid var(--diff);color:var(--ink);border-radius:8px;padding:8px 10px;margin:0 0 8px}
 .lnk{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
+.webcap .frame{max-height:380px}.webcap .frame>.in{position:relative}
 .asimg.flash{outline:3px solid var(--accent);outline-offset:4px;transition:outline-color .6s}
 .trans b{font-weight:700;color:var(--ink)}
 .trans{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-width:80ch}

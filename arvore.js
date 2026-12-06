@@ -16,6 +16,10 @@ const hk=id=>String(id).replace(/[^A-Za-z0-9-]/g,'-');
 let CLOSED={};try{CLOSED=JSON.parse(localStorage.getItem('arv-fechadas')||'{}')}catch(e){}
 function sec(key,title,body,startClosed){const closed=key in CLOSED?CLOSED[key]:!!startClosed;return `<details class="sec" data-k="${esc(key)}" ${closed?'':'open'}><summary><h3>${title}</h3></summary><div class="body">${body}</div></details>`}
 function bindSecs(root){root.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle',()=>{CLOSED[d.dataset.k]=!d.open;try{localStorage.setItem('arv-fechadas',JSON.stringify(CLOSED))}catch(e){}}))}
+// capturas das fontes que são sites (camada: p.wc, vindo de web.json pelo exportar.py; pedido do Tiago 05/12)
+let WEBU={},WEBB=null;const webU=()=>{if(WEBB!==BY){WEBU={};WEBB=BY;for(const k in BY)for(const c of BY[k].wc||[])WEBU[c.u]=c}return WEBU};
+const capCap=c=>`${c.titulo||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')}${c.tipo==='pdf'?' · PDF, p. '+c.pag:''} · captura de ${c.data} · ${c.u}`;
+function capBtn(t){const W=webU();return [...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))].filter(u=>W[u]).map(u=>{const c=((typeof FXP!=='undefined'&&FXP&&FXP.wc)||[]).find(x=>x.u===u)||W[u];return ` <button class="linkbtn" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}">ver captura${c.tipo==='pdf'?' (p. '+c.pag+')':''}</button>`}).join('')}
 
 // arranque: app.js chama ARV.start(dados, contexto) depois do login (ou em modo de demonstração)
 let GESTOR=false, CTX={};
@@ -1029,14 +1033,19 @@ function initEgo(){
   document.addEventListener('click',e=>{if(!$('#whoami').contains(e.target)){close();if(document.activeElement!==q)q.value=BY[EGO]?.n||''}});
 }
 let LNCUR=null;
+// a linha de parentesco vai até à âncora da árvore (Tiago 05/12); sem âncora, até à pessoa base
+let LNA={a:null};
+function lnBase(p){const A=ancA();if(A===EGO||!BY[A])return {ln:p.ln,pr:p.pr,nm:egoNome()};
+  if(LNA.a!==A)LNA={a:A,L:egoLines(A),K:egoKin(A)};const q=BY[A],w=String(q.n0||q.n).replace(/\(.*?\)/g,'').trim().split(/\s+/),k=LNA.K.get(p.id);
+  return {ln:LNA.L.get(p.id)||[],pr:k?k.pr:'sem ligação conhecida',nm:w[0]+(w.length>1?' '+w[w.length-1]:'')}}
 function linha(p,ln){
-  ln=ln||p.ln; LNCUR=ln;
-  if(!ln.length)return `<span class="muted">Sem ligação conhecida a ${esc(egoNome())}.</span>`;
+  const LB=lnBase(p);ln=ln||LB.ln; LNCUR=ln;
+  if(!ln.length)return `<span class="muted">Sem ligação conhecida a ${esc(LB.nm)}.</span>`;
   // ln vai do Tiago até à pessoa; mostra-se ao contrário, da pessoa até ao Tiago, com a relação invertida
   const n=ln.length, steps=[];
   for(let k=n-1;k>=0;k--){
     const q=BY[ln[k][0]];let lab;
-    if(k===n-1)lab=n===1?`${esc(egoNome())} (eu)`:'esta pessoa';
+    if(k===n-1)lab=n===1?`${esc(LB.nm)} (eu)`:'esta pessoa';
     else{const t=LTYP[ln[k+1][1]];const pair=LINV[t]||['',''];const rel=q&&q.s==='F'?pair[1]:pair[0];
       const nx=BY[ln[k+1][0]];lab=`${rel} de ${esc(curto(nx?.n))}`}
     let arr='';
@@ -1050,7 +1059,7 @@ function linha(p,ln){
     steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${anc?' lk-anc':''}${lk}" data-id="${esc(q.id)}"${lkt}><span title="${esc(q.n)}">${esc(nomeCurto(q))}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
   }
   const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio','tioavo','sobneto'].includes(LTYP[x[1]])&&expandLn(ln,e));
-  return `<div class="muted">${n-1} passo(s) até ${esc(egoNome())} · ${esc(p.pr)}${ab?' · as setas sublinhadas abrem a ligação':''}${ln!==p.ln?' · <button class="linkbtn" data-reset="1">voltar à linha curta</button>':''}</div><div class="linha">${steps.join('')}</div>`;
+  return `<div class="muted">${n-1} passo(s) até ${esc(LB.nm)} · ${esc(LB.pr)}${ab?' · as setas sublinhadas abrem a ligação':''}${ln!==LB.ln?' · <button class="linkbtn" data-reset="1">voltar à linha curta</button>':''}</div><div class="linha">${steps.join('')}</div>`;
 }
 function bindLinha(p){
   const box=document.querySelector('details.sec[data-k="linha"] > .body'); if(!box)return;
@@ -1138,10 +1147,14 @@ function show(p){
       <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong>${e.estado_mh?' '+(e.estado_mh==='no_mh'?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
       ${e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}
       ${e.trans?`<div class="trans">${e.neg?boldNeg(e.trans,e.neg,e.nx):e.dec&&!e.fact?boldPessoa(e.trans,p,false,''):boldPessoa(e.trans,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what)}</div>`:'<div class="muted">Sem transcrição.</div>'}</figure>`}).join('')}</div>`));
+  {const W=p.wc||[];if(W.length)H.push(sec('capturas',`Capturas dos sites (${W.length})`,`<div class="gal">${W.map(c=>{
+    const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
+    return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
+      <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div></figcaption></figure>`}).join('')}</div>`))}
   if(p.cri.length)H.push(sec('corresp',`Correspondências por aplicar no site (${p.cri.length})`,`<div class="muted">${p.cri.map(x=>`${x.a==='confirm'?'confirmar':'rejeitar'} j${x.j} (lote ${x.l})`).join(' · ')}</div>`,true));
   const ext=[];
-  if(p.src.length)ext.push(`<details><summary>Fontes do perfil (${p.src.length})</summary><ul>${p.src.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></details>`);
-  if(p.lk.length)ext.push(`<div class="kv"><b>Ligações:</b> ${p.lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>`).join(' · ')}</div>`);
+  if(p.src.length)ext.push(`<details><summary>Fontes do perfil (${p.src.length})</summary><ul>${p.src.map(s=>`<li>${esc(s)}${capBtn(s)}</li>`).join('')}</ul></details>`);
+  if(p.lk.length)ext.push(`<div class="kv"><b>Ligações:</b> ${p.lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`);
   if(p.fi.length)ext.push(`<div class="kv"><b>Fichas biográficas:</b> <span class="mono">${esc(p.fi.join(', '))}</span></div>`);
   if(p.gd.length||p.ge)ext.push(`<div class="kv"><b>Geni:</b> ${p.ge?'âncora WFT ('+esc(p.ge)+') ':''}<span class="mono">${esc(p.gd.join(', '))}</span></div>`);
   if(p.h.length)ext.push(`<div class="kv"><b>Histórico (alterações registadas):</b><ul>${p.h.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`);
@@ -1150,6 +1163,7 @@ function show(p){
   if(ext.length)H.push(sec('fontes','Fontes e referências',ext.join('')));
   $('#main').innerHTML=H.join('');
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
+  $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
   $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
@@ -1168,7 +1182,7 @@ function fxList(f){
     const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
-    return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${capBtn((x.titulo||'')+' '+(x.ref||''))}
       ${x.img?` <button class="linkbtn" data-lb="${esc(x.img)}" data-box="${esc(JSON.stringify(x.box||e&&e.box||null))}" data-cap="${esc((x.titulo||'')+(x.ref?' · '+x.ref:''))}">${x.tipo==='assento'?'ver imagem do assento':'ver imagem do documento'}</button>`:''}
       ${x.excerto?`<div class="trans">${bold(x.excerto)}</div>`:''}
       ${e&&e.trans&&e.trans.length>(x.excerto||'').length+20?`<details><summary>ver transcrição completa</summary><div class="trans">${bold(e.trans)}</div></details>`:''}</div>`}).join('')}</div>`;

@@ -34,7 +34,7 @@ def familia(d):
     for p in d['pessoas']:
         if p['id'] not in vivos:
             continue
-        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'ok_assento', 'ok_ref', 'ok_pais', 'nob_ref', 'nob_pais')}
+        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'wc', 'ok_assento', 'ok_ref', 'ok_pais', 'nob_ref', 'nob_pais')}
         q['cf'] = [{k: c.get(k) for k in ('f', 'p', 'a', 'b', 'g')} for c in p.get('cf') or []]   # «Confirmado por N assentos» (Arquiteto 26/11)
         q.update(e='', o='', cnt={}, cr={}, cri=[], q=[], ex=[], h=[], ni=[], fi=[], gd=[], ge='', im=[], del_=None, sl=0, nc=p.get('nc', False), cd=False, pc=False)
         q['del'] = q.pop('del_')
@@ -75,6 +75,9 @@ def imagens(d):
         w = (p.get('ft') or {}).get('web')
         if w:
             out.add(w)
+        for c in p.get('wc') or []:   # capturas de ecrã das fontes que são sites (web.json, Tiago 05/12)
+            if c.get('img'):
+                out.add('img/' + c['img'])
         # imagens das fontes por facto que não estão em ig (ex.: documentos de identificação tapados, docid_*; §19, 30/11)
         for f in (p.get('f') or []) + [g for m in p.get('fm') or [] for g in m.get('f') or []]:
             for x in f.get('fx') or []:
@@ -201,6 +204,15 @@ def main():
             if v:
                 p['npx'] = v; n_np += 1
         print(f'npx: {n_np} nomes curtos (nomes_proprios.json)')
+    # capturas de ecrã das fontes que são sites (web.json: pessoa → capturas; imagens em img/web/), pedido do Tiago 05/12
+    wj = site / 'web.json'
+    if wj.exists():
+        WJ = json.loads(wj.read_text()); n_wc = 0
+        for p in d['pessoas']:
+            L = WJ.get(str(p['id']))
+            if L:
+                p['wc'] = L; n_wc += len(L)
+        print(f'web.json: {n_wc} capturas de sites')
     camadas = {'gestor': d, 'familia': familia(d)}
     out = RAIZ / 'export'
     out.mkdir(exist_ok=True)
