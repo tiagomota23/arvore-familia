@@ -530,7 +530,7 @@ function nomeCx(q){const nz=w=>String(w).normalize('NFD').replace(/[\u0300-\u036
 let TREE_KIN=null;const prA=q=>(TREE_KIN&&TREE_KIN.get(q.id)?.pr)||q.pr||'';   /* parentesco relativo à âncora (Tiago 30/11) */
 const ordensDe=q=>[...new Set((q.f||[]).filter(f=>/^(Condecora|Pr[ée]mio|Not[áa]vel)/i.test(f.tipo||'')&&/\bOrdem\b|Cruz de Guerra|Medalha (Militar|de Valor Militar|de M[ée]rito Militar)|Valor Militar|Medalha[^.;|]*Munic[íi]p|Medalha Municipal/i.test(String(f.valor||f.desc||''))).map(f=>String(f.valor||f.desc||'').split(/\.\s*Fonte|\s\|\s|;|\(/)[0].trim()))];   // condecorações: ordens honoríficas, militares (Cruz de Guerra, Medalha Militar…) e municipais (Tiago 05/12)
 const medK=t=>/\bOrdem\b/.test(t)?'':/Munic/i.test(t)?'tmun':'tmil';   // ordem honorífica (dourada) × militar (azul) × municipal (roxa) (Tiago 05/12)
-const medalha=q=>{const L=ordensDe(q),sx=q.s==='F'?'a':'o';return [['','com ordem honorífica'],['tmil','militar'],['tmun','com medalha municipal']].map(([k,t])=>{const M=L.filter(x=>medK(x)===k);return M.length?`<span class="tmed ${k}" role="img" aria-label="Condecorad${sx} ${t}" title="${esc(M.join('\n'))}">🎖\uFE0F</span>`:''}).join('')};
+const medalha=q=>{const L=ordensDe(q),sx=q.s==='F'?'a':'o';return [['','com ordem honorífica'],['tmil','militar'],['tmun','com medalha municipal']].map(([k,t])=>{const M=L.filter(x=>medK(x)===k),S=M.length&&medSrc(q,k).length;return M.length?`<span class="tmed ${k}${S?' src':''}"${S?` data-sp="m" data-a="${esc(q.id)}" data-k="${k}" tabindex="0"`:''} role="${S?'button':'img'}" aria-label="Condecorad${sx} ${t}" title="${esc(M.join('\n'))}">🎖\uFE0F</span>`:''}).join('')};
 const PROF_GEN=[[/^(oficial d[ao] (ex[ée]rcito|marinha)|capit[ãa]o|coronel|general|tenente|comandante|major|alferes)/i,'Militar'],[/^(ju[ií]z|desembargador|delegado do procurador)/i,'Juiz'],[/^(padre|vig[áa]rio|c[óo]nego|abade|arcebispo|bispo|cardeal|prior|reitor da igreja)/i,'Clérigo'],[/^(negociante|vendeiro|mercador|contratador)/i,'Comerciante'],[/^toz?ador/i,'Tosador'],[/^oficial de (carpinteiro|sapateiro|alfaiate|pedreiro)/i,m=>m[1]],[/^(presidente|administrador|ceo|diretor|director)/i,'Gestor']];   // profissão generalizada (Tiago 05/12): militar, gestor, juiz, clérigo… — os ofícios ficam como estão
 const profGen=(t,q)=>{for(const [r,g] of PROF_GEN){const m=r.exec(t);if(m){let x=typeof g==='function'?g(m):g;x=x.charAt(0).toUpperCase()+x.slice(1).toLowerCase();if(q.s==='F'&&x==='Gestor')x='Gestora';return x}}return t};
 const profCurta=q=>{if(q.pp)return q.pp==='-'?'':q.pp;   /* profissão principal escolhida (arvore/prof_principal.json): a que melhor descreve a pessoa, generalizada (Tiago 05/12) */const fs=(q.f||[]).filter(f=>(f.tipo==='Profissão'||f.tipo==='Ocupação')&&(f.valor||f.desc)&&!/\bD\d{4}\b|^Complemento/.test(f.valor||f.desc));   /* sem notas internas («Complemento à D0400…») */if(!fs.length)return'';const yr=f=>{const m=/\d{4}/.exec(f.data||'');return m?+m[0]:-1},da=fs.filter(f=>yr(f)>0),f=da.length?da.reduce((a,b)=>yr(b)>yr(a)?b:a):fs[fs.length-1];
@@ -1193,12 +1193,39 @@ const capsOf=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/
 const factSrc=(q,f)=>{const L=(f.fx||[]).filter(srcOk).map(x=>[q,f,x]);for(const c of capsOf([f.valor,f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' ')))if(!L.some(y=>y[2].cap===c))L.push([q,f,{cap:c,titulo:capCap(c)}]);return L};   // fonte que é um site: mostra a captura de ecrã
 function profSrc(q){const fs=(q.f||[]).filter(f=>/Profiss|Ocupa/.test(f.tipo||'')).map(f=>[f,factSrc(q,f)]).filter(([,L])=>L.length);const pc=nrm(profCurta(q)||'');const m=fs.filter(([f])=>pc&&nrm(String(f.valor||f.desc||'')).includes(pc));return (m.length?m:fs).flatMap(([,L])=>L)}
 function cjSrc(a,b){const L=[];for(const f of cjCas(a,b))for(const x of [...(f.fx||[]),...capsOf([f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' ')).map(c=>({cap:c,titulo:capCap(c)}))])if(srcOk(x)&&!L.some(y=>y[2].img===x.img&&y[2].titulo===x.titulo)){const o=[a,b].map(i=>BY[i]).find(q=>q&&x.ig!=null&&q.ig&&q.ig[x.ig]&&q.ig[x.ig].f===x.img)||BY[a];L.push([o,f,x])}return L}
-function srcPop(tit,sub,L){
+// realce nas janelas da profissão e do casamento: além do nome, a profissão; os dois cônjuges, o local e a data (Tiago 06/12)
+const hlFold=s=>String(s).split('').map(c=>c.normalize('NFD')[0].toLowerCase()).join('');
+function hlB(h){const t=document.createElement('textarea');let s='';const sp=[];for(const m of h.split(/(<\/?b>)/)){if(m==='<b>'){sp.push([s.length,s.length]);continue}if(m==='</b>'){if(sp.length)sp[sp.length-1][1]=s.length;continue}t.innerHTML=m;s+=t.value}return [s,sp]}
+function hlR(T,S){S=S.filter(x=>x&&x[1]>x[0]).sort((a,b)=>a[0]-b[0]);const M=[];for(const x of S){const l=M[M.length-1];if(l&&x[0]<=l[1])l[1]=Math.max(l[1],x[1]);else M.push([x[0],x[1]])}let out='',pos=0;for(const [i,j] of M){out+=esc(T.slice(pos,i))+'<b>'+esc(T.slice(i,j))+'</b>';pos=j}return out+esc(T.slice(pos))}
+function hlRe(T,re){const F=hlFold(T),S=[];if(!re)return S;for(const m of F.matchAll(new RegExp(re,'g')))if(m[0].length)S.push([m.index,m.index+m[0].length]);return S}
+const HLSTOP=new Set(['de','da','do','das','dos','e','em','na','no','com','para','por','sem','ate']);
+function hlProf(T,vals){const W=new Set();for(const v of vals)for(const w of hlFold(String(v||'').split(/\.\s*Fonte|\s\|\s|;/)[0].replace(/\([^)]*\)/g,' ')).split(/[^a-z]+/))if(w.length>=4&&!HLSTOP.has(w))W.add(w.slice(0,Math.max(4,w.length-2)));return W.size?hlRe(T,`\\b(?:${[...W].join('|')})[a-z]*`):[]}
+function hlLoc(T,loc){const c=hlFold(String(loc||'').split(',')[0]).trim().split(/[^a-z]+/).filter(Boolean);return c.length&&c.join('').length>=3?hlRe(T,`\\b${c.join('\\s+(?:de\\s+|da\\s+|do\\s+)?')}\\b`):[]}
+const HW1=['','um|hum|uma|huma','dois|dous|duas','tres|trez','quatro','cinco|cinquo','seis','sete','oito|outo','nove','dez','onze','doze','treze','catorze|quatorze','quinze','dezasseis|dezesseis|dezaseis|dezeseis','dezassete|dezessete|dezasete|dezesete','dezoito|dezouto','dezanove|dezenove'];
+const HW10=['','','vinte','trinta','quarenta','cinquenta|cincoenta|sincoenta','sessenta','setenta','oitenta|outenta','noventa'];
+const HW100=['','cento|cem','duzentos','trezentos','quatro\\s*centos','quinhentos','seis\\s*centos','sete\\s*centos','oito\\s*centos|outo\\s*centos','nove\\s*centos'];
+const HE='(?:\\s+e\\s+|\\s+)';
+const hlN=n=>n<20?`(?:${HW1[n]})`:`(?:${HW10[Math.floor(n/10)]})`+(n%10?HE+`(?:${HW1[n%10]})`:'');
+const hlAno=y=>{const h=Math.floor(y%1000/100),r=y%100;return `(?:mil${h?HE+`(?:${HW100[h]})`:''}${r?HE+hlN(r):''}|${y})`};
+const HMES=['janeiro','fevereiro|fevereyro','marco','abril','maio|mayo','junho','julho','agosto','setembro|septembro','outubro|outtubro','novembro','dezembro'];
+function hlData(T,d){d=String(d||'');let m=d.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/),D,M,Y;if(m){D=+m[1];M=+m[2];Y=+m[3]}else{m=d.match(/\b(\d{4})\b/);if(!m)return[];Y=+m[1]}
+  const yr=hlAno(Y);if(!D)return hlRe(T,`\\b${yr}\\b`);
+  const dy=`(?:${hlN(D)}${D===1?'|primeiro|primeyro':''}|0?${D})`,ms=`(?:${HMES[M-1]}|0?${M})`;
+  let S=hlRe(T,`\\b${dy}\\b[\\s\\S]{0,40}?\\b${ms}\\b[\\s\\S]{0,40}?\\b${yr}\\b`);
+  if(!S.length)S=hlRe(T,`\\b${dy}\\b[\\s\\S]{0,30}?\\b${ms}\\b`).concat(hlRe(T,`\\b${yr}\\b`));
+  return S.concat(hlRe(T,`\\b0?${D}\\s*[\\/.-]\\s*0?${M}\\s*[\\/.-]\\s*(?:${Y}|${String(Y).slice(2)})\\b`))}
+const hlCas=T=>hlRe(T,'\\b(?:casa(?:r|ram|ment[a-z]*)|casou|casei|matrimoni[a-z]*|contrah?ir[a-z]*|contrah?iram|recebera[mo][^.;]{0,30}?matrimoni[a-z]*|receb[a-z]*\\s+(?:por|em)\\s+(?:marido|mulher|esposa?)|esposa[a-z]*)\\b');
+function hlCasExt(T,q,f,a,b){const N=[a,b].filter(p=>p!==q).flatMap(p=>hlB(boldPessoa(T,p,true,''))[1]),Dt=hlData(T,f.data),C=hlCas(T),L=hlLoc(T,f.local),hit=(S,i,j)=>S.some(x=>x[0]>=i&&x[0]<j);
+  const ok=[...T.matchAll(/[^.;\n]+/g)].map(m=>[m.index,m.index+m[0].length]).filter(([i,j])=>hit(Dt,i,j)||(hit(C,i,j)&&hit(N,i,j)));
+  const inOk=x=>ok.some(([i,j])=>x[0]>=i&&x[0]<j);return N.concat(Dt,C.filter(inOk),L.filter(inOk))}
+function medFs(q){return (q.f||[]).filter(f=>/^(Condecora|Pr[ée]mio|Not[áa]vel)/i.test(f.tipo||'')&&ordensDe({f:[f]}).length)}
+function medSrc(q,k){return medFs(q).filter(f=>medK(ordensDe({f:[f]})[0])===k).flatMap(f=>factSrc(q,f))}   // a medalha abre a fonte da condecoração (Tiago 06/12)
+function srcPop(tit,sub,L,ext){
   let m=document.getElementById('spmodal');if(m)m.remove();
   m=document.createElement('div');m.id='spmodal';m.className='pmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label',tit);
   const draw=()=>{m.innerHTML=`<div class="pmbox"><button class="mx" data-spx aria-label="Fechar">×</button><h2>${esc(tit)}</h2><div class="muted">${esc(sub)}</div>${L.map(([q,f,x])=>{
     const e=x.ig!=null&&q.ig?q.ig[x.ig]:null,img=x.img||(e&&e.f)||(x.cap&&x.cap.img),box=x.box||(e&&e.box)||(x.cap&&x.cap.box),t=(e&&e.trans)||x.excerto||(x.cap?String(f.valor||f.desc||''):'');
-    const bold=s=>e&&e.neg?boldNeg('\n'+s,e.neg,e.nx).replace(/^\n/,''):boldPessoa(s,q,true,'');
+    const bold=s=>{const h=e&&e.neg?boldNeg('\n'+s,e.neg,e.nx).replace(/^\n/,''):boldPessoa(s,q,true,'');if(!ext)return h;const [T,S]=hlB(h),cut=T.search(/\.\s*Fonte\b/);return hlR(T,S.concat(ext(T,q,f).filter(x=>cut<0||x[0]<cut)))};
     const mk=box?`<div class="mark" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>`:'';
     return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>
       ${img?`<figure class="asimg"><a class="frame" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
@@ -1208,8 +1235,9 @@ function srcPop(tit,sub,L){
   draw();document.body.append(m);
   m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-spx]'))m.remove()});
 }   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans)
-function srcGo(el){if(el.dataset.sp==='p'){const q=BY[el.dataset.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q))}
-  else{const a=BY[el.dataset.a],b=BY[el.dataset.b];if(a&&b)srcPop('Casamento',`${a.n} × ${b.n}`,cjSrc(a.id,b.id))}}
+function srcGo(el){const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q),(T,q2,f)=>hlProf(T,[profCurta(q),f.valor,f.desc]))}
+  else if(d.sp==='m'){const q=BY[d.a];if(q)srcPop('Condecoração',q.n,medSrc(q,d.k||''),(T,q2,f)=>hlProf(T,[ordensDe({f:[f]})[0]]).concat(hlData(T,f.data)))}
+  else{const a=BY[d.a],b=BY[d.b];if(a&&b)srcPop('Casamento',`${a.n} × ${b.n}`,cjSrc(a.id,b.id),(T,q,f)=>hlCasExt(T,q,f,a,b))}}
 document.addEventListener('click',e=>{let t=e.target.closest('[data-sp]');
   if(!t&&e.target.closest('#tin')&&!e.target.closest('button,.tb'))t=[...document.querySelectorAll('#tin .cjyr.src')].find(x=>{const r=x.getBoundingClientRect();return e.clientX>=r.left-3&&e.clientX<=r.right+3&&e.clientY>=r.top-3&&e.clientY<=r.bottom+3});   // o ano/local do casamento fica por baixo das faixas da árvore
   if(!t)return;e.preventDefault();e.stopPropagation();srcGo(t)},true);

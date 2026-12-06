@@ -184,7 +184,8 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .lnk{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
 .webcap .frame{max-height:380px}.webcap .frame>.in{position:relative}
 .asimg.flash{outline:3px solid var(--accent);outline-offset:4px;transition:outline-color .6s}
-.trans b{font-weight:700;color:var(--ink)}
+.trans b{font-weight:700;color:var(--path)}   /* nas transcrições o realce é negrito e azul (Tiago 06/12) */
+.tmed.src{cursor:pointer}.tmed.src:hover{outline:1px dotted var(--path);outline-offset:1px;border-radius:3px}
 .trans{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-width:80ch}
 .hd{display:flex;gap:14px;align-items:flex-start}
 .hdt{min-width:0;display:flex;flex-direction:column;gap:4px}
