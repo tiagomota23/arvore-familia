@@ -1238,7 +1238,7 @@ function srcPop(tit,sub,L,ext){
       ${img?`<figure class="asimg"><a class="frame" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
       ${t?`<div class="trans">${bold(t)}</div>`:(img?'':'<div class="muted">Sem imagem nem transcrição.</div>')}</div>`}).join('')}</div>`;
     const b=m.querySelector('[data-spx]');b&&b.focus();
-    m.querySelectorAll('.frame').forEach(fr=>{const k=fr.querySelector('.mark'),im=fr.querySelector('img');if(!k||!im)return;const go=()=>{fr.scrollTop=Math.max(0,k.offsetTop-24)};im.complete&&im.naturalWidth?go():im.addEventListener('load',go,{once:true})});if(window.APP&&APP.media)APP.media(m)};   // abre no trecho marcado
+    m.querySelectorAll('.frame').forEach(fr=>{const k=fr.querySelector('.mark'),im=fr.querySelector('img');if(!k||!im)return;const go=()=>{if(!fr.isConnected||!im.offsetHeight)return;fr.scrollTop=Math.max(0,k.offsetTop-(fr.clientHeight-k.offsetHeight)/2)};if(window.ResizeObserver)new ResizeObserver(go).observe(im);im.addEventListener('load',()=>requestAnimationFrame(go),{once:true});requestAnimationFrame(go)});if(window.APP&&APP.media)APP.media(m)};   // abre no trecho marcado
   draw();document.body.append(m);
   m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-spx]'))m.remove()});
 }   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans)
