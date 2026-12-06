@@ -1209,10 +1209,10 @@ const hlN=n=>n<20?`(?:${HW1[n]})`:`(?:${HW10[Math.floor(n/10)]})`+(n%10?HE+`(?:$
 const hlAno=y=>{const h=Math.floor(y%1000/100),r=y%100;return `(?:mil${h?HE+`(?:${HW100[h]})`:''}${r?HE+hlN(r):''}|${y})`};
 const HMES=['janeiro','fevereiro|fevereyro','marco','abril','maio|mayo','junho','julho','agosto','setembro|septembro','outubro|outtubro','novembro','dezembro'];
 function hlData(T,d){d=String(d||'');let m=d.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/),D,M,Y;if(m){D=+m[1];M=+m[2];Y=+m[3]}else{m=d.match(/\b(\d{4})\b/);if(!m)return[];Y=+m[1]}
-  const yr=hlAno(Y);if(!D)return hlRe(T,`\\b${yr}\\b`);
+  const G='(?:(?!\\.\\s)[\\s\\S])';const yr=hlAno(Y);if(!D)return hlRe(T,`\\b${yr}\\b`);
   const dy=`(?:${hlN(D)}${D===1?'|primeiro|primeyro':''}|0?${D})`,ms=`(?:${HMES[M-1]}|0?${M})`;
-  let S=hlRe(T,`\\b${dy}\\b[\\s\\S]{0,40}?\\b${ms}\\b[\\s\\S]{0,40}?\\b${yr}\\b`);
-  if(!S.length)S=hlRe(T,`\\b${dy}\\b[\\s\\S]{0,30}?\\b${ms}\\b`).concat(hlRe(T,`\\b${yr}\\b`));
+  let S=hlRe(T,`\\b${dy}\\b${G}{0,40}?\\b${ms}\\b${G}{0,40}?\\b${yr}\\b`);
+  if(!S.length)S=hlRe(T,`\\b${dy}\\b${G}{0,30}?\\b${ms}\\b`).concat(hlRe(T,`\\b${yr}\\b`));
   return S.concat(hlRe(T,`\\b0?${D}\\s*[\\/.-]\\s*0?${M}\\s*[\\/.-]\\s*(?:${Y}|${String(Y).slice(2)})\\b`))}
 const hlCas=T=>hlRe(T,'\\b(?:casa(?:r|ram|ment[a-z]*)|casou|casei|matrimoni[a-z]*|contrah?ir[a-z]*|contrah?iram|recebera[mo][^.;]{0,30}?matrimoni[a-z]*|receb[a-z]*\\s+(?:por|em)\\s+(?:marido|mulher|esposa?)|esposa[a-z]*)\\b');
 function hlCasExt(T,q,f,a,b){const N=[a,b].filter(p=>p!==q).flatMap(p=>hlB(boldPessoa(T,p,true,''))[1]),Dt=hlData(T,f.data),C=hlCas(T),L=hlLoc(T,f.local),hit=(S,i,j)=>S.some(x=>x[0]>=i&&x[0]<j);
