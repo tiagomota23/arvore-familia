@@ -19,7 +19,7 @@ function bindSecs(root){root.querySelectorAll('details.sec').forEach(d=>d.addEve
 // capturas das fontes que são sites (camada: p.wc, vindo de web.json pelo exportar.py; pedido do Tiago 05/12)
 let WEBU={},WEBB=null;const webU=()=>{if(WEBB!==BY){WEBU={};WEBB=BY;for(const k in BY)for(const c of BY[k].wc||[])WEBU[c.u]=c}return WEBU};
 const capCap=c=>`${c.titulo||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')}${c.tipo==='pdf'?' · PDF, p. '+c.pag:''} · captura de ${c.data} · ${c.u}`;
-function capBtn(t){const W=webU();return [...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))].filter(u=>W[u]).map(u=>{const c=((typeof FXP!=='undefined'&&FXP&&FXP.wc)||[]).find(x=>x.u===u)||W[u];return ` <button class="linkbtn" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}">ver captura${c.tipo==='pdf'?' (p. '+c.pag+')':''}</button>`}).join('')}
+function capBtn(t){return capsOf(t,(typeof FXP!=='undefined'&&FXP)||null).map(c=>` <button class="linkbtn" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}">ver captura${c.tipo==='pdf'?' (p. '+c.pag+')':''}</button>`).join('')}   // captura da pessoa aberta (Tiago 06/12)
 
 // arranque: app.js chama ARV.start(dados, contexto) depois do login (ou em modo de demonstração)
 let GESTOR=false, CTX={};
@@ -1189,10 +1189,10 @@ function fxList(f){
 }
 // profissão e data/local do casamento na árvore: um clique abre a imagem e a transcrição do assento de onde vêm (Tiago 06/12)
 const srcOk=x=>x&&(x.img||x.excerto||x.ig!=null||x.cap);
-const capsOf=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))].map(u=>webU()[u]).filter(Boolean);
-const factSrc=(q,f)=>{const L=(f.fx||[]).filter(srcOk).map(x=>[q,f,x]);for(const c of capsOf([f.valor,f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' ')))if(!L.some(y=>y[2].cap===c))L.push([q,f,{cap:c,titulo:capCap(c)}]);return L};   // fonte que é um site: mostra a captura de ecrã
+const capsOf=(t,...Q)=>{const W=webU(),h=x=>String(x).replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),mine=Q.flatMap(q=>q&&q.wc||[]);return [...new Set([...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))].map(u=>{const hu=h(u),root=!hu.includes('/');return mine.find(c=>h(c.u)===hu)||W[u]||Object.values(W).find(c=>h(c.u)===hu)||(root?mine.find(c=>h(c.u).split('/')[0]===hu):null)}).filter(Boolean))]};   // capturas por pessoa: a da própria pessoa primeiro (pesquisas por POST têm o mesmo URL para todos; endereço só do site → captura da pessoa nesse site) (Tiago 06/12)
+const factSrc=(q,f)=>{const L=(f.fx||[]).filter(srcOk).map(x=>[q,f,x]);for(const c of capsOf([f.valor,f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' '),q))if(!L.some(y=>y[2].cap===c))L.push([q,f,{cap:c,titulo:capCap(c)}]);return L};   // fonte que é um site: mostra a captura de ecrã
 function profSrc(q){const fs=(q.f||[]).filter(f=>/Profiss|Ocupa/.test(f.tipo||'')).map(f=>[f,factSrc(q,f)]).filter(([,L])=>L.length);const pc=nrm(profCurta(q)||'');const m=fs.filter(([f])=>pc&&nrm(String(f.valor||f.desc||'')).includes(pc));return (m.length?m:fs).flatMap(([,L])=>L)}
-function cjSrc(a,b){const L=[];for(const f of cjCas(a,b))for(const x of [...(f.fx||[]),...capsOf([f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' ')).map(c=>({cap:c,titulo:capCap(c)}))])if(srcOk(x)&&!L.some(y=>y[2].img===x.img&&y[2].titulo===x.titulo)){const o=[a,b].map(i=>BY[i]).find(q=>q&&x.ig!=null&&q.ig&&q.ig[x.ig]&&q.ig[x.ig].f===x.img)||BY[a];L.push([o,f,x])}return L}
+function cjSrc(a,b){const L=[];for(const f of cjCas(a,b))for(const x of [...(f.fx||[]),...capsOf([f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' '),BY[a],BY[b]).map(c=>({cap:c,titulo:capCap(c)}))])if(srcOk(x)&&!L.some(y=>y[2].img===x.img&&y[2].titulo===x.titulo)){const o=[a,b].map(i=>BY[i]).find(q=>q&&x.ig!=null&&q.ig&&q.ig[x.ig]&&q.ig[x.ig].f===x.img)||BY[a];L.push([o,f,x])}return L}
 // realce nas janelas da profissão e do casamento: além do nome, a profissão; os dois cônjuges, o local e a data (Tiago 06/12)
 const hlFold=s=>String(s).split('').map(c=>c.normalize('NFD')[0].toLowerCase()).join('');
 function hlB(h){const t=document.createElement('textarea');let s='';const sp=[];for(const m of h.split(/(<\/?b>)/)){if(m==='<b>'){sp.push([s.length,s.length]);continue}if(m==='</b>'){if(sp.length)sp[sp.length-1][1]=s.length;continue}t.innerHTML=m;s+=t.value}return [s,sp]}
@@ -1245,9 +1245,10 @@ function srcGo(el){const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop
   else if(d.sp==='n'||d.sp==='d'){const q=BY[d.a],w=d.sp;if(q)srcPop(EVT[w][2],q.n,evSrc(q,w),(T,q2,f)=>hlEvExt(T,q,f,w))}
   else if(d.sp==='m'){const q=BY[d.a];if(q)srcPop('Condecoração',q.n,medSrc(q,d.k||''),(T,q2,f)=>hlProf(T,[ordensDe({f:[f]})[0]]).concat(hlData(T,f.data)))}
   else{const a=BY[d.a],b=BY[d.b];if(a&&b)srcPop('Casamento',`${a.n} × ${b.n}`,cjSrc(a.id,b.id),(T,q,f)=>hlCasExt(T,q,f,a,b))}}
-document.addEventListener('click',e=>{let t=e.target.closest('[data-sp]');
+window.addEventListener('click',e=>{let t=e.target.closest&&e.target.closest('[data-sp]');
   if(!t&&e.target.closest('#tin')&&!e.target.closest('button,.tb'))t=[...document.querySelectorAll('#tin .cjyr.src')].find(x=>{const r=x.getBoundingClientRect();return e.clientX>=r.left-3&&e.clientX<=r.right+3&&e.clientY>=r.top-3&&e.clientY<=r.bottom+3});   // o ano/local do casamento fica por baixo das faixas da árvore
   if(!t)return;e.preventDefault();e.stopPropagation();srcGo(t)},true);
+for(const ev of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend'])window.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('#tin [data-sp]'))e.stopPropagation()},true);   // o clique na fonte não abre também a ficha (Tiago 06/12)
 document.addEventListener('keydown',e=>{const s=document.getElementById('spmodal');if(e.key==='Escape'&&s&&!document.getElementById('lb')?.classList.contains('on')){e.stopPropagation();s.remove();return}
   const t=e.target.closest&&e.target.closest('[data-sp]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();srcGo(t)}},true);
 const LB={s:1,x:0,y:0};
