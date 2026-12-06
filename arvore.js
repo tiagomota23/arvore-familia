@@ -553,7 +553,7 @@ function tbox(id,cls,tk){
   const k=tk?` data-tk="${tk}"`:'';
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?`<small class="tprof">${esc(profCurta(q))}</small>`:''}<small>${q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?'}${q.nm?' · † '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):''):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
+  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?'}${q.nm?' · † '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):''):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}</span>`;
   return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?'<span class="tba cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
@@ -962,7 +962,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
   const yrVis=(l,r)=>!tin.classList.contains('compact')||[l,r].some(b=>b.el&&b.el.classList.contains('cx'));   // data e local do casamento só com uma das caixas do casal aberta (Tiago 05/12)
   const sep=(a,b)=>{if(!a||!b||!yrVis(a,b))return[a,b];const t=cjAno(a,b);if(!t)return[a,b];if(a.cx>b.cx)[a,b]=[b,a];const need=t.length*5.8+12,gap=b.l-a.r;if(gap>=need)return[a,b];const d=(need-gap)/2,sh=(e,x)=>{const c=parseFloat(e.style.translate)||0;e.style.translate=(c+x)+'px 0'};   // o ano do casamento abre espaço entre os cônjuges (Tiago 05/12)
     sh(a.el,-d);sh(b.el,d);return[R(a.el.dataset.tk),R(b.el.dataset.tk)]};
-  const yrTxt=(l,r,ym)=>{if(!yrVis(l,r))return;const t=cjAno(l,r),lc=cjLocId(l.pid,r.pid),x=(l.r+r.l)/2,w=r.l-l.r;if(lc&&w>=lc.length*5.8+4)YR.push(`<text x="${x}" y="${ym-3}" text-anchor="middle" class="cjyr">${esc(lc)}</text>`);if(t&&w>=t.length*5.8+4)YR.push(`<text x="${x}" y="${ym-(lc&&w>=lc.length*5.8+4?15:3)}" text-anchor="middle" class="cjyr">${t}</text>`)};   // ano e, por baixo dele, o local do casamento (Tiago 05/12)
+  const yrTxt=(l,r,ym)=>{if(!yrVis(l,r))return;const t=cjAno(l,r),lc=cjLocId(l.pid,r.pid),cS=cjSrc(l.pid,r.pid),cs=cS.length?' src':'',ca=cS.length?` data-sp="c" data-a="${esc(l.pid)}" data-b="${esc(r.pid)}" role="button" tabindex="0"`:'',x=(l.r+r.l)/2,w=r.l-l.r;if(lc&&w>=lc.length*5.8+4)YR.push(`<text x="${x}" y="${ym-3}" text-anchor="middle" class="cjyr${cs}"${ca}>${esc(lc)}</text>`);if(t&&w>=t.length*5.8+4)YR.push(`<text x="${x}" y="${ym-(lc&&w>=lc.length*5.8+4?15:3)}" text-anchor="middle" class="cjyr${cs}"${ca}>${t}</text>`)};   // ano e, por baixo dele, o local do casamento (Tiago 05/12)
   const push=(d,arr,ok,cls)=>{if(ok)G.push([d,cls||'ok',ok]);else arr.push(d)};
   const pushN=(d,arr,ok,nob)=>{if(ok)G.push([d,'ok',ok]);else if(nob)G.push([d,'nob',nob,1]);else arr.push(d)};
   // pais (dois de cima) ligados ao filho (em baixo), em cotovelo
@@ -1187,6 +1187,34 @@ function fxList(f){
       ${x.excerto?`<div class="trans">${bold(x.excerto)}</div>`:''}
       ${e&&e.trans&&e.trans.length>(x.excerto||'').length+20?`<details><summary>ver transcrição completa</summary><div class="trans">${bold(e.trans)}</div></details>`:''}</div>`}).join('')}</div>`;
 }
+// profissão e data/local do casamento na árvore: um clique abre a imagem e a transcrição do assento de onde vêm (Tiago 06/12)
+const srcOk=x=>x&&(x.img||x.excerto||x.ig!=null||x.cap);
+const capsOf=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))].map(u=>webU()[u]).filter(Boolean);
+const factSrc=(q,f)=>{const L=(f.fx||[]).filter(srcOk).map(x=>[q,f,x]);for(const c of capsOf([f.valor,f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' ')))if(!L.some(y=>y[2].cap===c))L.push([q,f,{cap:c,titulo:capCap(c)}]);return L};   // fonte que é um site: mostra a captura de ecrã
+function profSrc(q){const fs=(q.f||[]).filter(f=>/Profiss|Ocupa/.test(f.tipo||'')).map(f=>[f,factSrc(q,f)]).filter(([,L])=>L.length);const pc=nrm(profCurta(q)||'');const m=fs.filter(([f])=>pc&&nrm(String(f.valor||f.desc||'')).includes(pc));return (m.length?m:fs).flatMap(([,L])=>L)}
+function cjSrc(a,b){const L=[];for(const f of cjCas(a,b))for(const x of [...(f.fx||[]),...capsOf([f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' ')).map(c=>({cap:c,titulo:capCap(c)}))])if(srcOk(x)&&!L.some(y=>y[2].img===x.img&&y[2].titulo===x.titulo)){const o=[a,b].map(i=>BY[i]).find(q=>q&&x.ig!=null&&q.ig&&q.ig[x.ig]&&q.ig[x.ig].f===x.img)||BY[a];L.push([o,f,x])}return L}
+function srcPop(tit,sub,L){
+  let m=document.getElementById('spmodal');if(m)m.remove();
+  m=document.createElement('div');m.id='spmodal';m.className='pmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label',tit);
+  const draw=()=>{m.innerHTML=`<div class="pmbox"><button class="mx" data-spx aria-label="Fechar">×</button><h2>${esc(tit)}</h2><div class="muted">${esc(sub)}</div>${L.map(([q,f,x])=>{
+    const e=x.ig!=null&&q.ig?q.ig[x.ig]:null,img=x.img||(e&&e.f)||(x.cap&&x.cap.img),box=x.box||(e&&e.box)||(x.cap&&x.cap.box),t=(e&&e.trans)||x.excerto||(x.cap?String(f.valor||f.desc||''):'');
+    const bold=s=>e&&e.neg?boldNeg('\n'+s,e.neg,e.nx).replace(/^\n/,''):boldPessoa(s,q,true,'');
+    const mk=box?`<div class="mark" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>`:'';
+    return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>
+      ${img?`<figure class="asimg"><a class="frame" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
+      ${t?`<div class="trans">${bold(t)}</div>`:(img?'':'<div class="muted">Sem imagem nem transcrição.</div>')}</div>`}).join('')}</div>`;
+    const b=m.querySelector('[data-spx]');b&&b.focus();
+    m.querySelectorAll('.frame').forEach(fr=>{const k=fr.querySelector('.mark'),im=fr.querySelector('img');if(!k||!im)return;const go=()=>{fr.scrollTop=Math.max(0,k.offsetTop-24)};im.complete&&im.naturalWidth?go():im.addEventListener('load',go,{once:true})});if(window.APP&&APP.media)APP.media(m)};   // abre no trecho marcado
+  draw();document.body.append(m);
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-spx]'))m.remove()});
+}   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans)
+function srcGo(el){if(el.dataset.sp==='p'){const q=BY[el.dataset.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q))}
+  else{const a=BY[el.dataset.a],b=BY[el.dataset.b];if(a&&b)srcPop('Casamento',`${a.n} × ${b.n}`,cjSrc(a.id,b.id))}}
+document.addEventListener('click',e=>{let t=e.target.closest('[data-sp]');
+  if(!t&&e.target.closest('#tin')&&!e.target.closest('button,.tb'))t=[...document.querySelectorAll('#tin .cjyr.src')].find(x=>{const r=x.getBoundingClientRect();return e.clientX>=r.left-3&&e.clientX<=r.right+3&&e.clientY>=r.top-3&&e.clientY<=r.bottom+3});   // o ano/local do casamento fica por baixo das faixas da árvore
+  if(!t)return;e.preventDefault();e.stopPropagation();srcGo(t)},true);
+document.addEventListener('keydown',e=>{const s=document.getElementById('spmodal');if(e.key==='Escape'&&s&&!document.getElementById('lb')?.classList.contains('on')){e.stopPropagation();s.remove();return}
+  const t=e.target.closest&&e.target.closest('[data-sp]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();srcGo(t)}},true);
 const LB={s:1,x:0,y:0};
 function lbOpen(src,box,cap){
   let el=document.getElementById('lb');

@@ -334,6 +334,9 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.narrow .tlab.tlabL .tyr,.tin.narrow .tplab .tyr,.tin.narrow .tdlab .tyr{display:block;font-size:.9em}}
 /* profissão e «conhecido por» nas caixas (artifact v396) */
 .tin .tb .tprof,.tin .tb .tkn{display:block;font-style:italic;color:var(--muted);font-size:.72rem;line-height:1.2;overflow-wrap:anywhere}
+.tin .tb .tprof.src{cursor:pointer;pointer-events:auto;text-decoration:underline dotted;text-underline-offset:2px}.tin .tb .tprof.src:hover{color:var(--accent)}
+.tin>svg .cjyr.src{pointer-events:auto;cursor:pointer;text-decoration:underline dotted}.tin>svg .cjyr.src:hover{fill:var(--accent)}   /* profissão e casamento abrem o assento de onde vêm (Tiago 06/12) */
+#spmodal{z-index:999}#spmodal .pmbox{width:min(760px,100%)}#spmodal .frame{max-height:60vh;overflow:auto}#spmodal .spit{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}#spmodal .spit:first-of-type{border-top:0;padding-top:0}
 /* pop-up da pessoa (artifact v397) */
 .pmodal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:12px}
 .pmbox{position:relative;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
