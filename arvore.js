@@ -1097,7 +1097,7 @@ function modalHtml(p){
   const nota=notavelTxt(p)||(((p.nt||[]).find(n=>n.texto)||{}).texto||'');
   const f=p.ft&&p.ft.web?`<img class="mfoto" data-m="${esc(p.ft.web)}" alt="Foto de ${esc(p.n)}">`:'';
   const ns=(p.ig||[]).length,nsrc=(p.src||[]).length;
-  return `<div class="mhd">${f}<div><h2 id="mtit">${esc(p.n)}${medalha(p)}</h2>${conhecidoPor(p)?`<div class="muted"><i>${esc(conhecidoPor(p))}</i></div>`:''}${prof.length?`<div class="mprof">${prof.map(esc).join(' · ')}</div>`:''}${ordensDe(p).length?`<div class="mord">${ordensDe(p).map(o=>`<div><span class="${medK(o)}">🎖\uFE0F</span> ${esc(o)}</div>`).join('')}</div>`:''}${prA(p)?`<div class="muted">${esc(prA(p))}</div>`:''}</div></div>
+  return `<div class="mhd">${f}<div><h2 id="mtit">${esc(p.n)}${medalha(p)}</h2>${conhecidoPor(p)?`<div class="muted"><i>${esc(conhecidoPor(p))}</i></div>`:''}${prof.length?`<div class="mprof">${prof.map(esc).join(' · ')}</div>`:''}${ordensDe(p).length?`<div class="mord">${ordensDe(p).map(o=>`<div${medOSrc(p,o).length?` class="mo src" data-sp="mo" data-a="${esc(p.id)}" data-o="${esc(o)}" role="button" tabindex="0" title="Ver a fonte da condecoração"`:''}><span class="${medK(o)}">🎖\uFE0F</span> ${esc(o)}</div>`).join('')}</div>`:''}${prA(p)?`<div class="muted">${esc(prA(p))}</div>`:''}</div></div>
   <div class="msec">${F(['Nascimento'])||''}${F(['Batizado','Batismo'])}${cas}${F(['Morte','Sepultamento'])}${!(p.f||[]).some(f=>['Nascimento','Batizado','Batismo','Morte'].includes(f.tipo)&&(f.data||f.local))&&!cas?'<div class="muted">Sem datas conhecidas.</div>':''}</div>
   <div class="msec"><div class="mrow"><b>Pais</b> ${lk(p.pa)}</div><div class="mrow"><b>Cônjuges</b> ${lk(p.cj)}</div><div class="mrow"><b>Filhos</b> ${lk(p.fl)}</div></div>
   ${nota?`<div class="msec mnota">${esc(String(nota).slice(0,320))}${String(nota).length>320?'…':''}</div>`:''}
@@ -1225,6 +1225,7 @@ function hlEvExt(T,q,f,w){const N=hlB(boldPessoa(T,q,true,''))[1],Dt=(q.f||[]).f
   const ok=[...T.matchAll(/[^.;\n]+/g)].map(m=>[m.index,m.index+m[0].length]).filter(([i,j])=>hit(Dt,i,j)||(hit(W,i,j)&&hit(N,i,j)));
   const inOk=x=>ok.some(([i,j])=>x[0]>=i&&x[0]<j);return Dt.concat(W.filter(inOk),L.filter(inOk))}
 function medFs(q){return (q.f||[]).filter(f=>/^(Condecora|Pr[ée]mio|Not[áa]vel)/i.test(f.tipo||'')&&ordensDe({f:[f]}).length)}
+function medOSrc(q,o){return medFs(q).filter(f=>ordensDe({f:[f]})[0]===o).flatMap(f=>factSrc(q,f))}
 function medSrc(q,k){return medFs(q).filter(f=>medK(ordensDe({f:[f]})[0])===k).flatMap(f=>factSrc(q,f))}   // a medalha abre a fonte da condecoração (Tiago 06/12)
 function srcPop(tit,sub,L,ext){
   let m=document.getElementById('spmodal');if(m)m.remove();
@@ -1243,6 +1244,7 @@ function srcPop(tit,sub,L,ext){
 }   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans)
 function srcGo(el){const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q),(T,q2,f)=>hlProf(T,[profCurta(q),f.valor,f.desc]))}
   else if(d.sp==='n'||d.sp==='d'){const q=BY[d.a],w=d.sp;if(q)srcPop(EVT[w][2],q.n,evSrc(q,w),(T,q2,f)=>hlEvExt(T,q,f,w))}
+  else if(d.sp==='mo'){const q=BY[d.a],o=d.o;if(q)srcPop('Condecoração: '+o,q.n,medOSrc(q,o),(T,q2,f)=>hlProf(T,[o]).concat(hlData(T,f.data)))}
   else if(d.sp==='m'){const q=BY[d.a];if(q)srcPop('Condecoração',q.n,medSrc(q,d.k||''),(T,q2,f)=>hlProf(T,[ordensDe({f:[f]})[0]]).concat(hlData(T,f.data)))}
   else{const a=BY[d.a],b=BY[d.b];if(a&&b)srcPop('Casamento',`${a.n} × ${b.n}`,cjSrc(a.id,b.id),(T,q,f)=>hlCasExt(T,q,f,a,b))}}
 window.addEventListener('click',e=>{let t=e.target.closest&&e.target.closest('[data-sp]');
