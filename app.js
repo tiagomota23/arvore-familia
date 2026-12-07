@@ -58,11 +58,35 @@
   };
 
   // ---------- dados da árvore: camada «gestor» (completa) ou «familia» (sem o trabalho interno)
+  const VER = {};   // versão das camadas já carregadas (arvore_export.versao; no demo, o Last-Modified do export)
+  async function versaoServidor(camada) {
+    if (DEMO) { const r = await fetch(`export/${camada}.json`, { method: 'HEAD', cache: 'no-cache' }); return r.ok ? (r.headers.get('last-modified') || r.headers.get('etag')) : null; }
+    const { data, error } = await sb.from('arvore_export').select('versao').eq('camada', camada).maybeSingle();
+    if (error) throw error;
+    return data && data.versao;
+  }
+  // dados ao vivo (BD fase 4, 07/12): cada decisão gera build + exportar.py --enviar; de 10 em 10 s, só com o separador visível,
+  // vê se a versão mudou e recarrega só os dados (ARV.reload mantém separador, pessoa aberta, filtros e scroll)
+  let VIGIA = null, AVER = false;
+  function vigiarVersao(camada) {
+    const ver = async () => {
+      if (AVER || !ME || document.visibilityState !== 'visible') return;
+      AVER = true;
+      try {
+        const v = await versaoServidor(camada);
+        if (v && VER[camada] && v !== VER[camada]) { const d = await carregarDados(camada); if (window.ARV && ARV.reload) ARV.reload(d); }
+      } catch (e) { console.warn('versão da árvore:', e); } finally { AVER = false; }
+    };
+    if (VIGIA) return;
+    VIGIA = setInterval(ver, 10000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ver(); });
+  }
   async function carregarDados(camada) {
-    if (DEMO) { const r = await fetch(`export/${camada}.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error('Falta export/' + camada + '.json — corra tools/exportar.py'); return r.json(); }
+    if (DEMO) { const r = await fetch(`export/${camada}.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error('Falta export/' + camada + '.json — corra tools/exportar.py'); VER[camada] = r.headers.get('last-modified') || r.headers.get('etag'); return r.json(); }
     const { data: v, error: e1 } = await sb.from('arvore_export').select('versao').eq('camada', camada).maybeSingle();
     if (e1) throw e1;
     if (!v) throw new Error('A árvore ainda não foi exportada para o Supabase.');
+    VER[camada] = v.versao;
     const key = `${ME.email}:${camada}`, c = await cache.get(key);
     if (c && c.versao === v.versao) return c.dados;
     const { data, error } = await sb.from('arvore_export').select('versao,dados').eq('camada', camada).single();
@@ -241,6 +265,7 @@
       $('#view-login').hidden = true; $('#view-app').hidden = false;
       conta();
       ARV.start(d, { gestor: ME.papel === 'gestor', ancora: ME.pessoa_id, email: ME.email });
+      vigiarVersao(camada);
     } catch (e) { console.error(e); gate('Não foi possível carregar a árvore: ' + esc(e.message || e), false); }
   }
   async function entrar() {
