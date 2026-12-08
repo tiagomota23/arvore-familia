@@ -358,6 +358,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .main,.sec .body,.asimg,.asimg figcaption{min-width:0;max-width:100%}
 /* fonte do facto: imagem já enquadrada no facto (box + ~10 % de margem), transcrição só com o trecho (pedido do Tiago 08/12, artifact) */
 .fxv{position:relative;display:block;overflow:hidden;width:100%;max-width:80ch;margin-top:6px;border:1px solid var(--line);border-radius:6px;background:#fff;aspect-ratio:4/1;cursor:zoom-in}
+.fxv.inteira{max-width:min(100%,460px)}
 .fxv img{position:absolute;left:0;top:0;width:100%;max-width:none;display:block;user-select:none}
 .rff{display:flex;flex-direction:column;gap:4px}.fxg{margin-top:6px}.fxg .fxv{margin-top:2px}
 @media (max-width:560px){.fact .ft{grid-column:1;grid-row:1}.fact>.fd{grid-column:1/-1;grid-row:2}.fact>.fd+div{grid-column:2;grid-row:1}.fxi{padding-left:6px}}

@@ -1001,7 +1001,7 @@ function show(p){
         const L=fxDaImg(p,i);if(!L.length)return e.trans?`<div class="trans">${btF(e.trans)}</div>`:'<div class="muted">Sem transcrição.</div>';
         /* imagem ligada a factos com box/trecho: um bloco por facto, enquadrado no facto (renderFonteFacto, artifact 08/12) */
         const cap=(e.titulo||'')+' · '+e.f;
-        return L.map(({f,x})=>`<div class="fxg"><div class="kv"><b>${esc(f.tipo||'Facto')}</b>${f.data?' <span class="muted">'+esc(f.data)+'</span>':''}</div>${renderFonteFacto({img:e.f,box:x.box||e.box,cap,excerto:x.trecho?x.excerto:null,trecho:x.trecho,trans:null,bold:bt,noimg:e.noimg})}</div>`).join('')
+        return L.map(({f,x})=>`<div class="fxg"><div class="kv"><b>${esc(f.tipo||'Facto')}</b>${f.data?' <span class="muted">'+esc(f.data)+'</span>':''}</div>${renderFonteFacto({img:e.f,box:x.box||e.box,boxes:x.boxes,cap,excerto:x.trecho?x.excerto:null,trecho:x.trecho,trans:null,bold:bt,noimg:e.noimg})}</div>`).join('')
           +(e.trans?`<details><summary>ver transcrição completa</summary><div class="trans">${fxMarca(e.trans,L.filter(o=>o.x.trecho).map(o=>o.x.excerto),bt,btF)}</div></details>`:'')})()}</figure>`}).join('')}</div>`));
   {const W=p.wc||[];if(W.length)H.push(sec('capturas',`Capturas dos sites (${W.length})`,`<div class="gal">${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
@@ -1030,29 +1030,34 @@ function fxList(f){
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'GEDCOM','outra árvore':'outra árvore',outra:'outra'};
   return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${f.fx.map(x0=>{
     // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
-    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box}:x0;   // imagens com números tapados (Tiago 30/11); sem excerto nem ref
+    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box,boxes:x0.boxes}:x0;   // imagens com números tapados (Tiago 30/11); sem excerto nem ref
     const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
     return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${capBtn((x.titulo||'')+' '+(x.ref||''))}
       ${x.img?` <button class="linkbtn" data-lb="${esc(x.img)}" data-box="${esc(JSON.stringify(x.box||e&&e.box||null))}" data-cap="${esc((x.titulo||'')+(x.ref?' · '+x.ref:''))}">${x.tipo==='assento'?'ver imagem do assento':'ver imagem do documento'}</button>`:''}
-      ${renderFonteFacto({img:x.img,box:x.box||e&&e.box,cap:(x.titulo||'')+(x.ref?' · '+x.ref:''),excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}</div>`}).join('')}</div>`;
+      ${renderFonteFacto({img:x.img,box:x.box||e&&e.box,boxes:x.boxes,cap:(x.titulo||'')+(x.ref?' · '+x.ref:''),excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}</div>`}).join('')}</div>`;
 }
 /* factos da pessoa cuja fonte aponta para a imagem i com box própria ou trecho */
 function fxDaImg(p,i){const out=[],seen=new Set();for(const f of [...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])])for(const x of f.fx||[])if(x.ig===i&&(okBox(x.box)||x.trecho)){const k=(f.tipo||'')+'|'+(x.excerto||'')+'|'+JSON.stringify(x.box||'');if(!seen.has(k)){seen.add(k);out.push({f,x})}}return out}
 /* ===== renderFonteFacto: ÚNICA forma de mostrar uma fonte de facto (imagem de assento/documento + transcrição), pedido do Tiago 08/12 «do it across the app» (artifact)
    o = {img, box, cap, excerto, trecho, trans, bold, noimg}; na webapp as imagens são privadas: data-m/data-mh + APP.media */
 const okBox=b=>!!(b&&b.length===4&&b[2]>b[0]&&b[3]>b[1]);
-function fxImg(img,box,cap){if(!img||!okBox(box))return '';return `<a class="fxv" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box))}" data-cap="${esc(cap||'')}" title="Abrir a imagem no facto"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap||'')}"><div class="mark"></div></a>`}
+/* várias zonas no mesmo facto (ex.: data e local separados por um número tapado): fx.boxes → um contorno por zona; box = união (enquadramento e zoom) (Arquiteto 08/12) */
+const okBoxes=bs=>Array.isArray(bs)?bs.filter(okBox):[];
+const boxUniao=bs=>[Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))];
+function fxImg(img,box,cap,boxes){const bs=okBoxes(boxes);if(bs.length)box=boxUniao(bs);if(!img||!okBox(box))return '';const multi=bs.length>1;return `<a class="fxv${FXV_INTEIRA?' inteira':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box))}"${multi?` data-boxes="${esc(JSON.stringify(bs))}"`:''} data-cap="${esc(cap||'')}" title="Abrir a imagem no facto"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap||'')}">${multi?bs.map(()=>'<div class="mark"></div>').join(''):'<div class="mark"></div>'}</a>`}
 function fxTrans(o){const B=o.bold||esc,ex=o.excerto,t=o.trans,ts=o.trechos||(o.trecho&&ex?[ex]:[]);
   if(ex){let h=`<div class="trans${o.trecho?' trecho':''}">${B(ex)}</div>`;if(t&&t.length>ex.length+20)h+=`<details><summary>ver transcrição completa</summary><div class="trans">${ts.length?fxMarca(t,ts,B):B(t)}</div></details>`;return h}
   return t?`<div class="trans">${ts.length?fxMarca(t,ts,B):B(t)}</div>`:''}
-function renderFonteFacto(o){return `<div class="rff">${o.noimg?'':fxImg(o.img,o.box,o.cap)}${fxTrans(o)}</div>`}
+function renderFonteFacto(o){return `<div class="rff">${o.noimg?'':fxImg(o.img,o.box,o.cap,o.boxes)}${fxTrans(o)}</div>`}
+const FXV_INTEIRA=true;   // experiência do Tiago aprovada (artifact v523, 08/12): imagem inteira, contorno só no facto; false volta ao recorte
 function fxvFit(img){const a=img.closest('.fxv');if(!a||a.classList.contains('full'))return;let b=null;try{b=JSON.parse(a.dataset.box)}catch(e){}if(!b)return;
   const iw=img.naturalWidth||1,ih=img.naturalHeight||1,x0=b[0]*iw,y0=b[1]*ih,bw=(b[2]-b[0])*iw,bh=(b[3]-b[1])*ih,mx=bw*.1,my=Math.max(bh*.1,ih*.02);
-  const X=Math.max(0,x0-mx),Y=Math.max(0,y0-my),W=Math.min(iw,x0+bw+mx)-X,H=Math.min(ih,y0+bh+my)-Y,P=v=>v*100+'%';
+  const X=FXV_INTEIRA?0:Math.max(0,x0-mx),Y=FXV_INTEIRA?0:Math.max(0,y0-my),W=FXV_INTEIRA?iw:Math.min(iw,x0+bw+mx)-X,H=FXV_INTEIRA?ih:Math.min(ih,y0+bh+my)-Y,P=v=>v*100+'%';
   a.style.aspectRatio=W+' / '+H;Object.assign(img.style,{width:P(iw/W),left:P(-X/W),top:P(-Y/H)});
-  const m=a.querySelector('.mark');if(m)Object.assign(m.style,{left:P((x0-X)/W),top:P((y0-Y)/H),width:P(bw/W),height:P(bh/H)})}
+  let bs=null;try{bs=JSON.parse(a.dataset.boxes||'null')}catch(e){}if(!Array.isArray(bs)||!bs.length)bs=[b];
+  a.querySelectorAll('.mark').forEach((m,i)=>{const q=bs[i];if(!q)return;Object.assign(m.style,{left:P((q[0]*iw-X)/W),top:P((q[1]*ih-Y)/H),width:P((q[2]-q[0])*iw/W),height:P((q[3]-q[1])*ih/H)})})}
 document.addEventListener('load',ev=>{if(ev.target.tagName==='IMG'&&ev.target.parentElement&&ev.target.parentElement.classList.contains('fxv'))fxvFit(ev.target)},true);
 /* transcrição completa com os trechos dos factos contornados (um ou vários) */
 function fxMarca(t,exs,bold,boldFirst){const cs=[].concat(exs||[]).map(ex=>String(ex||'').replace(/^[«"\s…]+|[»"\s…]+$/g,'')).filter(c=>c.length>10);
@@ -1106,7 +1111,7 @@ function srcPop(tit,sub,L,ext){
     const bold=s=>{const h=e&&e.neg?boldNeg('\n'+s,e.neg,e.nx).replace(/^\n/,''):boldPessoa(s,q,true,'');if(!ext)return h;const [T,S]=hlB(h),cut=T.search(/\.\s*Fonte\b/);return hlR(T,S.concat(ext(T,q,f).filter(x=>cut<0||x[0]<cut)))};
     const mk=box?`<div class="mark" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>`:'';
     return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>
-      ${img&&!x.cap&&okBox(box)?fxImg(img,box,x.titulo||img):img?`<figure class="asimg"><a class="frame${x.cap&&box?' capf':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
+      ${img&&!x.cap&&(okBox(box)||okBoxes(x.boxes).length)?fxImg(img,box,x.titulo||img,x.boxes):img?`<figure class="asimg"><a class="frame${x.cap&&box?' capf':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
       ${x.trecho&&x.excerto?fxTrans({excerto:x.excerto,trecho:true,trans:e&&e.trans,bold}):t?`<div class="trans">${bold(t)}</div>`:(img?'':'<div class="muted">Sem imagem nem transcrição.</div>')}</div>`}).join('')}</div>`;
     const b=m.querySelector('[data-spx]');b&&b.focus();
     m.querySelectorAll('.frame').forEach(fr=>{const k=fr.querySelector('.mark'),im=fr.querySelector('img');if(!k||!im)return;const go=()=>{if(!fr.isConnected||!im.offsetHeight)return;fr.scrollTop=Math.max(0,k.offsetTop-(fr.clientHeight-k.offsetHeight)/2)};if(window.ResizeObserver)new ResizeObserver(go).observe(im);im.addEventListener('load',()=>requestAnimationFrame(go),{once:true});requestAnimationFrame(go)});if(window.APP&&APP.media)APP.media(m)};   // abre no trecho marcado
@@ -1125,7 +1130,7 @@ for(const ev of ['pointerdown','pointerup','mousedown','mouseup','touchstart','t
 document.addEventListener('keydown',e=>{const s=document.getElementById('spmodal');if(e.key==='Escape'&&s&&!document.getElementById('lb')?.classList.contains('on')){e.stopPropagation();s.remove();return}
   const t=e.target.closest&&e.target.closest('[data-sp]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();srcGo(t)}},true);
 const LB={s:1,x:0,y:0};
-function lbOpen(src,box,cap){
+function lbOpen(src,box,cap,boxes){
   let el=document.getElementById('lb');
   if(!el){el=document.createElement('div');el.id='lb';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Imagem do assento');
     el.innerHTML='<div class="lbv"><div class="lbw"><img alt=""><div class="mark" hidden></div></div></div><div class="lbbar"><button data-z="1.25" aria-label="Aumentar">+</button><button data-z="0.8" aria-label="Diminuir">−</button><button data-z="0" aria-label="Ajustar ao ecrã">⟲</button><button data-f="1" class="lbf" hidden>Ver assento inteiro</button><button data-x="1" aria-label="Fechar">×</button></div><div class="lbcap"></div>';
@@ -1169,19 +1174,21 @@ function lbOpen(src,box,cap){
   LB.ready=false;LB.p0=null;
   /* âncora: põe o ponto (fx,fy) da imagem debaixo do ponto m do ecrã (passagem da miniatura para o lightbox) */
   LB.anchor=(fx,fy,m)=>{const r=v.getBoundingClientRect();LB.x=m.x-r.left-fx*(img.naturalWidth||1)*LB.s;LB.y=m.y-r.top-fy*(img.naturalHeight||1)*LB.s;LB.ap()};
-  img.onload=()=>{if(box&&box.length===4){mk.hidden=false;Object.assign(mk.style,{left:box[0]*100+'%',top:box[1]*100+'%',width:(box[2]-box[0])*100+'%',height:(box[3]-box[1])*100+'%'})}else mk.hidden=true;LB.fit();LB.ready=true};
+  img.onload=()=>{const w2=mk.parentElement;w2.querySelectorAll('.mark.extra').forEach(x=>x.remove());const bs=Array.isArray(boxes)&&boxes.length>1?boxes:(box&&box.length===4?[box]:[]);
+    const pos=(m,q)=>Object.assign(m.style,{left:q[0]*100+'%',top:q[1]*100+'%',width:(q[2]-q[0])*100+'%',height:(q[3]-q[1])*100+'%'});
+    if(bs.length){mk.hidden=false;pos(mk,bs[0]);bs.slice(1).forEach(q=>{const m=document.createElement('div');m.className='mark extra';pos(m,q);w2.append(m)})}else mk.hidden=true;LB.fit();LB.ready=true};
   img.src=src;img.alt=cap||'Imagem do assento';
   el.classList.add('on');LB.prev=document.activeElement;el.querySelector('[data-x]').focus();
 }
 function lbClose(){const el=document.getElementById('lb');if(el)el.classList.remove('on');if(LB.prev&&LB.prev.focus)LB.prev.focus()}
 // imagens privadas: o visor pede o URL assinado ao app.js
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-lb]');if(!b)return;ev.preventDefault();let box=null;try{box=JSON.parse(b.dataset.box||'null')}catch(e){}
-  window.APP.url('img/'+b.dataset.lb).then(u=>{if(u)lbOpen(u,box,b.dataset.cap)})});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-lb]');if(!b)return;ev.preventDefault();let box=null;try{box=JSON.parse(b.dataset.box||'null')}catch(e){}let bs=null;try{bs=JSON.parse(b.dataset.boxes||'null')}catch(e){}
+  window.APP.url('img/'+b.dataset.lb).then(u=>{if(u)lbOpen(u,box,b.dataset.cap,bs)})});
 /* pinça nos outros visualizadores (miniaturas, figuras, fotos): abre o lightbox na mesma imagem e o zoom continua lá; um dedo mantém o scroll (artifact v506).
    Na webapp a miniatura já tem o URL assinado da mesma imagem, por isso o lightbox abre logo com ele. */
 const PZSEL='.asimg img,.webcap img,.fxv img,.pmbox .mfoto,a.foto img';
 function pzOpen(t,m){const im=t.closest(PZSEL);if(!im||im.closest('#lb'))return false;const src=im.currentSrc||im.src;if(!src)return false;const a=im.closest('[data-lb]');let box=null;const q=im.getBoundingClientRect(),cl=x=>Math.min(1,Math.max(0,x));PZA={fx:cl((m.x-q.left)/(q.width||1)),fy:cl((m.y-q.top)/(q.height||1)),m};
-  if(a){try{box=JSON.parse(a.dataset.box||'null')}catch(e){}lbOpen(src,box,a.dataset.cap)}else lbOpen(src,null,im.alt);return true}
+  if(a){let bs=null;try{box=JSON.parse(a.dataset.box||'null');bs=JSON.parse(a.dataset.boxes||'null')}catch(e){}lbOpen(src,box,a.dataset.cap,bs)}else lbOpen(src,null,im.alt);return true}
 let PZ=null,PZA=null;
 document.addEventListener('touchstart',ev=>{if(ev.touches.length!==2||PZ)return;const[a,b]=ev.touches;
   if(!a.target.closest||!a.target.closest(PZSEL)||a.target.closest(PZSEL)!==(b.target.closest&&b.target.closest(PZSEL)))return;
