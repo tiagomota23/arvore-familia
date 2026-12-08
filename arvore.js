@@ -351,7 +351,10 @@ function boldPessoa(txt,p,main,what){
     // nome dentro de um nome mais longo de outra pessoa («Lúcio António de Sousa Campos»): a palavra anterior, com maiúscula, não é desta pessoa
     if(k>0&&/^\s+$/.test(txt.slice(W[k-1].j,W[k].i))&&/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(txt.slice(W[k-1].i))&&!NSTOP.has(W[k-1].t)&&!has(W[k-1].t)&&givenSet().has(W[k-1].t)){k=e;continue}
     // e o simétrico, só para um nome próprio comum sozinho: «neto de António Joaquim…» é outra pessoa
-    if(got.length===1&&NCOMUM.has(got[0])&&e+1<W.length&&/^\s+$/.test(txt.slice(W[e].j,W[e+1].i))&&/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(txt.slice(W[e+1].i))&&!NSTOP.has(W[e+1].t)&&!has(W[e+1].t)){k=e;continue}
+    // nome próprio sozinho (comum ou não): não é desta pessoa se vem depois de «padrinhos», «madrinha», «testemunhas», «avó»… (Tiago 08/12)
+    if(got.length===1&&/\b(?:padrinhos?|madrinhas?|testemunhas?|av[óôo]s?|tios?|tias?|sogros?|sogras?|cunhad[oa]s?|irm[ãa]os?|irm[ãa]s?)\b[^.;]{0,40}$/i.test(txt.slice(Math.max(0,W[k].i-60),W[k].i))){k=e;continue}
+    // …nem se é seguido de um apelido em maiúscula que não é dela («Josephina Gonçalves Martins» na ficha de Josefina Lopes de Abreu)
+    if(got.length===1&&e+1<W.length&&/^\s+$/.test(txt.slice(W[e].j,W[e+1].i))&&/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(txt.slice(W[e+1].i))&&!NSTOP.has(W[e+1].t)&&!has(W[e+1].t)){k=e;continue}
     // nome próprio comum sozinho («Maria», «Catherina») só conta se a pessoa é a protagonista do assento, e só a 1.ª vez
     const ok=got.includes(first)&&(got.length>=2||!NCOMUM.has(first)||(main&&!usedMain&&(usedMain=true)));
     if(!ok){k=e;continue}
@@ -1136,12 +1139,14 @@ function lbOpen(src,box,cap,boxes){
     el.innerHTML='<div class="lbv"><div class="lbw"><img alt=""><div class="mark" hidden></div></div></div><div class="lbbar"><button data-z="1.25" aria-label="Aumentar">+</button><button data-z="0.8" aria-label="Diminuir">−</button><button data-z="0" aria-label="Ajustar ao ecrã">⟲</button><button data-f="1" class="lbf" hidden>Ver assento inteiro</button><button data-x="1" aria-label="Fechar">×</button></div><div class="lbcap"></div>';
     document.body.appendChild(el);
     const v=el.querySelector('.lbv'),w=el.querySelector('.lbw');let d=null;
-    const ap=()=>{w.style.transform=`translate(${LB.x}px,${LB.y}px) scale(${LB.s})`};LB.ap=ap;
-    const zoom=(k,cx,cy)=>{const r=v.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;const ns=Math.min(12,Math.max(.1,LB.s*k));LB.x=cx-(cx-LB.x)*ns/LB.s;LB.y=cy-(cy-LB.y)*ns/LB.s;LB.s=ns;ap()};
+    /* limites: escala entre metade do enquadramento e 12×; a imagem nunca sai toda do ecrã (fica sempre ≥ 60 px à vista) */
+    const ap=()=>{const im=w.querySelector('img'),r=v.getBoundingClientRect(),iw=(im.naturalWidth||1)*LB.s,ih=(im.naturalHeight||1)*LB.s,M=60;
+      LB.x=Math.min(r.width-M,Math.max(M-iw,LB.x));LB.y=Math.min(r.height-M,Math.max(M-ih,LB.y));w.style.transform=`translate(${LB.x}px,${LB.y}px) scale(${LB.s})`};LB.ap=ap;
+    const zoom=(k,cx,cy)=>{const r=v.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;const ns=Math.min(12,Math.max((LB.s0||.2)*.5,LB.s*k));LB.x=cx-(cx-LB.x)*ns/LB.s;LB.y=cy-(cy-LB.y)*ns/LB.s;LB.s=ns;ap()};
     LB.zoom=zoom;
     /* pinça (artifact v506, Tiago 08/12): ps() guarda o estado inicial, pm() escala à volta do ponto médio e desloca com ele */
     LB.ps=(m,dist)=>{const r=v.getBoundingClientRect();LB.p0={s:LB.s,x:LB.x,y:LB.y,mx:m.x-r.left,my:m.y-r.top,d:Math.max(dist,1)}};
-    LB.pm=(m,dist)=>{const b=LB.p0;if(!b)return;const r=v.getBoundingClientRect(),mx=m.x-r.left,my=m.y-r.top,ns=Math.min(12,Math.max(.1,b.s*dist/b.d));LB.x=mx-(b.mx-b.x)*ns/b.s;LB.y=my-(b.my-b.y)*ns/b.s;LB.s=ns;ap()};
+    LB.pm=(m,dist)=>{const b=LB.p0;if(!b)return;const r=v.getBoundingClientRect(),mx=m.x-r.left,my=m.y-r.top,ns=Math.min(12,Math.max((LB.s0||.2)*.5,b.s*dist/b.d));LB.x=mx-(b.mx-b.x)*ns/b.s;LB.y=my-(b.my-b.y)*ns/b.s;LB.s=ns;ap()};
     const P=new Map(),two=()=>{const[a,b]=[...P.values()];return{m:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},d:Math.hypot(a.x-b.x,a.y-b.y)}};
     v.addEventListener('wheel',ev=>{ev.preventDefault();const r=v.getBoundingClientRect();zoom(ev.ctrlKey?Math.exp(-ev.deltaY*.01):(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
     v.addEventListener('pointerdown',ev=>{P.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{v.setPointerCapture(ev.pointerId)}catch(e){}v.classList.add('drag');
@@ -1150,20 +1155,27 @@ function lbOpen(src,box,cap,boxes){
       if(P.size>=2){const t=two();LB.pm(t.m,t.d)}else if(d){LB.x=ev.clientX-d.x;LB.y=ev.clientY-d.y;ap()}});
     const up=ev=>{P.delete(ev.pointerId);LB.p0=null;if(P.size===1){const[q]=[...P.values()];d={x:q.x-LB.x,y:q.y-LB.y}}else if(P.size>=2){const t=two();LB.ps(t.m,t.d)}else{d=null;v.classList.remove('drag')}};
     v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
-    el.addEventListener('gesturestart',ev=>ev.preventDefault());
-    v.addEventListener('dblclick',ev=>{const r=v.getBoundingClientRect();zoom(2,ev.clientX-r.left,ev.clientY-r.top)});
+    for(const g of ['gesturestart','gesturechange','gestureend'])el.addEventListener(g,ev=>ev.preventDefault(),{passive:false});
+    el.addEventListener('touchmove',ev=>ev.preventDefault(),{passive:false});   /* nada no lightbox faz scroll nem zoom à página */
+    el.addEventListener('touchstart',ev=>{if(ev.touches.length>1)ev.preventDefault()},{passive:false});
+    /* duplo toque (dedo): amplia 2,5× no ponto; se já está ampliado, volta ao enquadramento */
+    let tap=null;v.addEventListener('pointerup',ev=>{if(ev.pointerType==='mouse')return;const n=Date.now();if(tap&&n-tap.t<320&&Math.hypot(ev.clientX-tap.x,ev.clientY-tap.y)<30){tap=null;const r=v.getBoundingClientRect();if(LB.s>(LB.sf||LB.s0)*1.3)LB.fit();else zoom(2.5,ev.clientX-r.left,ev.clientY-r.top)}else tap={t:n,x:ev.clientX,y:ev.clientY}});
+    v.addEventListener('dblclick',ev=>{if(ev.pointerType&&ev.pointerType!=='mouse')return;const r=v.getBoundingClientRect();zoom(2,ev.clientX-r.left,ev.clientY-r.top)});
     el.querySelector('.lbbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x)return lbClose();if(b.dataset.f){LB.full=!LB.full;LB.lbl();return LB.fit()}const z=+b.dataset.z;z?zoom(z):LB.fit()});
     document.addEventListener('keydown',ev=>{if(!el.classList.contains('on'))return;if(ev.key==='Escape')lbClose();if(ev.key==='+'||ev.key==='=')zoom(1.25);if(ev.key==='-')zoom(.8)});
   }
   const img=el.querySelector('img'),mk=el.querySelector('.mark'),v=el.querySelector('.lbv');
   el.querySelector('.lbcap').textContent=cap||'';
   /* o lightbox ocupa a área visível (visualViewport), mesmo se a página transbordar na largura (ex.: links longos no telemóvel) */
-  const VV=window.visualViewport;if(VV)Object.assign(el.style,{left:VV.offsetLeft+'px',top:VV.offsetTop+'px',width:VV.width+'px',height:VV.height+'px',right:'auto',bottom:'auto'});
+  /* se a página já estiver ampliada (zoom do browser), o lightbox desfaz essa escala: botões e legenda ficam sempre do mesmo tamanho */
+  LB.vv=()=>{const VV=window.visualViewport;if(!VV)return;const k=VV.scale||1;Object.assign(el.style,{left:VV.offsetLeft+'px',top:VV.offsetTop+'px',width:VV.width*k+'px',height:VV.height*k+'px',right:'auto',bottom:'auto',transformOrigin:'0 0',transform:k!==1?`scale(${1/k})`:''})};LB.vv();
+  if(!LB.vvOn&&window.visualViewport){LB.vvOn=1;const f=()=>{if(el.classList.contains('on'))LB.vv()};visualViewport.addEventListener('resize',f);visualViewport.addEventListener('scroll',f)}
   /* com box: abre enquadrado no facto (box + ~15 % de margem de cada lado); «Ver assento inteiro» ajusta a imagem toda e mantém o contorno (pedido do Tiago 08/12, artifact v508) */
   const hasBox=!!(box&&box.length===4&&box[2]>box[0]&&box[3]>box[1]),fb=el.querySelector('[data-f]');LB.full=!hasBox;fb.hidden=!hasBox;
   LB.lbl=()=>{fb.textContent=LB.full?'Ver o facto':'Ver assento inteiro';fb.setAttribute('aria-pressed',String(LB.full))};LB.lbl();
   LB.fit=()=>{const r=v.getBoundingClientRect(),iw=img.naturalWidth||1,ih=img.naturalHeight||1;
-    if(LB.full||!hasBox){LB.s=Math.min(r.width/iw,r.height/ih)*.96;LB.x=(r.width-iw*LB.s)/2;LB.y=(r.height-ih*LB.s)/2;return LB.ap()}
+    LB.s0=Math.min(r.width/iw,r.height/ih)*.96;
+    if(LB.full||!hasBox){LB.s=LB.s0;LB.x=(r.width-iw*LB.s)/2;LB.y=(r.height-ih*LB.s)/2;return LB.ap()}
     const bw=(box[2]-box[0])*iw,bh=(box[3]-box[1])*ih,mx=Math.max(bw*.15,iw*.02),my=Math.max(bh*.15,ih*.02);
     /* a margem não passa das bordas da imagem (box larga = no máximo a largura toda) */
     const X0=Math.max(0,box[0]*iw-mx),X1=Math.min(iw,box[2]*iw+mx),Y0=Math.max(0,box[1]*ih-my),Y1=Math.min(ih,box[3]*ih+my),w=X1-X0,h=Y1-Y0;
@@ -1171,6 +1183,7 @@ function lbOpen(src,box,cap,boxes){
     /* ecrã estreito e box larga demais para se ler: abre à escala de leitura (≥ 60 % do tamanho real), ancorado ao canto superior esquerdo da box; desliza-se com um dedo (Arquiteto 08/12) */
     if(r.width<700&&LB.s<.6){LB.s=.6;LB.x=12-X0*LB.s;LB.y=64-Y0*LB.s;return LB.ap()}
     LB.x=r.width/2-(X0+w/2)*LB.s;LB.y=r.height/2-(box[1]*ih+bh/2)*LB.s;LB.ap()};
+  {const f0=LB.fit;LB.fit=()=>{f0();LB.sf=LB.s}}   /* escala do enquadramento: o duplo toque volta a ela */
   LB.ready=false;LB.p0=null;
   /* âncora: põe o ponto (fx,fy) da imagem debaixo do ponto m do ecrã (passagem da miniatura para o lightbox) */
   LB.anchor=(fx,fy,m)=>{const r=v.getBoundingClientRect();LB.x=m.x-r.left-fx*(img.naturalWidth||1)*LB.s;LB.y=m.y-r.top-fy*(img.naturalHeight||1)*LB.s;LB.ap()};
@@ -1197,6 +1210,9 @@ document.addEventListener('touchmove',ev=>{if(!PZ)return;ev.preventDefault();if(
   if(!LB.p0){if(PZA){LB.anchor(PZA.fx,PZA.fy,m);PZA=null}LB.ps(m,d)}else LB.pm(m,d)},{passive:false});
 const pzEnd=ev=>{if(PZ&&ev.touches.length===0){PZ=null;LB.p0=null}};
 document.addEventListener('touchend',pzEnd);document.addEventListener('touchcancel',pzEnd);
+/* Safari (iOS): o pinch nas imagens dos visualizadores nunca amplia a página — vai para o lightbox */
+for(const g of ['gesturestart','gesturechange'])document.addEventListener(g,ev=>{const t=ev.target;if(document.getElementById('lb')?.classList.contains('on')||(t&&t.closest&&t.closest(PZSEL+',.fxv,.asimg,.webcap')))ev.preventDefault()},{passive:false});
+document.addEventListener('touchmove',ev=>{if(ev.touches.length<2)return;const t=ev.touches[0].target;if(document.getElementById('lb')?.classList.contains('on')||(t&&t.closest&&t.closest(PZSEL+',.fxv,.asimg,.webcap')))ev.preventDefault()},{passive:false});
 document.addEventListener('wheel',ev=>{if(!ev.ctrlKey||!ev.target.closest||ev.target.closest('#lb')||!ev.target.closest(PZSEL))return;const k=Math.exp(-ev.deltaY*.01);if(k<=1)return;ev.preventDefault();
   const m={x:ev.clientX,y:ev.clientY};if(!pzOpen(ev.target,m))return;const go=()=>{if(!LB.ready)return setTimeout(go,30);if(PZA){LB.anchor(PZA.fx,PZA.fy,m);PZA=null}LB.zoom(k,m.x,m.y)};go()},{passive:false});
 (function(){const w=document.getElementById('wrap'),b=document.getElementById('sidetg');if(!w||!b)return;
