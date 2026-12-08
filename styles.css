@@ -353,3 +353,6 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 @media (max-width:700px){.pmodal{padding:6px}.pmbox{width:100%;max-height:96vh}}
 .tin.compact .tb.cx .tn{pointer-events:auto;cursor:pointer}
 .pmbox .mctr{margin-right:auto}
+/* URLs longos não alargam a ficha no telemóvel (artifact v511, Tiago 08/12) */
+.main,.sec .body,.mono,.kv,.asimg figcaption,a[href^="http"]{overflow-wrap:anywhere;word-break:break-word}
+.main,.sec .body,.asimg,.asimg figcaption{min-width:0;max-width:100%}
