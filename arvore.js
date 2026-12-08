@@ -1109,10 +1109,19 @@ function lbOpen(src,box,cap){
     const v=el.querySelector('.lbv'),w=el.querySelector('.lbw');let d=null;
     const ap=()=>{w.style.transform=`translate(${LB.x}px,${LB.y}px) scale(${LB.s})`};LB.ap=ap;
     const zoom=(k,cx,cy)=>{const r=v.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;const ns=Math.min(12,Math.max(.1,LB.s*k));LB.x=cx-(cx-LB.x)*ns/LB.s;LB.y=cy-(cy-LB.y)*ns/LB.s;LB.s=ns;ap()};
-    v.addEventListener('wheel',ev=>{ev.preventDefault();const r=v.getBoundingClientRect();zoom(ev.deltaY<0?1.15:1/1.15,ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
-    v.addEventListener('pointerdown',ev=>{d={x:ev.clientX-LB.x,y:ev.clientY-LB.y};v.classList.add('drag');v.setPointerCapture(ev.pointerId)});
-    v.addEventListener('pointermove',ev=>{if(!d)return;LB.x=ev.clientX-d.x;LB.y=ev.clientY-d.y;ap()});
-    v.addEventListener('pointerup',()=>{d=null;v.classList.remove('drag')});
+    LB.zoom=zoom;
+    /* pinça (artifact v506, Tiago 08/12): ps() guarda o estado inicial, pm() escala à volta do ponto médio e desloca com ele */
+    LB.ps=(m,dist)=>{const r=v.getBoundingClientRect();LB.p0={s:LB.s,x:LB.x,y:LB.y,mx:m.x-r.left,my:m.y-r.top,d:Math.max(dist,1)}};
+    LB.pm=(m,dist)=>{const b=LB.p0;if(!b)return;const r=v.getBoundingClientRect(),mx=m.x-r.left,my=m.y-r.top,ns=Math.min(12,Math.max(.1,b.s*dist/b.d));LB.x=mx-(b.mx-b.x)*ns/b.s;LB.y=my-(b.my-b.y)*ns/b.s;LB.s=ns;ap()};
+    const P=new Map(),two=()=>{const[a,b]=[...P.values()];return{m:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},d:Math.hypot(a.x-b.x,a.y-b.y)}};
+    v.addEventListener('wheel',ev=>{ev.preventDefault();const r=v.getBoundingClientRect();zoom(ev.ctrlKey?Math.exp(-ev.deltaY*.01):(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
+    v.addEventListener('pointerdown',ev=>{P.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{v.setPointerCapture(ev.pointerId)}catch(e){}v.classList.add('drag');
+      if(P.size===2){d=null;const t=two();LB.ps(t.m,t.d)}else if(P.size===1){LB.p0=null;d={x:ev.clientX-LB.x,y:ev.clientY-LB.y}}});
+    v.addEventListener('pointermove',ev=>{if(!P.has(ev.pointerId))return;P.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+      if(P.size>=2){const t=two();LB.pm(t.m,t.d)}else if(d){LB.x=ev.clientX-d.x;LB.y=ev.clientY-d.y;ap()}});
+    const up=ev=>{P.delete(ev.pointerId);LB.p0=null;if(P.size===1){const[q]=[...P.values()];d={x:q.x-LB.x,y:q.y-LB.y}}else if(P.size>=2){const t=two();LB.ps(t.m,t.d)}else{d=null;v.classList.remove('drag')}};
+    v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
+    el.addEventListener('gesturestart',ev=>ev.preventDefault());
     v.addEventListener('dblclick',ev=>{const r=v.getBoundingClientRect();zoom(2,ev.clientX-r.left,ev.clientY-r.top)});
     el.querySelector('.lbbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x)return lbClose();const z=+b.dataset.z;z?zoom(z):LB.fit()});
     document.addEventListener('keydown',ev=>{if(!el.classList.contains('on'))return;if(ev.key==='Escape')lbClose();if(ev.key==='+'||ev.key==='=')zoom(1.25);if(ev.key==='-')zoom(.8)});
@@ -1120,7 +1129,10 @@ function lbOpen(src,box,cap){
   const img=el.querySelector('img'),mk=el.querySelector('.mark'),v=el.querySelector('.lbv');
   el.querySelector('.lbcap').textContent=cap||'';
   LB.fit=()=>{const r=v.getBoundingClientRect(),iw=img.naturalWidth||1,ih=img.naturalHeight||1;LB.s=Math.min(r.width/iw,r.height/ih)*.96;LB.x=(r.width-iw*LB.s)/2;LB.y=(r.height-ih*LB.s)/2;LB.ap()};
-  img.onload=()=>{if(box&&box.length===4){mk.hidden=false;Object.assign(mk.style,{left:box[0]*100+'%',top:box[1]*100+'%',width:(box[2]-box[0])*100+'%',height:(box[3]-box[1])*100+'%'})}else mk.hidden=true;LB.fit()};
+  LB.ready=false;LB.p0=null;
+  /* âncora: põe o ponto (fx,fy) da imagem debaixo do ponto m do ecrã (passagem da miniatura para o lightbox) */
+  LB.anchor=(fx,fy,m)=>{const r=v.getBoundingClientRect();LB.x=m.x-r.left-fx*(img.naturalWidth||1)*LB.s;LB.y=m.y-r.top-fy*(img.naturalHeight||1)*LB.s;LB.ap()};
+  img.onload=()=>{if(box&&box.length===4){mk.hidden=false;Object.assign(mk.style,{left:box[0]*100+'%',top:box[1]*100+'%',width:(box[2]-box[0])*100+'%',height:(box[3]-box[1])*100+'%'})}else mk.hidden=true;LB.fit();LB.ready=true};
   img.src=src;img.alt=cap||'Imagem do assento';
   el.classList.add('on');LB.prev=document.activeElement;el.querySelector('[data-x]').focus();
 }
@@ -1128,6 +1140,21 @@ function lbClose(){const el=document.getElementById('lb');if(el)el.classList.rem
 // imagens privadas: o visor pede o URL assinado ao app.js
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-lb]');if(!b)return;ev.preventDefault();let box=null;try{box=JSON.parse(b.dataset.box||'null')}catch(e){}
   window.APP.url('img/'+b.dataset.lb).then(u=>{if(u)lbOpen(u,box,b.dataset.cap)})});
+/* pinça nos outros visualizadores (miniaturas, figuras, fotos): abre o lightbox na mesma imagem e o zoom continua lá; um dedo mantém o scroll (artifact v506).
+   Na webapp a miniatura já tem o URL assinado da mesma imagem, por isso o lightbox abre logo com ele. */
+const PZSEL='.asimg img,.webcap img,.pmbox .mfoto,a.foto img';
+function pzOpen(t,m){const im=t.closest(PZSEL);if(!im||im.closest('#lb'))return false;const src=im.currentSrc||im.src;if(!src)return false;const a=im.closest('[data-lb]');let box=null;const q=im.getBoundingClientRect(),cl=x=>Math.min(1,Math.max(0,x));PZA={fx:cl((m.x-q.left)/(q.width||1)),fy:cl((m.y-q.top)/(q.height||1)),m};
+  if(a){try{box=JSON.parse(a.dataset.box||'null')}catch(e){}lbOpen(src,box,a.dataset.cap)}else lbOpen(src,null,im.alt);return true}
+let PZ=null,PZA=null;
+document.addEventListener('touchstart',ev=>{if(ev.touches.length!==2||PZ)return;const[a,b]=ev.touches;
+  if(!a.target.closest||!a.target.closest(PZSEL)||a.target.closest(PZSEL)!==(b.target.closest&&b.target.closest(PZSEL)))return;
+  ev.preventDefault();if(pzOpen(a.target,{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}))PZ={};},{passive:false});
+document.addEventListener('touchmove',ev=>{if(!PZ)return;ev.preventDefault();if(ev.touches.length<2||!LB.ready)return;const[a,b]=ev.touches,m={x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2},d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  if(!LB.p0){if(PZA){LB.anchor(PZA.fx,PZA.fy,m);PZA=null}LB.ps(m,d)}else LB.pm(m,d)},{passive:false});
+const pzEnd=ev=>{if(PZ&&ev.touches.length===0){PZ=null;LB.p0=null}};
+document.addEventListener('touchend',pzEnd);document.addEventListener('touchcancel',pzEnd);
+document.addEventListener('wheel',ev=>{if(!ev.ctrlKey||!ev.target.closest||ev.target.closest('#lb')||!ev.target.closest(PZSEL))return;const k=Math.exp(-ev.deltaY*.01);if(k<=1)return;ev.preventDefault();
+  const m={x:ev.clientX,y:ev.clientY};if(!pzOpen(ev.target,m))return;const go=()=>{if(!LB.ready)return setTimeout(go,30);if(PZA){LB.anchor(PZA.fx,PZA.fy,m);PZA=null}LB.zoom(k,m.x,m.y)};go()},{passive:false});
 (function(){const w=document.getElementById('wrap'),b=document.getElementById('sidetg');if(!w||!b)return;
 function set(h){w.classList.toggle('noside',h);b.textContent=h?'›':'‹';b.title=h?'Mostrar o painel de pesquisa':'Esconder o painel de pesquisa';b.setAttribute('aria-expanded',String(!h));try{localStorage.setItem('arv-semlado',h?'1':'0')}catch(e){}window.dispatchEvent(new Event('resize'))}
 let h=false;try{h=localStorage.getItem('arv-semlado')==='1'}catch(e){}set(h);
