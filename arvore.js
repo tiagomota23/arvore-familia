@@ -994,7 +994,7 @@ function show(p){
   if(p.ig&&p.ig.length)H.push(sec('assentos',`Imagens dos assentos (${p.ig.length})`,`<div class="gal">${p.ig.map(e=>{
     const b=e.box?`<div class="mark" style="left:${e.box[0]*100}%;top:${e.box[1]*100}%;width:${(e.box[2]-e.box[0])*100}%;height:${(e.box[3]-e.box[1])*100}%"></div>`:'';
     const dl=(e.dec||[]).map(x=>{const d=p.dc.find(y=>y.did===x);return d?`${esc(x)} «${esc(d.campo)}»`:esc(x)}).join(', ');
-    return `<figure class="asimg" data-igf="${esc(e.f)}"${e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`:`<a class="frame" data-mh="img/${esc(e.f)}" target="_blank" rel="noopener" title="Abrir a imagem"><img data-m="img/${esc(e.f)}" loading="lazy" alt="${esc(e.what||e.f)}">${b}</a>`}
+    return `<figure class="asimg" data-igf="${esc(e.f)}"${e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`:`<a class="frame" data-mh="img/${esc(e.f)}" data-lb="${esc(e.f)}" data-box="${esc(JSON.stringify(e.box||null))}" data-cap="${esc((e.titulo||'')+' · '+e.f)}" title="Abrir a imagem"><img data-m="img/${esc(e.f)}" loading="lazy" alt="${esc(e.what||e.f)}">${b}</a>`}
       <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong></div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
       ${e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}
       ${e.trans?`<div class="trans">${e.neg?boldNeg(e.trans,e.neg,e.nx):e.dec&&!e.fact?boldPessoa(e.trans,p,false,''):boldPessoa(e.trans,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what)}</div>`:'<div class="muted">Sem transcrição.</div>'}</figure>`}).join('')}</div>`));
@@ -1003,7 +1003,7 @@ function show(p){
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div></figcaption></figure>`}).join('')}</div>`))}
   const ext=[];
-  if(p.src.length)ext.push(`<details><summary>Fontes do perfil (${p.src.length})</summary><ul>${p.src.map(s=>`<li>${esc(s)}${capBtn(s)}</li>`).join('')}</ul></details>`);
+  if(p.src.length)ext.push(`<div class="kv"><b>Fontes do perfil (${p.src.length})</b><ul>${p.src.map(s=>`<li>${esc(s)}${capBtn(s)}</li>`).join('')}</ul></div>`);   // lista à vista, sem <details> (Tiago 08/12)
   if(p.lk.length)ext.push(`<div class="kv"><b>Ligações:</b> ${p.lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`);
   if(p.fi.length)ext.push(`<div class="kv"><b>Fichas biográficas:</b> <span class="mono">${esc(p.fi.join(', '))}</span></div>`);
   if(p.gd.length||p.ge)ext.push(`<div class="kv"><b>Geni:</b> ${p.ge?'âncora WFT ('+esc(p.ge)+') ':''}<span class="mono">${esc(p.gd.join(', '))}</span></div>`);
@@ -1104,7 +1104,7 @@ const LB={s:1,x:0,y:0};
 function lbOpen(src,box,cap){
   let el=document.getElementById('lb');
   if(!el){el=document.createElement('div');el.id='lb';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Imagem do assento');
-    el.innerHTML='<div class="lbv"><div class="lbw"><img alt=""><div class="mark" hidden></div></div></div><div class="lbbar"><button data-z="1.25" aria-label="Aumentar">+</button><button data-z="0.8" aria-label="Diminuir">−</button><button data-z="0" aria-label="Ajustar ao ecrã">⟲</button><button data-x="1" aria-label="Fechar">×</button></div><div class="lbcap"></div>';
+    el.innerHTML='<div class="lbv"><div class="lbw"><img alt=""><div class="mark" hidden></div></div></div><div class="lbbar"><button data-z="1.25" aria-label="Aumentar">+</button><button data-z="0.8" aria-label="Diminuir">−</button><button data-z="0" aria-label="Ajustar ao ecrã">⟲</button><button data-f="1" class="lbf" hidden>Ver assento inteiro</button><button data-x="1" aria-label="Fechar">×</button></div><div class="lbcap"></div>';
     document.body.appendChild(el);
     const v=el.querySelector('.lbv'),w=el.querySelector('.lbw');let d=null;
     const ap=()=>{w.style.transform=`translate(${LB.x}px,${LB.y}px) scale(${LB.s})`};LB.ap=ap;
@@ -1123,12 +1123,20 @@ function lbOpen(src,box,cap){
     v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
     el.addEventListener('gesturestart',ev=>ev.preventDefault());
     v.addEventListener('dblclick',ev=>{const r=v.getBoundingClientRect();zoom(2,ev.clientX-r.left,ev.clientY-r.top)});
-    el.querySelector('.lbbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x)return lbClose();const z=+b.dataset.z;z?zoom(z):LB.fit()});
+    el.querySelector('.lbbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.x)return lbClose();if(b.dataset.f){LB.full=!LB.full;LB.lbl();return LB.fit()}const z=+b.dataset.z;z?zoom(z):LB.fit()});
     document.addEventListener('keydown',ev=>{if(!el.classList.contains('on'))return;if(ev.key==='Escape')lbClose();if(ev.key==='+'||ev.key==='=')zoom(1.25);if(ev.key==='-')zoom(.8)});
   }
   const img=el.querySelector('img'),mk=el.querySelector('.mark'),v=el.querySelector('.lbv');
   el.querySelector('.lbcap').textContent=cap||'';
-  LB.fit=()=>{const r=v.getBoundingClientRect(),iw=img.naturalWidth||1,ih=img.naturalHeight||1;LB.s=Math.min(r.width/iw,r.height/ih)*.96;LB.x=(r.width-iw*LB.s)/2;LB.y=(r.height-ih*LB.s)/2;LB.ap()};
+  /* o lightbox ocupa a área visível (visualViewport), mesmo se a página transbordar na largura (ex.: links longos no telemóvel) */
+  const VV=window.visualViewport;if(VV)Object.assign(el.style,{left:VV.offsetLeft+'px',top:VV.offsetTop+'px',width:VV.width+'px',height:VV.height+'px',right:'auto',bottom:'auto'});
+  /* com box: abre enquadrado no facto (box + ~15 % de margem de cada lado); «Ver assento inteiro» ajusta a imagem toda e mantém o contorno (pedido do Tiago 08/12, artifact v508) */
+  const hasBox=!!(box&&box.length===4&&box[2]>box[0]&&box[3]>box[1]),fb=el.querySelector('[data-f]');LB.full=!hasBox;fb.hidden=!hasBox;
+  LB.lbl=()=>{fb.textContent=LB.full?'Ver o facto':'Ver assento inteiro';fb.setAttribute('aria-pressed',String(LB.full))};LB.lbl();
+  LB.fit=()=>{const r=v.getBoundingClientRect(),iw=img.naturalWidth||1,ih=img.naturalHeight||1;
+    if(LB.full||!hasBox){LB.s=Math.min(r.width/iw,r.height/ih)*.96;LB.x=(r.width-iw*LB.s)/2;LB.y=(r.height-ih*LB.s)/2;return LB.ap()}
+    const bw=(box[2]-box[0])*iw,bh=(box[3]-box[1])*ih,mx=Math.max(bw*.15,iw*.02),my=Math.max(bh*.15,ih*.02),w=bw+2*mx,h=bh+2*my;
+    LB.s=Math.min(12,Math.max(.1,Math.min(r.width/w,(r.height-56)/h)));LB.x=r.width/2-(box[0]*iw+bw/2)*LB.s;LB.y=r.height/2-(box[1]*ih+bh/2)*LB.s;LB.ap()};
   LB.ready=false;LB.p0=null;
   /* âncora: põe o ponto (fx,fy) da imagem debaixo do ponto m do ecrã (passagem da miniatura para o lightbox) */
   LB.anchor=(fx,fy,m)=>{const r=v.getBoundingClientRect();LB.x=m.x-r.left-fx*(img.naturalWidth||1)*LB.s;LB.y=m.y-r.top-fy*(img.naturalHeight||1)*LB.s;LB.ap()};
