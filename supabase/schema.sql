@@ -5,8 +5,8 @@
 --   * Só entra quem está em `membros` (email Google). Cada membro tem uma pessoa-âncora (pessoa_id na árvore).
 --   * Só o gestor convida, aprova, muda âncoras e retira acessos (RPCs abaixo, que confirmam is_gestor()).
 --   * Os dados da árvore estão em `arvore_export`, em duas camadas: «familia» (membros) e «gestor» (só gestor).
---   * As respostas do gestor à fila «À espera do Tiago» ficam em `respostas`; o Arquiteto lê-as com a chave
---     service_role (tools/respostas.py), que ignora a RLS.
+--   * A webapp é só visualizador: as decisões ficam no artifact (Tiago 08/12). A antiga tabela `respostas`
+--     foi retirada; o esquema dela está em backups/respostas_schema_20261208.sql.
 --   * anon não tem acesso a nada.
 
 create extension if not exists pgcrypto;
@@ -75,46 +75,11 @@ drop policy if exists "arvore ler" on public.arvore_export;
 create policy "arvore ler" on public.arvore_export for select to authenticated
   using ((camada = 'familia' and (select public.is_membro())) or (camada = 'gestor' and (select public.is_gestor())));
 
--- ---------- respostas do gestor à fila de decisões (equivalente à coleção «respostas» do artifact)
-create table if not exists public.respostas (
-  item_id       text primary key,
-  decisao       text not null check (decisao in ('aprovado', 'rejeitado', 'adiado')),
-  nota          text not null default '',
-  ts            timestamptz not null default now(),
-  registada     boolean not null default false,       -- o Arquiteto marca true depois de correr decide.py
-  registada_em  timestamptz,
-  quem          text,
-  ids           jsonb,
-  texto         text,
-  categoria     text
-);
-alter table public.respostas enable row level security;
-drop policy if exists "respostas gestor" on public.respostas;
-create policy "respostas gestor" on public.respostas for all to authenticated
-  using ((select public.is_gestor())) with check ((select public.is_gestor()));
--- carimbo: quem e quando; uma resposta mudada pelo gestor volta a «por registar»
-create or replace function public.respostas_carimbo() returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if public.meu_email() <> '' then          -- pedido do browser (gestor); a service_role (Arquiteto) não tem email
-    new.quem := public.meu_email();
-    new.ts := now();
-    if tg_op = 'INSERT' or new.decisao is distinct from old.decisao or new.nota is distinct from old.nota then
-      new.registada := false; new.registada_em := null;
-    else
-      new.registada := old.registada; new.registada_em := old.registada_em;
-    end if;
-  end if;
-  return new;
-end $$;
-drop trigger if exists respostas_carimbo on public.respostas;
-create trigger respostas_carimbo before insert or update on public.respostas for each row execute function public.respostas_carimbo();
-
 -- ---------- permissões mínimas
 revoke all on all tables in schema public from anon, authenticated;
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 grant select on public.arvore_export to authenticated;
-grant select, insert, update on public.respostas to authenticated;
--- service_role (exportar.py, respostas.py, função notify): necessário quando o projeto não expõe tabelas automaticamente
+-- service_role (exportar.py, função notify): necessário quando o projeto não expõe tabelas automaticamente
 grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;

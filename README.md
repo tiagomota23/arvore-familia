@@ -30,22 +30,17 @@ A separação está nos dados, não só no ecrã: há duas camadas na tabela `ar
 A árvore de referência (sessão «Árvore de referência», pasta `MyHeritage/Correspondências/arvore/`) é a fonte. A webapp só a **lê**:
 
 ```bash
-python3 tools/exportar.py            # gera export/gestor.json, export/familia.json e export/img/ (modo de demonstração)
+python3 tools/exportar.py            # gera export/gestor.json e export/familia.json (iguais desde 08/12) e export/img/ (modo de demonstração)
 python3 tools/exportar.py --enviar   # e grava as duas camadas no Supabase + envia as imagens novas para o bucket privado «arvore»
 ```
 Lê `arvore/site/data.json` (gerado por `build.py`) e `arvore/site/img/`. Correr depois de cada `build.py`. A app compara a versão e só descarrega de novo quando muda.
 
-## Decisões do gestor (fila «À espera do Tiago»)
-As respostas vão para a tabela `respostas` (`item_id, decisao, nota, ts, registada, ids, texto, categoria, quem`), só acessível ao gestor. O Arquiteto lê-as e, depois de as registar com `arvore/decide.py`, marca-as:
-```bash
-python3 tools/respostas.py                    # por registar, uma linha JSON cada (mesmo formato do artifact)
-python3 tools/respostas.py --marcar ITEM_ID…  # registada = true
-```
-Se o gestor mudar uma resposta, ela volta a «por registar».
+## Decisões
+A webapp é só visualizador da árvore e dos factos: as decisões ficam no artifact (Tiago 08/12). A antiga tabela `respostas` foi retirada (esquema em `backups/respostas_schema_20261208.sql`).
 
 ## Chaves (nunca em ficheiros)
 - `config.js`: URL e chave **anon** do projeto (públicas, como em qualquer app Supabase).
-- Chave **service_role** (para `exportar.py --enviar` e `respostas.py`): no Porta-chaves do macOS
+- Chave **service_role** (para `exportar.py --enviar`): no Porta-chaves do macOS
   ```bash
   security add-generic-password -a "$USER" -s arvore-familia-service-role -w
   ```
@@ -74,7 +69,7 @@ K=$(security find-generic-password -s arvore-familia-service-role -w); curl -s -
 python3 tools/exportar.py
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
-- `http://localhost:8765/?demo` — gestor (sem Google; respostas e gestão em localStorage)
+- `http://localhost:8765/?demo` — gestor (sem Google; gestão em localStorage)
 - `http://localhost:8765/?demo&membro=1000045` — membro ancorado na pessoa 1000045 (camada `familia`)
 - `http://localhost:8765/?demo&semconta` — ecrã de entrada
 
@@ -82,4 +77,5 @@ python3 -m http.server 8765 --bind 127.0.0.1
 - `index.html`, `styles.css` (do artifact), `app.css`, `arvore.js` (desenho da árvore, vindo do artifact), `app.js` (sessão, acesso, gestão, dados, imagens)
 - `sw.js` (só a «casca» da app em cache; os dados ficam em IndexedDB, apagado ao sair), `manifest.json`, `icons/`, `privacidade.html`
 - `supabase/schema.sql`, `supabase/functions/notify/` (email do pedido de acesso)
-- `tools/exportar.py`, `tools/respostas.py`
+- `tools/exportar.py`
+- `backups/respostas_schema_20261208.sql` (esquema da tabela `respostas`, retirada a 08/12)
