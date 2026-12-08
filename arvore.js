@@ -1162,7 +1162,10 @@ function lbOpen(src,box,cap){
     const bw=(box[2]-box[0])*iw,bh=(box[3]-box[1])*ih,mx=Math.max(bw*.15,iw*.02),my=Math.max(bh*.15,ih*.02);
     /* a margem não passa das bordas da imagem (box larga = no máximo a largura toda) */
     const X0=Math.max(0,box[0]*iw-mx),X1=Math.min(iw,box[2]*iw+mx),Y0=Math.max(0,box[1]*ih-my),Y1=Math.min(ih,box[3]*ih+my),w=X1-X0,h=Y1-Y0;
-    LB.s=Math.min(12,Math.max(.1,Math.min(r.width/w,(r.height-56)/h)));LB.x=r.width/2-(X0+w/2)*LB.s;LB.y=r.height/2-(box[1]*ih+bh/2)*LB.s;LB.ap()};
+    LB.s=Math.min(12,Math.max(.1,Math.min(r.width/w,(r.height-56)/h)));
+    /* ecrã estreito e box larga demais para se ler: abre à escala de leitura (≥ 60 % do tamanho real), ancorado ao canto superior esquerdo da box; desliza-se com um dedo (Arquiteto 08/12) */
+    if(r.width<700&&LB.s<.6){LB.s=.6;LB.x=12-X0*LB.s;LB.y=64-Y0*LB.s;return LB.ap()}
+    LB.x=r.width/2-(X0+w/2)*LB.s;LB.y=r.height/2-(box[1]*ih+bh/2)*LB.s;LB.ap()};
   LB.ready=false;LB.p0=null;
   /* âncora: põe o ponto (fx,fy) da imagem debaixo do ponto m do ecrã (passagem da miniatura para o lightbox) */
   LB.anchor=(fx,fy,m)=>{const r=v.getBoundingClientRect();LB.x=m.x-r.left-fx*(img.naturalWidth||1)*LB.s;LB.y=m.y-r.top-fy*(img.naturalHeight||1)*LB.s;LB.ap()};
