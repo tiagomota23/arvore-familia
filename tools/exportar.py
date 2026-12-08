@@ -3,9 +3,10 @@
 
 Lê   <arvore>/site/data.json  (gerado por build.py, na sessão «Árvore de referência»)
      <arvore>/site/img/        (imagens dos assentos e fotos)
-Gera export/gestor.json   — tudo, como o artifact (só o gestor o recebe)
-     export/familia.json  — a mesma estrutura sem o trabalho interno (estados do MyHeritage, filas,
+Gera export/familia.json  — a árvore e os factos aceites, sem o trabalho interno (estados do MyHeritage, filas,
                             decisões, origens, correspondências, pessoas apagadas)
+     export/gestor.json   — igual à «familia» desde 08/12: a webapp é só visualizador, as decisões ficam
+                            no artifact (Tiago). Mantém-se a linha para não mexer no RLS nem no app.js.
      export/img/            (cópia das imagens referidas, para o modo de demonstração)
 Com --enviar: grava as duas camadas na tabela arvore_export e envia as imagens novas para o bucket
 privado «arvore» do Supabase. Precisa da chave service_role, que nunca fica em ficheiros:
@@ -213,13 +214,14 @@ def main():
             if L:
                 p['wc'] = L; n_wc += len(L)
         print(f'web.json: {n_wc} capturas de sites')
-    camadas = {'gestor': d, 'familia': familia(d)}
+    fam = familia(d)
+    camadas = {'gestor': fam, 'familia': fam}
     out = RAIZ / 'export'
     out.mkdir(exist_ok=True)
     for nome, dados in camadas.items():
         (out / f'{nome}.json').write_text(json.dumps(dados, ensure_ascii=False, separators=(',', ':')))
     # cópia das imagens referidas (para o modo de demonstração; export/ está fora do git)
-    paths = imagens(d)
+    paths = imagens(fam)
     for p in paths:
         src, dst = site / 'img' / p[4:], out / p
         if src.is_file() and (not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime):

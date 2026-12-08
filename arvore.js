@@ -5,11 +5,7 @@ let D=null,BY={},CUR=null,EGO=1000003,ANCORA=null;const ROOT0=1000003;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nrm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const pill=s=>GESTOR?`<span class="pill s-${s||'info'}">${LBL[s]||esc(s)}</span>`:'';
-// decisões: a etiqueta principal é o estado na árvore de referência; o MH é só um reflexo e aparece pequeno, só quando falta acertá-lo (Tiago 05/12)
-const DECL={aprovado:['aprovada','no_mh'],rejeitado:['rejeitada','rejeitado'],apagar:['apagado na árvore','rejeitado'],adiado:['adiada','por_decidir'],por_decidir:['por decidir','por_decidir']};
-const decPill=d=>{if(d.anula||d.estado_mh==='substituida')return `<span class="pill s-substituida">substituída${d.substituida_por?' por '+esc(d.substituida_por):''}</span>`;const L=DECL[d.decisao]||[d.decisao||'—','info'];return `<span class="pill s-${L[1]}">${esc(L[0])}</span>`};
-const mhPill=d=>(d.anula||d.estado_mh==='substituida'||['adiado','por_decidir'].includes(d.decisao)||!['por_gravar','diferente_mh'].includes(d.estado_mh))?'':` <span class="pill mh s-${d.estado_mh}">MH: ${d.estado_mh==='por_gravar'?'por gravar':'diferente'}</span>`;
+const pill=s=>'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
 const pend=p=>PEND.reduce((a,k)=>a+(p.cnt[k]||0),0);
 const genLbl=g=>g===null||g===undefined?'—':(g>0?`+${g} (acima)`:g<0?`${g} (abaixo)`:`0 (${ancNome()})`);
 const hk=id=>String(id).replace(/[^A-Za-z0-9-]/g,'-');
@@ -30,80 +26,8 @@ window.ARV={start(d,ctx){CTX=ctx||{};GESTOR=!!CTX.gestor;document.body.classList
     try{init()}catch(e2){const m=document.querySelector('#main');if(m)m.innerHTML='<div class="empty">Erro ao abrir a árvore: '+String(e2&&e2.message||e2).replace(/</g,'&lt;')+'</div>';console.error(e2)}
   }},reload:d=>reloadData(d),rerender:()=>route(),pessoas:()=>D?D.pessoas:[],by:id=>BY[id],nome:id=>BY[id]?BY[id].n:String(id),hk:id=>hk(id)};
 
-// ---------- dados: snapshot (data.json, do build) + sobreposição ao vivo (base do artifact: «decisoes» e «feito»)
 let D0=null;
-const LIVE={dec:{},feito:{},state:'a ligar',n:0,nf:0,sem:0};
-const PSET=new Set(['por_gravar','diferente_mh']);
-const TIPO_ERR={Miscarriage:'Aborto espontâneo','Alternate Baptism':'Batismo alternativo'};
-const DEC_ACAO={'Nascimento':'setbirth','Nome':'setname','Apelido':'setname','Pai':'relink','Mãe':'relink','Pais':'relink','Nota':'addnote'};
-function applyLive(){
-  const S=D.snap||{dids:[],feito:{},dec_est:{}}, sd=new Set(S.dids||[]), SF=S.feito||{};
-  const decs=Object.values(LIVE.dec).filter(d=>d&&d.did&&!sd.has(d.did)).sort((a,b)=>String(a.did).localeCompare(String(b.did)));
-  const fts=Object.values(LIVE.feito).filter(x=>x&&x.item_id&&SF[x.item_id]!==x.ts).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
-  LIVE.n=decs.length;LIVE.nf=fts.length;LIVE.sem=0;
-  if(!decs.length&&!fts.length)return;
-  const R=D.resumo.dados, PA=D.pacao||(D.pacao={}), PID={}, IX={};
-  for(const p of D.pessoas)PID[p.id]=p;
-  const add=(o,k,p,key)=>{const iid=o&&o[key];if(iid)IX[iid]={o,k,p}};
-  for(const p of D.pessoas){
-    for(const f of p.f){add(f,'estado_mh',p,'item_id');for(const a of f.anot||[])add(a,'s',p,'ii')}
-    for(const m of p.fm)for(const f of m.f)add(f,'estado_mh',p,'item_id');
-    for(const a of ['nv','nt','ex','im','q'])for(const x of p[a]||[])add(x,'s',p,'ii');
-    for(const d of p.dc)add(d,'estado_mh',p,'item_id');
-    if(p.ft)add(p.ft,'estado_mh',p,'item_id');
-  }
-  for(const d of D.gdec||[])add(d,'estado_mh',null,'item_id');
-  const bump=(p,k,n)=>{if(p){p.cnt[k]=(p.cnt[k]||0)+n;if(p.cnt[k]<=0)delete p.cnt[k]}R[k]=(R[k]||0)+n;if(R[k]<=0)delete R[k]};
-  const pendMv=(iid,acao,old,ns,pid)=>{const wp=PSET.has(old),ip=PSET.has(ns);
-    if(wp&&!ip){D.npend--;D.pend[acao]=(D.pend[acao]||1)-1;if(D.pend[acao]<=0)delete D.pend[acao]}
-    if(!wp&&ip){D.npend++;D.pend[acao]=(D.pend[acao]||0)+1}
-    PA[iid]=[acao,pid,ns]};
-  const setSt=(iid,ns)=>{const x=IX[iid],pa=PA[iid];const old=x?x.o[x.k]:(pa?pa[2]:null);if(old==null||old===ns)return false;
-    if(x)x.o[x.k]=ns;bump(x?x.p:(pa&&PID[pa[1]]),old,-1);bump(x?x.p:(pa&&PID[pa[1]]),ns,1);
-    pendMv(iid,(pa&&pa[0])||(x&&x.o.acao)||'manual',old,ns,pa?pa[1]:(x&&x.p?x.p.id:null));
-    for(const q of ['por_decidir','por_validar'])if(old===q&&ns!==q)D.filas[q]=D.filas[q].filter(z=>z.item!==iid);
-    return true};
-  for(const d0 of decs){
-    const d={...d0};d.origem='ao vivo · base do artifact';d._live=1;
-    {const m=/fontes_locais:\s*((?:MOTA|ALB)-[A-Za-z0-9._-]+)\s*(?:p\.?\s*([0-9]+[a-z]?))?/.exec(d.ref||'');if(m){d.fl=[{c:m[1],pg:m[2]?'p. '+m[2]:''}];if(['aprovado','apagar','por_decidir','adiado'].includes(d.decisao)){d.sl=1;const pp=PID[d.id];if(pp)pp.sl=(pp.sl||0)+1}}}
-    d.alvo_item=d.item_id||null;d.item_id='live-'+d.did;
-    if(!d.estado_mh)d.estado_mh=(S.dec_est||{})[d.decisao]||'por_gravar';
-    if(d.decisao==='adiado'||d.decisao==='por_decidir')d.estado_mh='por_decidir';
-    const p=PID[d.id], alvo=d.alvo_item&&IX[d.alvo_item];
-    if(d.alvo_item&&!alvo&&!PA[d.alvo_item])LIVE.sem++;
-    if(alvo||PA[d.alvo_item]){
-      d._alvo=d.alvo_item;
-      const ms=/\bSubstitu[íi]d[ao] por (D\d{4})/.exec(d.nota||'');
-      if(ms&&['adiado','por_decidir','rejeitado'].includes(d.decisao)){d.estado_mh='substituida';d.substituida_por=ms[1];d.anula=true}
-      setSt(d.alvo_item,d.decisao==='rejeitado'&&d.estado_mh!=='no_mh'&&!d.anula?'rejeitado':d.estado_mh);
-      if(alvo&&d.decisao==='apagar')alvo.o.apagar=true;
-    }else{
-      const acao=d.acao||DEC_ACAO[String(d.campo||'').split(' ')[0]]||(d.decisao==='apagar'?'delfact':(d.valor_antigo?'setdate':'addfact'));
-      d.acao=acao;IX[d.item_id]={o:d,k:'estado_mh',p:p||null};
-      bump(p||null,d.estado_mh,1);D.resumo.dados_total=(D.resumo.dados_total||0)+1;
-      if(p&&PSET.has(d.estado_mh))pendMv(d.item_id,acao,'',d.estado_mh,p.id);
-      if(d.estado_mh==='por_decidir')D.filas.por_decidir.push({item:d.item_id,cat:'decisão',ids:p?[p.id]:[],t:`${d.campo||''}: ${d.valor_antigo?d.valor_antigo+' → ':''}${d.valor_novo||''}`,o:d.origem,nt:d.nota||''});
-    }
-    if(p)p.dc.push(d);else (D.gdec=D.gdec||[]).push(d);
-    // facto gravado com o tipo errado (ex.: Morte como «Miscarriage»)
-    const m=/^([\w ]+?) \(tipo errado\)/.exec(d.valor_antigo||'');
-    if(m&&p&&!d._alvo){const errado=TIPO_ERR[m[1]]||m[1];
-      for(const f of p.f){if(f.tipo===errado){setSt(f.item_id,'diferente_mh');f.apagar=true;f.nota_decisao=`${d.did}: no MH está como «${m[1]}», deve ser «${d.campo}»`}
-        else if(f.tipo===d.campo&&!/\.ged:/.test(f.origem||'')&&d.estado_mh!=='no_mh')setSt(f.item_id,d.estado_mh)}}
-  }
-  // a última decisão sem alvo de cada (pessoa, campo) ganha; as anteriores ficam «substituída»
-  for(const p of D.pessoas){if(!p.dc.some(d=>d._live&&!d._alvo))continue;
-    const last={};for(const d of p.dc)if(!d._alvo)last[String(d.campo||'').trim().toLowerCase()]=d.did;
-    for(const d of p.dc)if(!d._alvo&&last[String(d.campo||'').trim().toLowerCase()]!==d.did&&d.estado_mh!=='no_mh'&&d.estado_mh!=='substituida'){
-      if(!setSt(d.item_id,'substituida'))d.estado_mh='substituida'}}
-  for(const x of fts){const t=IX[x.item_id];
-    if(!t&&!PA[x.item_id]){LIVE.sem++;continue}
-    if(x.resultado==='gravado'){setSt(x.item_id,'no_mh');if(t)t.o.feito='ao vivo'}
-    else if(t)t.o.falhou={ts:x.ts,nota:x.nota||'',origem:'ao vivo'}}
-  const tot=D.resumo.dados_total||1;D.resumo.pct_no_mh=Math.round((R.no_mh||0)/tot*1000)/10;
-}
 function prep(){
-  applyLive();
   // prefixo de tratamento (D.) só por decisão aprovada; passa a fazer parte do nome mostrado em todo o lado
   for(const p of D.pessoas){let v='';for(const d of p.dc||[])if(/^prefixo/i.test(String(d.campo||'').trim())&&d.decisao==='aprovado'&&d.estado_mh!=='substituida')v=String(d.valor_novo||'').trim();p.np=v}
   const PFX=D.pessoas.filter(p=>p.np);
@@ -113,36 +37,10 @@ function prep(){
   for(const p of D.pessoas){BY[p.id]=p;BY[hk(p.id)]=p;p._s=nrm([p.np,/^d\.?$/i.test(p.np||'')?'dom':'',p.npg,p.n,p.ns,p.nv.map(x=>x.v).join(' '),p.id,notavelTxt(p)].filter(Boolean).join(' '))}
   for(const p of D.pessoas){p._pr0=p.pr;p._g0=p.g;p._ln0=p.ln;p._c0=p.c;p._r0=p.r}
 }
-function liveTxt(){
-  if(!GESTOR)return '';
-  return `<span class="live ok">snapshot de ${esc(D.snap&&D.snap.ts||D.resumo.gerado||'?')} (exportação da árvore de referência)</span>`;
-  const t=(D.snap&&D.snap.ts||'').slice(11,16)||'?';
-  if(LIVE.state==='ok'){
-    if(!LIVE.n&&!LIVE.nf)return `<span class="live ok">ao vivo · sem alterações depois do snapshot de ${t}</span>`;
-    const a=[];if(LIVE.n)a.push(`${LIVE.n} ${LIVE.n===1?'decisão':'decisões'}`);if(LIVE.nf)a.push(`${LIVE.nf} ${LIVE.nf===1?'gravação':'gravações'}`);
-    return `<span class="live ok">atualizado ao vivo: ${a.join(' e ')} depois do snapshot de ${t}${LIVE.sem?` (${LIVE.sem} sem alvo conhecido)`:''}</span>`;
-  }
-  if(LIVE.state==='a ligar')return `<span class="live">a ligar à base… a mostrar o snapshot de ${t}</span>`;
-  return `<span class="live warn">sem ligação à base (${esc(LIVE.state)}): a mostrar o snapshot de ${t}; decisões posteriores não aparecem</span>`;
-}
 function renderHead(){
-  const r=D.resumo, d=r.dados||{}, tot=r.dados_total||1;
-  if(!GESTOR){
-    $('#gen').innerHTML=`${r.pessoas} pessoas · atualizada em ${esc(r.gerado)}`;$('#stats').innerHTML='';
-    $('#tabs').innerHTML=[['','Pessoas']].map(([h,t])=>`<button class="tab" data-h="${h}">${t}</button>`).join('');
-    $('#tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{location.hash=b.dataset.h?b.dataset.h:('p'+hk(CUR||EGO))});
-    const h=location.hash.slice(1);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));return}
-  $('#gen').innerHTML=`Gerado ${esc(r.gerado)} · ${r.pessoas} pessoas, ${r.familias} famílias · base: ${esc(r.base||'GEDCOM')} + gravações e decisões registadas depois<br>${liveTxt()}`;
-  const w=k=>((d[k]||0)/tot*100).toFixed(2)+'%';
-  $('#stats').innerHTML=`
-   <div class="stat"><b>${r.pct_no_mh}%</b><span>dados no MyHeritage</span><div class="bar">${['no_mh','por_gravar','por_validar','por_decidir','diferente_mh'].map(k=>`<i class="d-${k}" style="width:${w(k)}"></i>`).join('')}</div></div>
-   <div class="stat"><b>${d.por_gravar||0}</b><span>por gravar</span></div>
-   <div class="stat"><b id="st-tiago">${D.filas.por_decidir.length}</b><span id="st-tiago-l">à espera do Tiago</span></div>
-   <div class="stat"><b>${d.por_validar||0}</b><span>por validar</span></div>
-   <div class="stat"><b>${r.pessoas}</b><span>pessoas (${r.pessoas_por_criar} por criar)</span></div>
-   <div class="stat"><b>${r.correspondencias.por_gravar||0}</b><span>correspond. por aplicar</span></div>`;
-  $('#tabs').innerHTML=[['','Pessoas',r.pessoas],['tiago','À espera do Tiago',D.filas.por_decidir.length],['validar','Por validar',D.filas.por_validar.length],['operador','Para o Operador',D.npend],['gestao','Gestão','']]
-    .map(([h,t,n])=>`<button class="tab" data-h="${h}">${t} <b>${n}</b></button>`).join('');
+  const r=D.resumo;
+  $('#gen').innerHTML=`${r.pessoas} pessoas · atualizada em ${esc(r.gerado)}`;
+  $('#tabs').innerHTML=[['','Pessoas'],...(GESTOR?[['gestao','Gestão']]:[])].map(([h,t])=>`<button class="tab" data-h="${h}">${t}</button>`).join('');
   $('#tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{location.hash=b.dataset.h?b.dataset.h:('p'+hk(CUR||EGO))});
   const h=location.hash.slice(1);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));
 }
@@ -159,44 +57,39 @@ function init(){
   applyEgo();initEgo();
   CUR=ancA();   // abre centrada na âncora guardada, como o artifact (30/11)
   try{const s=JSON.parse(localStorage.getItem('arv-filtros')||'{}');for(const k in s){const el=$('#'+k);if(el){el.type==='checkbox'?el.checked=s[k]:el.value=s[k]}}}catch(e){}
-  for(const id of ['q','fnot','fsl','fpend','fest','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
+  for(const id of ['q','fnot','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
   window.addEventListener('hashchange',route);
   // «⌂ O meu perfil» (artifact v134): volta a pôr-me no centro da árvore (e o gestor repõe a âncora por omissão); na árvore, fica na árvore
   $('#home').addEventListener('click',ev=>{CUR=EGO;
     if(location.hash==='#arvore'){ev.preventDefault();if(GESTOR&&ANCORA!==null)setAnchor(null);else route();}
     else if(GESTOR&&ANCORA!==null)setAnchor(null,true)});
-  list();route();if(GESTOR)initDb();
+  list();route();
 }
 let RELIVE=null;
 function relive(){clearTimeout(RELIVE);RELIVE=setTimeout(()=>{
-  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();refreshTabs();
+  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();
 },60)}
 // dados novos no servidor (o app.js vê arvore_export.versao de 10 em 10 s, BD fase 4, 07/12): recarrega só os dados,
-// sem perder separador, pessoa aberta, filtros nem scroll; espera enquanto há uma nota de decisão por enviar ou uma resposta a guardar
+// sem perder separador, pessoa aberta, filtros nem scroll; espera enquanto alguém está a escrever num campo
 let RELOAD_T=null;
-document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('#main .decide textarea'))e.target.dataset.sujo='1'},true);
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.decide .dbtn');if(b){const t=b.closest('.decide').querySelector('textarea');if(t)delete t.dataset.sujo}},true);
 function reloadBusy(){const a=document.activeElement;
   if(a&&a.matches&&a.matches('textarea,input:not([type=checkbox]):not([type=radio]),select')&&a.closest('#main,.pmodal,#spmodal'))return true;   // a escrever
-  if(document.querySelector('#main .decide textarea[data-sujo]'))return true;   // nota de decisão por enviar
-  if(document.querySelector('#main .decide .dbtn:disabled'))return true;   // resposta a ser guardada
   return false}
 function reloadData(d){D0=d;clearTimeout(RELOAD_T);(function go(){if(reloadBusy()){RELOAD_T=setTimeout(go,3000);return}
   const tr=document.querySelector('.tree'),st={y:scrollY,tl:tr?tr.scrollLeft:null,tt:tr?tr.scrollTop:null,ls:$('#list')?$('#list').scrollTop:null};
   GIVEN=null;_NCF=null;LNA={a:null};
-  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();refreshTabs();
+  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();
   const rs=()=>{scrollTo(0,st.y);const t=document.querySelector('.tree');if(t&&st.tl!==null){t.scrollLeft=st.tl;t.scrollTop=st.tt}const l=$('#list');if(l&&st.ls!==null)l.scrollTop=st.ls};
   rs();requestAnimationFrame(rs);setTimeout(rs,200)})()}
 // notáveis que aparecem na árvore da pessoa âncora segundo as regras de âmbito, calculadas só a partir dela (Tiago 05/12)
 let NOTSC=null;const notScope=()=>{const a=ancA();if(!NOTSC||NOTSC.a!==a||NOTSC.d!==D)NOTSC={a,d:D,why:anchorCalc(a,true).why};return NOTSC.why};
 function list(){
-  const q=nrm($('#q').value.trim()), pe=$('#fpend').checked, nt=$('#fnot').checked, sl=$('#fsl').checked, es=$('#fest').value, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
-  try{localStorage.setItem('arv-filtros',JSON.stringify({fnot:nt,fsl:sl,fpend:pe,fest:es,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
+  const q=nrm($('#q').value.trim()), nt=$('#fnot').checked, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
+  try{localStorage.setItem('arv-filtros',JSON.stringify({fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
   const terms=q.split(/\s+/).filter(Boolean);
-  if(!terms.length&&!nt&&!sl&&!pe&&!es&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
-  let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!sl||p.sl>0)&&(!pe||pend(p)>0)&&(!es||(p.cnt[es]||0)>0)&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
-  if(pe||es)L.sort((a,b)=>pend(b)-pend(a));
-  else if(terms.length){
+  if(!terms.length&&!nt&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
+  let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
+  if(terms.length){
     // palavras inteiras primeiro (ex.: «rei» encontra o prefixo «Rei» antes de «Ferreira»)
     const sc=p=>{const W=p._s.split(/[^a-z0-9.º]+/);return terms.reduce((n,t)=>n+(W.includes(t)?2:W.some(w=>w.startsWith(t))?1:0),0)};
     L=L.map(p=>[sc(p),p]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
@@ -210,12 +103,9 @@ function route(){
   const h=location.hash.slice(1);
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));
   if(h==='arvore')return renderTree();
-  if(!GESTOR&&(['tiago','validar','operador','gestao'].includes(h)||h.startsWith('ancora-'))){location.hash='arvore';return}
+  if(['tiago','validar','operador'].includes(h)||(!GESTOR&&(h==='gestao'||h.startsWith('ancora-')))){location.hash='arvore';return}
   if(h==='gestao')return window.APP.gestao($('#main'));
   if(h.startsWith('ancora-')){const a=BY[h.slice(7)];if(a&&ANCORA!==a.id)setAnchor(a.id,true);return renderTree()}
-  if(h==='tiago')return queue('por_decidir','À espera do Tiago','Decisões que cabem ao Tiago. O Arquiteto regista a resposta com decide.py.');
-  if(h==='validar')return queue('por_validar','Por validar','Material das pesquisas (staging) que o Arquiteto ainda não validou.');
-  if(h==='operador')return operador();
   const p=h.startsWith('p')?BY[h.slice(1)]:null;
   show(p||BY[CUR]||BY[EGO]);
 }
@@ -228,52 +118,6 @@ function plk(id,extra,lig){const p=BY[id];if(!p)return '';
   const lg=lig?`<span class="lig${lig.ok?'':' nob'}" title="${esc((lig.ok?'Ligação confirmada por assento — ':'Ligação em nobiliário publicado — ')+(lig.ok||lig.nob))}">✓</span>`:'';
   return `<button class="pl${p.del?' del':''}${lk}${anc}" data-id="${esc(id)}"${tt?` title="${esc(tt)}"`:''}><span title="${esc(p.n)}">${esc(nomeCurto(p))}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small>${lg}</button>`}
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
-// respostas do Tiago: guardadas na base do artifact (coleção «respostas», um documento por item)
-let DB=null, RESP={}, DBSTATE='a ligar', CANWRITE=null;
-async function initDb(){
-  // respostas do gestor: tabela «respostas» no Supabase (RLS: só o gestor); o Arquiteto lê-as com tools/respostas.py
-  try{RESP=await window.APP.respostas.load();DBSTATE='ok';CANWRITE=true}catch(e){DBSTATE='erro: '+(e&&e.message||e)}
-  rerenderQueue();refreshTabs();
-}
-function rerenderQueue(){if(location.hash==='#tiago')route()}
-function refreshTabs(){
-  const Q=D.filas.por_decidir, n=Q.filter(x=>!RESP[x.item]).length, r=Q.length-n;
-  const b=document.querySelector('.tab[data-h="tiago"] b');if(b)b.textContent=n;
-  const s=$('#st-tiago'),l=$('#st-tiago-l');if(s)s.textContent=n;
-  if(l)l.textContent=r?`à espera do Tiago · ${r} respondida${r>1?'s':''}, por registar`:'à espera do Tiago';
-}
-const DLBL={aprovado:'Aprovar',rejeitado:'Rejeitar',adiado:'Adiar'};
-function controls(x){
-  const r=RESP[x.item];
-  const done=r?`<div class="kv"><b>A tua resposta:</b> <span class="pill s-${r.decisao==='aprovado'?'no_mh':r.decisao==='rejeitado'?'diferente_mh':'por_decidir'}">${esc(DLBL[r.decisao]||r.decisao)}</span> ${r.nota?esc(r.nota):''} <span class="muted">(${esc(r.ts||'')}${r.registada?' · registada pelo Arquiteto':' · o Arquiteto ainda não a registou'})</span></div>`:'';
-  if(DBSTATE!=='ok')return done+`<div class="muted">Não é possível responder aqui agora (${esc(DBSTATE)}).</div>`;
-  if(CANWRITE===false)return done+'<div class="muted">Só o Tiago pode responder.</div>';
-  return `${done}<div class="decide" data-item="${esc(x.item)}"><textarea id="nota-${esc(x.item)}" rows="2" placeholder="Nota (opcional): porquê, ou o que muda">${esc(r?.nota||'')}</textarea>
-   <div class="btns">${['aprovado','rejeitado','adiado'].map(k=>`<button class="dbtn d-${k}" data-d="${k}" ${r&&r.decisao===k?'aria-pressed="true"':''}>${DLBL[k]}</button>`).join('')}<span class="saved muted" aria-live="polite"></span></div></div>`;
-}
-function queue(st,title,intro){
-  const Q=D.filas[st]||[];
-  const ask=st==='por_decidir';
-  $('#main').innerHTML=`<div class="sec"><h2>${title}</h2><div class="muted">${ask?'Decide aqui: a resposta fica guardada e o Arquiteto regista-a em decisoes.jsonl (com «quem: Tiago»); depois o item sai desta lista no build seguinte.':intro}</div></div><div class="queue">${Q.map(x=>`<div class="qi"><div>${pill(st)}</div><div class="fd"><div>${esc(x.t)}</div>${x.nt?`<div class="muted">${esc(x.nt)}</div>`:''}<div class="who">${x.ids.map(i=>pl(i)).join('')}</div><div class="mono muted">${esc(x.cat)} · item ${esc(x.item)} · ${esc(x.o)}</div>${ask?controls(x):''}</div></div>`).join('')||'<div class="empty">Nada nesta fila.</div>'}</div>`;
-  bindPl($('#main'));
-  $('#main').querySelectorAll('.decide').forEach(box=>box.querySelectorAll('.dbtn').forEach(b=>b.onclick=async()=>{
-    const item=box.dataset.item, x=Q.find(y=>y.item===item), msg=box.querySelector('.saved');
-    const nota=box.querySelector('textarea').value.trim();
-    box.querySelectorAll('.dbtn').forEach(z=>z.disabled=true); msg.textContent='A guardar…';
-    try{
-      const now=new Date(), ts=now.toISOString().slice(0,16).replace('T',' ');
-      RESP[item]=await window.APP.respostas.save({item_id:item,decisao:b.dataset.d,nota,ids:x.ids,texto:x.t.slice(0,300),categoria:x.cat});
-      msg.textContent='Guardado.';refreshTabs();box.querySelectorAll('.dbtn').forEach(z=>{z.disabled=false;z.setAttribute('aria-pressed',z===b)});
-    }catch(e){msg.textContent='Não foi guardado ('+(e&&e.code||'erro')+'). Tente de novo.';box.querySelectorAll('.dbtn').forEach(z=>z.disabled=false)}
-  }));
-}
-function operador(){
-  const rows=Object.entries(D.pend).sort((a,b)=>b[1]-a[1]).map(([a,n])=>`<tr><td>${esc(ACAO[a]||a)}</td><td class="mono">${esc(a)}</td><td>${n}</td></tr>`).join('');
-  $('#main').innerHTML=`<div class="sec"><h2>Para o Operador</h2><div class="muted">${D.npend} itens decididos e ainda não gravados, em arvore/pendentes_mh.jsonl. O Operador regista cada gravação em arvore/feito_mh.jsonl. As extrações dos lotes 31–39 seguem pelo caminho antigo.</div></div>
-   <div style="overflow-x:auto"><table class="op"><thead><tr><th>Ação</th><th>Ferramenta</th><th>Itens</th></tr></thead><tbody>${rows}</tbody></table></div>
-   ${D.gdec.length?sec('gdec','Decisões gerais',D.gdec.map(d=>`<div class="item">${decPill(d)}<div>${esc(d.campo)}: ${esc(d.valor_novo)}${mhPill(d)} <span class="muted">(${esc(d.quem)}, ${esc(d.ts)})</span></div></div>`).join('')):''}`;
-  bindSecs($('#main'));
-}
 function fbox(f,sub){
   const k=[];
   if(f.valor)k.push(`<div>${esc(f.valor)}</div>`);
@@ -284,15 +128,12 @@ function fbox(f,sub){
     k.push(`<div class="kv"><b>Fontes:</b> ${esc(a.join(' · '))}${f.sl?' '+slPill(f.fl):''}</div>`)}
   if(f.fl)for(const r of f.fl)k.push(`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}${r.ged?' <span class="muted">(citação no MyHeritage)</span>':''}${r.t?`<div class="muted">${esc(r.t)}</div>`:''}</div>`);
   if(f.cit)k.push(`<div class="kv"><b>${esc(f.cit)}</b></div>`);
-  if(f.substitui)k.push(`<div class="kv"><b>Substitui no MH:</b> ${esc(f.substitui)}</div>`);
-  if(f.hist&&f.hist.length)k.push(`<div class="kv"><b>Antes (MH):</b> ${esc(f.hist.join(' → '))}</div>`);
   const det=[];
   if(f.desc)det.push(`<div class="box">${esc(f.desc)}</div>`);
   if(f.anot)for(const a of f.anot) if(a.t!==f.desc) det.push(`<div class="item">${pill(a.s)}<div>${esc(a.t)} <span class="mono muted">${esc(a.o)}</span></div></div>`);
   if(f.fontes)det.push(`<div class="kv"><b>Fontes:</b><ul>${f.fontes.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`);
   k.push(fxList(f));
   if(det.length)k.push(`<details><summary>Descrição, fontes e anotações</summary><div class="items">${det.join('')}</div></details>`);
-  k.push(`<div class="mono muted">${esc(f.origem||'')}${f.item_id?' · item '+esc(f.item_id):''}</div>`);
   const lab=sub===undefined?f.tipo:sub;
   return `<div class="fact${lab?'':' nt'}">${lab?`<div class="ft${f.ok_assento?' ok':''}"${f.ok_assento?` title="${esc('Confirmado por assento — '+f.ok_assento)}"`:''}>${esc(lab)}</div>`:''}<div class="fd">${k.join('')}</div><div>${pill(f.estado_mh)}</div></div>`;
 }
@@ -423,7 +264,7 @@ const ancA=()=>ANCORA!==null?ANCORA:EGO;
 const nomeCurto=p=>{const full=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim(),w=full.split(/\s+/);const gv=(p.gv||w[0]||'').trim();const last=w.length>gv.split(/\s+/).length?w[w.length-1]:'';return (p.np?p.np+' ':'')+gv+(last?' '+last:'')};
 const pNome=p=>{const w=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w[0]||''};
 const ancNome=()=>{const p=BY[EGO];if(!p)return 'Tiago';const w=String(p.n0||p.n).replace(/\(.*?\)/g,'').trim().split(/\s+/);return (p.np?p.np+' ':'')+w[0]+(w.length>1?' '+w[w.length-1]:'')};
-function tabOf(h){return h==='arvore'||h.startsWith('ancora-')?'arvore':(['tiago','validar','operador','gestao'].includes(h)?h:'')}
+function tabOf(h){return h==='arvore'||h.startsWith('ancora-')?'arvore':(h==='gestao'?h:'')}
 function anchorCalc(A,solo){
   const sp=kCj(A)[0], roots=[A].concat(!solo&&sp!==undefined?[sp]:[]);   // solo: só as regras da própria pessoa, sem a família do cônjuge (lista de notáveis, Tiago 05/12)
   const gen=new Map();for(const r of roots)for(const [x,g] of kGen(r,kPa))if(!gen.has(x)||gen.get(x)>g)gen.set(x,g);
@@ -1086,9 +927,7 @@ const NOTAVEL=new Set(['Profissão','Ocupação','Educação','Graduação','Deg
 function fotoBox(p){
   // só quando existe imagem; sem foto não se mostra nada
   const f=p.ft; if(!f||!f.web)return '';
-  const st=f.estado_mh==='no_mh'?'no MyHeritage':(LBL[f.estado_mh]||f.estado_mh);
-  const tip=`Foto: ${f.fonte||''}${f.licenca?' · '+f.licenca:''}${f.autor?' · '+f.autor:''} · ${st}`;
-  const img=`<a class="foto" data-mh="${esc(f.web)}" target="_blank" rel="noopener" title="${esc(GESTOR?tip:'Foto: '+(f.fonte||''))}"><img data-m="${esc(f.web)}" alt="Foto de ${esc(p.n)}"></a>`;
+  const img=`<a class="foto" data-mh="${esc(f.web)}" target="_blank" rel="noopener" title="${esc('Foto: '+(f.fonte||''))}"><img data-m="${esc(f.web)}" alt="Foto de ${esc(p.n)}"></a>`;
   if(!f.licenca&&!f.autor)return img;
   const src=f.url_pagina?`<a href="${esc(f.url_pagina)}" target="_blank" rel="noopener">fonte</a>`:'';
   return `<figure class="fotof">${img}<figcaption>${f.autor?esc(f.autor)+' · ':''}${esc(f.licenca||'')}${src?' · '+src:''}<br>${pill(f.estado_mh)}${f.mh_tem_outra?' <span class="muted">(o MH tem outra foto principal)</span>':''}</figcaption></figure>`;
@@ -1133,10 +972,9 @@ function show(p){
   if(!p){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
   FXP=p;CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
-  H.push(`<div class="sec"><div class="meta g-only"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:p.mh_id?'id MyHeritage '+p.mh_id+' (criada a partir de '+esc(p.id)+')':'por criar no MyHeritage'}</span>${p.mh_id&&BY[p.mh_id]&&BY[p.mh_id]!==p?pl(p.mh_id,'mesma pessoa, vinda do GEDCOM'):''}${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>
-   <div class="hd">${fotoBox(p)}<div class="hdt">${p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?'<span class="ancc cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore centrada nesta pessoa">Árvore</button></div></div></div>
+  H.push(`<div class="sec">${p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
+   <div class="hd">${fotoBox(p)}<div class="hdt"><h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?'<span class="ancc cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore centrada nesta pessoa">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
-   <div class="meta">${['no_mh',...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
   H.push(sec('linha','Linha de parentesco',linha(p)));
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
@@ -1148,10 +986,7 @@ function show(p){
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
   if(p.flp&&p.flp.length)H.push(sec('fontes-locais',`Fontes locais da pessoa (${p.flp.length})`,`<div class="muted">Afirmações das pastas Mota e Albuquerque que não correspondem a um facto da árvore (ou que são sobre a pessoa).</div><div class="items">${p.flp.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${esc(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`));
-  if(p.sl)H.push(`<div class="kv"><span class="pill s-local">só fonte local</span> ${p.sl} facto${p.sl>1?'s':''} desta pessoa só ${p.sl>1?'têm':'tem'} como fonte um documento das pastas Mota/Albuquerque.</div>`);
-  if(GESTOR&&p.dc.length)H.push(sec('decisoes',`Decisões (${p.dc.length})`,`<div class="items">${p.dc.map(d=>`<div class="item">${decPill(d)}<div>${d.anula?`<b>Anulada</b> (substituída por ${esc(d.substituida_por)})`:`<b>${esc(d.campo)}</b>: ${d.valor_antigo?esc(d.valor_antigo)+' → ':''}${esc(d.valor_novo)}`}${mhPill(d)}${d.anulada_por?` <span class="pill s-diferente_mh">anulada por ${esc(d.anulada_por)}${d.substituida_por?', substituída por '+esc(d.substituida_por):''}</span>`:''} <span class="muted">(${esc(d.quem)}, ${esc(d.ts)})</span>${d.nota?`<div class="muted">${esc(d.nota)}</div>`:''}${d.fonte?`<div class="kv"><b>Fonte:</b> ${esc(d.fonte)}</div>`:''}${d.fl?d.fl.map(r=>`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}</div>`).join(''):''}${d.sl?' '+slPill(d.fl):''}${(p.ig||[]).some(e=>(e.dec||[]).includes(d.did))?`<div class="kv"><button class="lnk" data-goimg="${esc(d.did)}">Ver a imagem do assento ↓</button></div>`:''}<div class="mono muted">${esc(d.did)} · ${esc(d.origem)}${d._alvo?' · alvo '+esc(d._alvo):''}</div></div></div>`).join('')}</div>`));
   if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${esc(q.o)}</span></div></div>`).join('')}</div>`));
-  if(p.ex.length)H.push(sec('extracoes',`Extrações de correspondências (${p.ex.length})`,`<div class="items">${p.ex.map(e=>`<div class="item">${pill(e.s)}<div>j${e.j}, lote ${e.l}: ${esc(e.n)}${e.d?`<details><summary>Dados da correspondência</summary><div class="box">${esc(e.d)}</div></details>`:''} <span class="mono muted">${esc(e.o)}</span></div></div>`).join('')}</div>`,true));
   if(p.nt.length)H.push(sec('notas',`Notas (${p.nt.length})`,`<div class="items">${p.nt.map(n=>`<div class="item">${pill(n.s)}<details><summary>${esc(n.k||'nota')} <span class="mono muted">${esc(n.o)}</span></summary><div class="box">${esc(n.t)}</div></details></div>`).join('')}</div>`));
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
   if(p.cf&&p.cf.length){const nA=new Set(p.cf.map(c=>c.f)).size,lig=t=>esc(t).replace(/\b1\d{6}\b/g,i=>BY[+i]?esc(BY[+i].n):i);
@@ -1160,22 +995,18 @@ function show(p){
     const b=e.box?`<div class="mark" style="left:${e.box[0]*100}%;top:${e.box[1]*100}%;width:${(e.box[2]-e.box[0])*100}%;height:${(e.box[3]-e.box[1])*100}%"></div>`:'';
     const dl=(e.dec||[]).map(x=>{const d=p.dc.find(y=>y.did===x);return d?`${esc(x)} «${esc(d.campo)}»`:esc(x)}).join(', ');
     return `<figure class="asimg" data-igf="${esc(e.f)}"${e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`:`<a class="frame" data-mh="img/${esc(e.f)}" target="_blank" rel="noopener" title="Abrir a imagem"><img data-m="img/${esc(e.f)}" loading="lazy" alt="${esc(e.what||e.f)}">${b}</a>`}
-      <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong>${e.estado_mh?' '+(e.estado_mh==='no_mh'?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
+      <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong></div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
       ${e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}
       ${e.trans?`<div class="trans">${e.neg?boldNeg(e.trans,e.neg,e.nx):e.dec&&!e.fact?boldPessoa(e.trans,p,false,''):boldPessoa(e.trans,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what)}</div>`:'<div class="muted">Sem transcrição.</div>'}</figure>`}).join('')}</div>`));
   {const W=p.wc||[];if(W.length)H.push(sec('capturas',`Capturas dos sites (${W.length})`,`<div class="gal">${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div></figcaption></figure>`}).join('')}</div>`))}
-  if(p.cri.length)H.push(sec('corresp',`Correspondências por aplicar no site (${p.cri.length})`,`<div class="muted">${p.cri.map(x=>`${x.a==='confirm'?'confirmar':'rejeitar'} j${x.j} (lote ${x.l})`).join(' · ')}</div>`,true));
   const ext=[];
   if(p.src.length)ext.push(`<details><summary>Fontes do perfil (${p.src.length})</summary><ul>${p.src.map(s=>`<li>${esc(s)}${capBtn(s)}</li>`).join('')}</ul></details>`);
   if(p.lk.length)ext.push(`<div class="kv"><b>Ligações:</b> ${p.lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`);
   if(p.fi.length)ext.push(`<div class="kv"><b>Fichas biográficas:</b> <span class="mono">${esc(p.fi.join(', '))}</span></div>`);
   if(p.gd.length||p.ge)ext.push(`<div class="kv"><b>Geni:</b> ${p.ge?'âncora WFT ('+esc(p.ge)+') ':''}<span class="mono">${esc(p.gd.join(', '))}</span></div>`);
-  if(p.h.length)ext.push(`<div class="kv"><b>Histórico (alterações registadas):</b><ul>${p.h.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`);
-  if(p.ni.length)ext.push(`<div class="kv"><b>Notas do build:</b> ${esc(p.ni.join('; '))}</div>`);
-  if(GESTOR)ext.push(`<div class="mono muted">origem: ${esc(p.o)}</div>`);
   if(ext.length)H.push(sec('fontes','Fontes e referências',ext.join('')));
   $('#main').innerHTML=H.join('');
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});

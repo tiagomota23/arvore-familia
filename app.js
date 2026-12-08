@@ -1,5 +1,5 @@
 // Árvore da Família — sessão (Google via Supabase Auth), acesso por convite, gestão e dados.
-// A árvore (arvore.js) só desenha; aqui decide-se quem entra, que camada de dados recebe e onde se guardam as respostas.
+// A árvore (arvore.js) só desenha; aqui decide-se quem entra e que camada de dados recebe. A webapp só mostra: as decisões ficam no artifact (Tiago 08/12).
 (() => {
   'use strict';
   const CFG = window.ARVORE_CONFIG || {};
@@ -132,26 +132,6 @@
     return signed.get(p);
   }
 
-  // ---------- respostas do gestor (tabela «respostas»)
-  const fmt = ts => { try { return new Date(ts).toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).slice(0, 16); } catch (e) { return ts; } };
-  const respostas = {
-    async load() {
-      if (DEMO) { try { return JSON.parse(localStorage.getItem('arvore.demo.respostas') || '{}'); } catch (e) { return {}; } }
-      const { data, error } = await sb.from('respostas').select('*');
-      if (error) throw error;
-      const o = {}; for (const r of data) o[r.item_id] = { ...r, ts: fmt(r.ts) }; return o;
-    },
-    async save(doc) {
-      if (DEMO) {
-        const o = await this.load(); o[doc.item_id] = { ...doc, ts: fmt(new Date()), registada: false, quem: ME.email };
-        localStorage.setItem('arvore.demo.respostas', JSON.stringify(o)); return o[doc.item_id];
-      }
-      const { data, error } = await sb.from('respostas').upsert(doc, { onConflict: 'item_id' }).select().single();
-      if (error) throw error;
-      return { ...data, ts: fmt(data.ts) };
-    },
-  };
-
   // ---------- API de gestão (RPCs no Supabase; em demonstração, localStorage)
   const demoStore = { get: k => { try { return JSON.parse(localStorage.getItem('arvore.demo.' + k)) ?? null; } catch (e) { return null; } }, set: (k, v) => localStorage.setItem('arvore.demo.' + k, JSON.stringify(v)) };
   function demoInit() {
@@ -254,7 +234,7 @@
     try { await navigator.clipboard.writeText(url); alert('Link copiado.'); } catch (e) { prompt('Copie o link:', url); }
   }
 
-  window.APP = { media, url, respostas, gestao };
+  window.APP = { media, url, gestao };
 
   // ---------- arranque
   async function arrancar() {

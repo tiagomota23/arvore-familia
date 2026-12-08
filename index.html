@@ -47,7 +47,6 @@
     <div class="conta" id="conta"></div>
     <div class="ancbar" id="ancbar" hidden></div>
   </div>
-  <div class="stats g-only" id="stats"></div>
 </header>
 
 <nav class="tabs" id="tabs" aria-label="Vistas"></nav>
@@ -56,20 +55,13 @@
   <aside class="side" id="side" aria-label="Pesquisa">
     <input type="search" id="q" placeholder="Nome, variante ou id (ex.: 1500450)" autocomplete="off">
     <div class="filters">
-      <label class="chk g-only"><input type="checkbox" id="fpend"> Só com pendentes</label>
       <label class="chk"><input type="checkbox" id="fnot"> Só notáveis</label>
-      <label class="chk g-only"><input type="checkbox" id="fsl"> Só fonte local</label>
-      <select id="fest" class="g-only" aria-label="Estado"><option value="">Qualquer pendente</option><option value="por_gravar">Por gravar</option><option value="por_decidir">À espera do Tiago</option><option value="por_validar">Por validar</option><option value="diferente_mh">Diferente do MH</option></select>
       <select id="fcat" class="g-only" aria-label="Âmbito"><option value="">Todo o âmbito</option></select>
       <select id="framo" aria-label="Ramo"><option value="">Todos os ramos</option></select>
       <select id="fgen" aria-label="Geração"><option value="">Todas as gerações</option></select>
     </div>
     <div class="count" id="count"></div>
     <div class="list" id="list" role="list"></div>
-    <div class="legend g-only">
-      <span class="pill s-no_mh">no MyHeritage</span><span class="pill s-por_gravar">por gravar</span>
-      <span class="pill s-por_decidir">à espera do Tiago</span><span class="pill s-por_validar">por validar</span><span class="pill s-diferente_mh">diferente do MH</span>
-    </div>
   </aside>
   <main class="main" id="main"><div class="empty">A carregar…</div></main>
 </div>
@@ -78,7 +70,7 @@
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="config.js?v=9"></script>
-<script src="arvore.js?v=111"></script>
-<script src="app.js?v=14"></script>
+<script src="arvore.js?v=112"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
