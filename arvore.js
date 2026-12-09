@@ -339,6 +339,9 @@ function boldPessoa(txt,p,main,what){
   const first=ntok(String(p.gv||p.n||'').split(/\s+/)[0]);
   const W=[...txt.matchAll(/[A-Za-zÀ-ÿºª]+(?:['.][A-Za-zÀ-ÿºª]+)*/g)].map(m=>({t:ntok(m[0]),i:m.index,j:m.index+m[0].length}));
   const has=t=>{if(T.has(t))return t;if(t.length<5)return null;for(const u of T)if(u.length>=5&&lev(t,u)<=(Math.min(t.length,u.length)>=8?2:1))return u;return null};
+  // apelido parecido com um nome da pessoa (variante, abreviatura «Fr.z», «Galvoa»): não desqualifica (artifact v536)
+  const sub=(a,b)=>{let i=0;for(const c of b)if(c===a[i])i++;return i===a.length};
+  const pare=t=>{if(has(t))return true;for(const u of T){if(Math.min(t.length,u.length)>=4&&lev(t,u)<=2)return true;if(t.length>=2&&t.length<=4&&u.length>t.length&&t[0]===u[0]&&sub(t,u))return true}return false};
   const spans=[];let usedMain=false;
   for(let k=0;k<W.length;k++){
     if(!has(W[k].t))continue;
@@ -354,7 +357,7 @@ function boldPessoa(txt,p,main,what){
     // nome próprio sozinho (comum ou não): não é desta pessoa se vem depois de «padrinhos», «madrinha», «testemunhas», «avó»… (Tiago 08/12)
     if(got.length===1&&/\b(?:padrinhos?|madrinhas?|testemunhas?|av[óôo]s?|tios?|tias?|sogros?|sogras?|cunhad[oa]s?|irm[ãa]os?|irm[ãa]s?)\b[^.;]{0,40}$/i.test(txt.slice(Math.max(0,W[k].i-60),W[k].i))){k=e;continue}
     // …nem se é seguido de um apelido em maiúscula que não é dela («Josephina Gonçalves Martins» na ficha de Josefina Lopes de Abreu)
-    if(got.length===1&&e+1<W.length&&/^\s+$/.test(txt.slice(W[e].j,W[e+1].i))&&/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(txt.slice(W[e+1].i))&&!NSTOP.has(W[e+1].t)&&!has(W[e+1].t)){k=e;continue}
+    if(got.length===1&&e+1<W.length&&/^\s+$/.test(txt.slice(W[e].j,W[e+1].i))&&/^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(txt.slice(W[e+1].i))&&!NSTOP.has(W[e+1].t)&&!pare(W[e+1].t)){k=e;continue}
     // nome próprio comum sozinho («Maria», «Catherina») só conta se a pessoa é a protagonista do assento, e só a 1.ª vez
     const ok=got.includes(first)&&(got.length>=2||!NCOMUM.has(first)||(main&&!usedMain&&(usedMain=true)));
     if(!ok){k=e;continue}
