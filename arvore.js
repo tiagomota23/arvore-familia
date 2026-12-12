@@ -120,7 +120,7 @@ function plk(id,extra,lig){const p=BY[id];if(!p)return '';
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
 function fbox(f,sub){
   const k=[];
-  if(f.valor)k.push(`<div>${esc(textoFacto(f,f.valor))}</div>`);
+  if(f.valor)k.push(`<div>${comLigas(textoFacto(f,f.valor))}</div>`);
   k.push(`<div class="when">${esc(f.data||'sem data')}${f.local?' · '+esc(f.local):''}${f.morada?' · '+esc(f.morada):''}</div>`);
   for(const [a,b] of [['padrinhos','Padrinhos'],['celebrante','Celebrante'],['testemunhas','Testemunhas'],['causa','Causa']]) if(f[a])k.push(`<div class="kv"><b>${b}:</b> ${esc(f[a])}</div>`);
   if(f.cotas)k.push(`<div class="kv"><b>Cota:</b> <span class="mono">${esc(f.cotas.join(', '))}</span>${f.imagens_assento?` <span class="mono">img. ${esc(f.imagens_assento.join(', '))}</span>`:''}</div>`);
@@ -129,7 +129,7 @@ function fbox(f,sub){
   if(f.fl)for(const r of f.fl)k.push(`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}${r.ged?' <span class="muted">(citação no MyHeritage)</span>':''}${r.t?`<div class="muted">${esc(r.t)}</div>`:''}</div>`);
   if(f.cit)k.push(`<div class="kv"><b>${esc(f.cit)}</b></div>`);
   const det=[];
-  if(f.desc&&!mesmoTexto(f.desc,f.valor))det.push(`<div class="box">${esc(semRecados(f.desc))}</div>`);
+  if(f.desc&&!mesmoTexto(f.desc,f.valor)&&corpo(f,f.desc))det.push(`<div class="box">${comLigas(textoFacto(f,f.desc))}</div>`);
   if(f.anot)for(const a of f.anot) if(!mesmoTexto(a.t,f.desc)&&!mesmoTexto(a.t,f.valor)) det.push(`<div class="item">${pill(a.s)}<div>${esc(a.t)} <span class="mono muted">${escOrig(a.o)}</span></div></div>`);
   const ff=(f.fontes||[]).filter(t=>!naoFonte({titulo:t}));
   if(ff.length)det.push(`<div class="kv"><b>Fontes:</b><ul>${ff.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`);
@@ -1037,10 +1037,18 @@ const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${es
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
 const escOrig=s=>/\.ged\b|GEDCOM/i.test(String(s||''))?'':esc(s||'');
 /* o texto do facto não repete a fonte que já aparece por baixo, nem mostra recados internos (Tiago 12/12) */
-const semRecados=s=>String(s||'').replace(/\s*\([^()]*(?:a pedir|Pesquisa de arquivos|pesquisar a cota)[^()]*\)/gi,'');
+const semRecados=s=>String(s||'').replace(/\s*\(\s*(?:ver\s+)?D\d{4}(?:\s*(?:[,;\/+→-]|e)\s*D\d{4})*\s*\)/g,'').replace(/^\s*Complemento à D\d{4}\s*[:.—-]?\s*/i,'').replace(/\s*\([^()]*(?:a pedir|Pesquisa de arquivos|pesquisar a cota)[^()]*\)/gi,'');
 const semClausula=s=>{const t=semRecados(s),m=t.match(/\s*Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)consultad[oa]s? (?:em )?\d\d\/\d\d\/\d{4}\.?\s*$/);if(!m)return t.trim();const p=m[1].split(';');return p.length>1&&!p.every(x=>/https?:\/\//.test(x))?t.trim():t.slice(0,m.index).trim()};
 const mesmoTexto=(a,b)=>{const n=s=>semClausula(s).toLowerCase().replace(/[\s.,;:]+/g,'');return !!n(a)&&n(a)===n(b)};
-const textoFacto=(f,t)=>(f.fx||[]).some(x=>!naoFonte(x))&&semClausula(t)||semRecados(t);
+const codigos=x=>String(x||'').match(/\b[A-Z]{3,}\d*(?:\/\d+)*\/[A-Z]+\d+\b|\bm\d{3,5}\b|ALB-IMG-\d+|Rui Manuel|casamento n\.º \d+\/\d{4}/g)||[];
+const semListada=(f,s)=>{const m=s.match(/\s*Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)\s*$/);if(!m)return s;const n=x=>String(x||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  const R=(f.fx||[]).filter(x=>!naoFonte(x)),todos=R.map(x=>[x.titulo,x.ref,x.img].join(' ')).join(' ');
+  const listada=seg=>{const c=n(seg);if(!c)return true;const k=codigos(seg);return seg.length<=300&&k.some(t=>todos.includes(t))||R.some(x=>{const t=n(x.titulo);return t.length>8&&(c.includes(t.slice(0,30))||t.includes(c.slice(0,30)))&&c.length<=t.length+60})};
+  return m[1].split(';').every(listada)?s.slice(0,m.index).trim():s};
+const corpo=(f,t)=>{if(!((f.fx||[]).some(x=>!naoFonte(x))||citadas(f).length))return semRecados(t).trim();
+  let s=semClausula(t);if((f.fx||[]).some(x=>!naoFonte(x)&&/Rui Manuel/.test(x.titulo||'')))s=s.replace(/^\s*Fonte: Rui Manuel[^\n]*?\(numeração do Rui Manuel de Almeida Mota\)[\s·.]*/,'');return semListada(f,s).trim()};
+const textoFacto=(f,t)=>corpo(f,t)||semRecados(t);
+const comLigas=t=>esc(t).replace(/https?:\/\/[^\s<>"&)\]»«,;]+[^\s<>"&)\]»«,;.:']/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const naoFonte=x=>{const t=String(x.titulo||'')+' '+String(x.ref||'');return (x.tipo==='gedcom'&&!/https?:\/\//.test(t+' '+(x.link||'')))||x.tipo==='sem_fonte'||/^\s*(o próprio texto de cada facto|assentos paroquiais já encontrados \(cobertura|Geneall \(fichas confirmadas pelo Operador)/i.test(x.titulo||'')||/^\s*(GEDCOM\b|biografia \(staging\)|Verificação do Operador no site)|mota-family-tree|árvore (MH |MyHeritage )?do Tiago/i.test(t)||(x.tipo==='outra'&&/^\s*(dedução|correção de grafia|(arvore\/)?auditoria_duplicados)/i.test(t))};
 /* origens citadas no texto do facto: «Fonte: … (url)», enquanto a base não reatribui */
 const citadas=f=>{const L=[];for(const t of [f.valor,f.desc])for(const k of semRecados(t).matchAll(/Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)(?:,?\s*(consultad[oa]s? (?:em )?\d\d\/\d\d\/\d{4})|(?=Fontes?:)|$)/g))for(const m of k[1].matchAll(/([^;]*?)\s*\(?\s*(https?:\/\/[^\s"<>\]»«;]+)\)?/g)){let u=m[2].replace(/[.,:»']+$/,'');while(u.endsWith(')')&&u.split('(').length<u.split(')').length)u=u.slice(0,-1);if(!L.some(y=>y.u===u))L.push({u,t:m[1].replace(/^[\s,.—-]+|[\s,(—-]+$/g,''),c:(k[2]||'').replace('consultados','consultado')})}return L};
