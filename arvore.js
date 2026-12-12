@@ -1031,18 +1031,28 @@ function show(p){
 
 // ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
 let FXP=null;
+/* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
+const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}</figcaption></figure>`;
 function fxList(f){
   if(!f.fx||!f.fx.length)return '';
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'GEDCOM','outra árvore':'outra árvore',outra:'outra'};
-  return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${f.fx.map(x0=>{
+  const feitas=new Set(),caps=t=>capsOf(t,FXP).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
+  const fontes=f.fx.map(x0=>{
     // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
-    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box,boxes:x0.boxes}:x0;   // imagens com números tapados (Tiago 30/11); sem excerto nem ref
+    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box,boxes:x0.boxes}:x0;
     const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
-    return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${capBtn((x.titulo||'')+' '+(x.ref||''))}
-      ${x.img?` <button class="linkbtn" data-lb="${esc(x.img)}" data-box="${esc(JSON.stringify(x.box||e&&e.box||null))}" data-cap="${esc((x.titulo||'')+(x.ref?' · '+x.ref:''))}">${x.tipo==='assento'?'ver imagem do assento':'ver imagem do documento'}</button>`:''}
-      ${renderFonteFacto({img:x.img,box:x.box||e&&e.box,boxes:x.boxes,cap:(x.titulo||'')+(x.ref?' · '+x.ref:''),excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}</div>`}).join('')}</div>`;
+    const cap=(x.titulo||'')+(x.ref?' · '+x.ref:''),box=x.box||e&&e.box;
+    let img=x.img||e&&e.f,aviso='';
+    if(img&&e&&e.noimg){aviso='<div class="muted">Imagem não publicada (sem autorização do arquivo).</div>';img=null}
+    if(img){const k=img+JSON.stringify([box||null,x.boxes||null]);if(feitas.has(k))img=null;else feitas.add(k)}
+    const zona=okBox(box)||okBoxes(x.boxes).length;
+    const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(TL[x.tipo]||x.tipo)}</span>${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}
+      ${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}${caps((x.titulo||'')+' '+(x.ref||''))}</div>`}).join('');
+  /* endereços citados no próprio facto (valor/descrição): a captura da página */
+  return `<div class="fxl"><div class="kv"><b>Fontes deste facto (${f.fx.length})</b></div>${fontes}${caps([f.valor,f.desc].join(' '))}</div>`;
 }
 /* factos da pessoa cuja fonte aponta para a imagem i com box própria ou trecho */
 function fxDaImg(p,i){const out=[],seen=new Set();for(const f of [...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])])for(const x of f.fx||[])if(x.ig===i&&(okBox(x.box)||x.trecho)){const k=(f.tipo||'')+'|'+(x.excerto||'')+'|'+JSON.stringify(x.box||'');if(!seen.has(k)){seen.add(k);out.push({f,x})}}return out}
