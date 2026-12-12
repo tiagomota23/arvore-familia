@@ -1049,6 +1049,12 @@ const corpo=(f,t)=>{if(!((f.fx||[]).some(x=>!naoFonte(x))||citadas(f).length))re
   let s=semClausula(t);if((f.fx||[]).some(x=>!naoFonte(x)&&/Rui Manuel/.test(x.titulo||'')))s=s.replace(/^\s*Fonte: Rui Manuel[^\n]*?\(numeração do Rui Manuel de Almeida Mota\)[\s·.]*/,'');return semListada(f,s).trim()};
 const textoFacto=(f,t)=>corpo(f,t)||semRecados(t);
 const comLigas=t=>esc(t).replace(/https?:\/\/[^\s<>"&)\]»«,;]+[^\s<>"&)\]»«,;.:']/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+/* a mesma origem (mesmo endereço) só aparece uma vez num facto */
+const semRepetidas=L=>{const R=[],M={};for(const x of L){const u=x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ja=u&&M[u];
+  if(!ja||(ja.img&&x.img&&ja.img!==x.img)){const y={...x,ref:x.ref==='texto'?'':x.ref};if(u&&!ja)M[u]=y;R.push(y);continue}
+  if(/https?:/.test(ja.titulo||'')&&!/https?:/.test(x.titulo||'')&&x.titulo)ja.titulo=x.titulo;
+  for(const k of ['link','consulta','copia','img','ig','box','boxes','excerto','trecho','papel'])if(ja[k]==null&&x[k]!=null)ja[k]=x[k]}
+  return R};
 const naoFonte=x=>{const t=String(x.titulo||'')+' '+String(x.ref||'');return (x.tipo==='gedcom'&&!/https?:\/\//.test(t+' '+(x.link||'')))||x.tipo==='sem_fonte'||/^\s*(o próprio texto de cada facto|assentos paroquiais já encontrados \(cobertura|Geneall \(fichas confirmadas pelo Operador)/i.test(x.titulo||'')||/^\s*(GEDCOM\b|biografia \(staging\)|Verificação do Operador no site)|mota-family-tree|árvore (MH |MyHeritage )?do Tiago/i.test(t)||(x.tipo==='outra'&&/^\s*(dedução|correção de grafia|(arvore\/)?auditoria_duplicados)/i.test(t))};
 /* origens citadas no texto do facto: «Fonte: … (url)», enquanto a base não reatribui */
 const citadas=f=>{const L=[];for(const t of [f.valor,f.desc])for(const k of semRecados(t).matchAll(/Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)(?:,?\s*(consultad[oa]s? (?:em )?\d\d\/\d\d\/\d{4})|(?=Fontes?:)|$)/g))for(const m of k[1].matchAll(/([^;]*?)\s*\(?\s*(https?:\/\/[^\s"<>\]»«;]+)\)?/g)){let u=m[2].replace(/[.,:»']+$/,'');while(u.endsWith(')')&&u.split('(').length<u.split(')').length)u=u.slice(0,-1);if(!L.some(y=>y.u===u))L.push({u,t:m[1].replace(/^[\s,.—-]+|[\s,(—-]+$/g,''),c:(k[2]||'').replace('consultados','consultado')})}return L};
@@ -1058,7 +1064,7 @@ const ligar=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}
 function fxList(f){
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'publicação','outra árvore':'outra árvore',outra:'outra'};
   const feitas=new Set(),caps=t=>capsOf(t,FXP).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
-  const todas=f.fx||[],reais=todas.filter(x=>!naoFonte(x)).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x),txt=[f.valor,f.desc].join(' ');
+  const todas=f.fx||[],reais=semRepetidas(todas.filter(x=>!naoFonte(x)).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x)),txt=[f.valor,f.desc].join(' ');
   const cit=citadas(f).filter(c=>!reais.some(x=>(String(x.titulo)+' '+String(x.ref)+' '+String(x.link)).includes(c.u)));
   const fontes=reais.map(x0=>{
     // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
@@ -1072,7 +1078,7 @@ function fxList(f){
     if(img){const k=img+JSON.stringify([box||null,x.boxes||null]);if(feitas.has(k))img=null;else feitas.add(k)}
     const zona=okBox(box)||okBoxes(x.boxes).length;
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
-    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(x.titulo||'')}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(x.titulo||'')}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
       ${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`}).join('');
   const citadasH=cit.map(c=>`<div class="fxi"><span class="fxt">${nivel(c.u)}</span>${ligar(c.u,c.t||c.u)}${c.c?' <span class="muted">'+esc(c.c)+'</span>':''}${caps(c.u)}</div>`).join('');
   /* outros endereços citados no facto: a captura da página */
