@@ -120,7 +120,7 @@ function plk(id,extra,lig){const p=BY[id];if(!p)return '';
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
 function fbox(f,sub){
   const k=[];
-  if(f.valor)k.push(`<div>${esc(f.valor)}</div>`);
+  if(f.valor)k.push(`<div>${esc(textoFacto(f,f.valor))}</div>`);
   k.push(`<div class="when">${esc(f.data||'sem data')}${f.local?' · '+esc(f.local):''}${f.morada?' · '+esc(f.morada):''}</div>`);
   for(const [a,b] of [['padrinhos','Padrinhos'],['celebrante','Celebrante'],['testemunhas','Testemunhas'],['causa','Causa']]) if(f[a])k.push(`<div class="kv"><b>${b}:</b> ${esc(f[a])}</div>`);
   if(f.cotas)k.push(`<div class="kv"><b>Cota:</b> <span class="mono">${esc(f.cotas.join(', '))}</span>${f.imagens_assento?` <span class="mono">img. ${esc(f.imagens_assento.join(', '))}</span>`:''}</div>`);
@@ -129,8 +129,8 @@ function fbox(f,sub){
   if(f.fl)for(const r of f.fl)k.push(`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}${r.ged?' <span class="muted">(citação no MyHeritage)</span>':''}${r.t?`<div class="muted">${esc(r.t)}</div>`:''}</div>`);
   if(f.cit)k.push(`<div class="kv"><b>${esc(f.cit)}</b></div>`);
   const det=[];
-  if(f.desc)det.push(`<div class="box">${esc(f.desc)}</div>`);
-  if(f.anot)for(const a of f.anot) if(a.t!==f.desc) det.push(`<div class="item">${pill(a.s)}<div>${esc(a.t)} <span class="mono muted">${esc(a.o)}</span></div></div>`);
+  if(f.desc&&!mesmoTexto(f.desc,f.valor))det.push(`<div class="box">${esc(semRecados(f.desc))}</div>`);
+  if(f.anot)for(const a of f.anot) if(!mesmoTexto(a.t,f.desc)&&!mesmoTexto(a.t,f.valor)) det.push(`<div class="item">${pill(a.s)}<div>${esc(a.t)} <span class="mono muted">${escOrig(a.o)}</span></div></div>`);
   const ff=(f.fontes||[]).filter(t=>!naoFonte({titulo:t}));
   if(ff.length)det.push(`<div class="kv"><b>Fontes:</b><ul>${ff.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`);
   k.push(fxList(f));
@@ -993,8 +993,8 @@ function show(p){
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
   if(p.flp&&p.flp.length)H.push(sec('fontes-locais',`Fontes locais da pessoa (${p.flp.length})`,`<div class="muted">Afirmações das pastas Mota e Albuquerque que não correspondem a um facto da árvore (ou que são sobre a pessoa).</div><div class="items">${p.flp.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${esc(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`));
-  if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${esc(q.o)}</span></div></div>`).join('')}</div>`));
-  if(p.nt.length)H.push(sec('notas',`Notas (${p.nt.length})`,`<div class="items">${p.nt.map(n=>`<div class="item">${pill(n.s)}<details><summary>${esc(n.k||'nota')} <span class="mono muted">${esc(n.o)}</span></summary><div class="box">${esc(n.t)}</div></details></div>`).join('')}</div>`));
+  if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${escOrig(q.o)}</span></div></div>`).join('')}</div>`));
+  if(p.nt.length)H.push(sec('notas',`Notas (${p.nt.length})`,`<div class="items">${p.nt.map(n=>`<div class="item">${pill(n.s)}<details><summary>${esc(n.k||'nota')} <span class="mono muted">${escOrig(n.o)}</span></summary><div class="box">${esc(n.t)}</div></details></div>`).join('')}</div>`));
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
   if(p.cf&&p.cf.length){const nA=new Set(p.cf.map(c=>c.f)).size,lig=t=>esc(t).replace(/\b1\d{6}\b/g,i=>BY[+i]?esc(BY[+i].n):i);
     H.push(sec('confirmacoes',`Confirmado por ${nA} assento${nA>1?'s':''}`,`<div class="items">${p.cf.map(c=>`<div class="item"><span class="pill s-${c.g==='confirma'?'no_mh':'por_validar'}">${c.g==='confirma'?'confirma':'confirma em parte'}</span><div>${c.p?`<b>${esc(c.p)}</b> em `:''}${esc(c.a)}${c.b?` <span class="muted">· ${lig(c.b)}</span>`:''} <button class="linkbtn" data-goigf="${esc(c.f)}">ver imagem</button></div></div>`).join('')}</div>`))}
@@ -1035,16 +1035,22 @@ let FXP=null;
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}</figcaption></figure>`;
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
-const naoFonte=x=>{const t=String(x.titulo||'')+' '+String(x.ref||'');return x.tipo==='gedcom'||x.tipo==='sem_fonte'||/^\s*(o próprio texto de cada facto|assentos paroquiais já encontrados \(cobertura|Geneall \(fichas confirmadas pelo Operador)/i.test(x.titulo||'')||/^\s*(GEDCOM\b|biografia \(staging\)|Verificação do Operador no site)|mota-family-tree|árvore (MH |MyHeritage )?do Tiago/i.test(t)||(x.tipo==='outra'&&/^\s*(dedução|correção de grafia|(arvore\/)?auditoria_duplicados)/i.test(t))};
+const escOrig=s=>/\.ged\b|GEDCOM/i.test(String(s||''))?'':esc(s||'');
+/* o texto do facto não repete a fonte que já aparece por baixo, nem mostra recados internos (Tiago 12/12) */
+const semRecados=s=>String(s||'').replace(/\s*\([^()]*(?:a pedir|Pesquisa de arquivos|pesquisar a cota)[^()]*\)/gi,'');
+const semClausula=s=>{const t=semRecados(s),m=t.match(/\s*Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)consultad[oa]s? (?:em )?\d\d\/\d\d\/\d{4}\.?\s*$/);if(!m)return t.trim();const p=m[1].split(';');return p.length>1&&!p.every(x=>/https?:\/\//.test(x))?t.trim():t.slice(0,m.index).trim()};
+const mesmoTexto=(a,b)=>{const n=s=>semClausula(s).toLowerCase().replace(/[\s.,;:]+/g,'');return !!n(a)&&n(a)===n(b)};
+const textoFacto=(f,t)=>(f.fx||[]).some(x=>!naoFonte(x))&&semClausula(t)||semRecados(t);
+const naoFonte=x=>{const t=String(x.titulo||'')+' '+String(x.ref||'');return (x.tipo==='gedcom'&&!/https?:\/\//.test(t+' '+(x.link||'')))||x.tipo==='sem_fonte'||/^\s*(o próprio texto de cada facto|assentos paroquiais já encontrados \(cobertura|Geneall \(fichas confirmadas pelo Operador)/i.test(x.titulo||'')||/^\s*(GEDCOM\b|biografia \(staging\)|Verificação do Operador no site)|mota-family-tree|árvore (MH |MyHeritage )?do Tiago/i.test(t)||(x.tipo==='outra'&&/^\s*(dedução|correção de grafia|(arvore\/)?auditoria_duplicados)/i.test(t))};
 /* origens citadas no texto do facto: «Fonte: … (url)», enquanto a base não reatribui */
-const citadas=f=>{const L=[];for(const t of [f.valor,f.desc])for(const m of String(t||'').matchAll(/Fonte:\s*([^;]*?)\s*\(?\s*(https?:\/\/[^\s"<>\]»«;]+)\)?(?:,?\s*(consultad[oa] (?:em )?\d\d\/\d\d\/\d{4}))?/g)){let u=m[2].replace(/[.,:»']+$/,'');while(u.endsWith(')')&&u.split('(').length<u.split(')').length)u=u.slice(0,-1);if(!L.some(y=>y.u===u))L.push({u,t:m[1].replace(/[\s,(—-]+$/,''),c:m[3]||''})}return L};
+const citadas=f=>{const L=[];for(const t of [f.valor,f.desc])for(const k of semRecados(t).matchAll(/Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)(?:,?\s*(consultad[oa]s? (?:em )?\d\d\/\d\d\/\d{4})|(?=Fontes?:)|$)/g))for(const m of k[1].matchAll(/([^;]*?)\s*\(?\s*(https?:\/\/[^\s"<>\]»«;]+)\)?/g)){let u=m[2].replace(/[.,:»']+$/,'');while(u.endsWith(')')&&u.split('(').length<u.split(')').length)u=u.slice(0,-1);if(!L.some(y=>y.u===u))L.push({u,t:m[1].replace(/^[\s,.—-]+|[\s,(—-]+$/g,''),c:(k[2]||'').replace('consultados','consultado')})}return L};
 const nivel=u=>/geneall\.net/.test(u)?'Geneall':/ordens\.presidencia|diariodarepublica|dre\.pt|digitarq|arquivos\./.test(u)?'oficial':/myheritage\./.test(u)?'outra árvore':'publicação';
 const urls=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))];
 const ligar=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
 function fxList(f){
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'publicação','outra árvore':'outra árvore',outra:'outra'};
   const feitas=new Set(),caps=t=>capsOf(t,FXP).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
-  const todas=f.fx||[],reais=todas.filter(x=>!naoFonte(x)),txt=[f.valor,f.desc].join(' ');
+  const todas=f.fx||[],reais=todas.filter(x=>!naoFonte(x)).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x),txt=[f.valor,f.desc].join(' ');
   const cit=citadas(f).filter(c=>!reais.some(x=>(String(x.titulo)+' '+String(x.ref)+' '+String(x.link)).includes(c.u)));
   const fontes=reais.map(x0=>{
     // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
