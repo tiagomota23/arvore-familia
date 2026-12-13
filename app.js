@@ -39,12 +39,16 @@
     $('#login-extra').innerHTML = extra;
   }
   // título da árvore = nome do casal raiz do utilizador (também nos ecrãs depois de entrar)
+  const NOME_KEY = 'arvore.nome';   // último nome da família neste dispositivo (só o nome; ecrã de arranque — Tiago 13/12)
   function titulo(t) {
     if (!t) return;
+    try { localStorage.setItem(NOME_KEY, t); } catch (e) {}
     document.title = t;
     const h = $('#view-login h1'); if (h) h.textContent = t;
     const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.content = t;
   }
+  try { titulo(localStorage.getItem(NOME_KEY)); } catch (e) {}
+  if (sb && linkFamilia()) sb.rpc('familia_nome_link', { p_token: linkFamilia() }).then(r => { if (r && r.data) titulo(r.data); }).catch(() => {});
   $('#btn-google').onclick = async () => {
     if (!sb) { $('#login-msg').textContent = 'A app ainda não está ligada ao Supabase (config.js).'; return; }
     $('#login-msg').textContent = 'A abrir o Google…';
@@ -166,11 +170,11 @@
     if (fn === 'gestao_listar') return { membros: M.map(m => demoEfetivo(m, F)), familias: F.map(f => ({ ...f, n_membros: M.filter(m => m.familia_id === f.id).length, pelo_url: [] })), pedidos: P.filter(p => p.estado === 'pendente') };
     if (fn === 'gestao_membro') { const m = M.find(x => x.email === args.p_email), p = args.p; m.subst = m.subst || {};
       if ('pessoa_id' in p) m.pessoa_id = p.pessoa_id; if ('familia_id' in p) m.familia_id = p.familia_id;
-      for (const k of ['casal_a', 'casal_b', 'familia_nome', 'ancora']) if (k in p) m.subst[k] = p[k] || null;
-      if (p.confirmar) m.associacao = 'confirmada'; demoStore.set('membros', M); return demoEfetivo(m, F); }
+      if (p.recusar) { m.pessoa_id = null; m.associacao = 'por_confirmar'; } if (p.confirmar) m.associacao = 'confirmada'; demoStore.set('membros', M); return demoEfetivo(m, F); }
     if (fn === 'gestao_familia') { if (!args.p_id) { const f = { id: 'f' + Date.now(), ...args.p, url_ativo: false }; F.push(f); demoStore.set('familias', F); return f.id; }
       Object.assign(F.find(f => f.id === args.p_id), args.p); demoStore.set('familias', F); return args.p_id; }
-    if (fn === 'familia_url') { const f = F.find(x => x.id === args.p_id); f.url_token = 'demo' + Math.random().toString(36).slice(2).padEnd(18, 'x'); f.url_ativo = true; demoStore.set('familias', F); return f.url_token; }
+    if (fn === 'familia_url') { const f = F.find(x => x.id === args.p_id); f.tem_url = true; f.url_ativo = true; f.url_em = new Date().toISOString(); demoStore.set('familias', F); return 'demo' + Math.random().toString(36).slice(2).padEnd(18, 'x'); }
+    if (fn === 'pessoas_para_associar') { const t = String(args.p_q || '').split(/\s+/).filter(Boolean); return ARV.pessoas().filter(p => !p.nm && t.every(x => p._s.includes(x))).slice(0, 20).map(p => ({ id: String(p.id), n: p.n, datas: datasDe(p), pais: paisDe(p, ARV.by) })); }
     if (fn === 'familia_desativar') { F.find(x => x.id === args.p_id).url_ativo = false; demoStore.set('familias', F); return null; }
     if (fn === 'familia_codigo') { F.find(x => x.id === args.p_id).tem_codigo = true; demoStore.set('familias', F); return 'DEMO-2345'; }
     if (fn === 'remover_membro') { demoStore.set('membros', M.filter(x => x.email !== args.p_email)); return null; }
@@ -360,19 +364,35 @@
     });
   }
 
-  // ---------- página «Gestão» (só gestor; o servidor confirma em cada RPC — Tiago 13/12)
+  // ---------- página «Gestão» (só gestor; o servidor confirma em cada RPC — Tiago 13/12, v2 às 23:15)
+  // Famílias = uma ÂNCORA (o casal raiz é a âncora + o cônjuge); os utilizadores herdam tudo da família.
+  // Utilizadores agrupados por família, ordenados pela distância de parentesco ao gestor; tocar num nome muda-o.
   const nome1 = id => String(ARV.nome(id) || '').replace(/^D\.\s+/, '').replace(/\(.*?\)/g, '').trim().split(/\s+/);
-  const conjuge = id => { const p = ARV.by(id); return p && p.fm && p.fm[0] && p.fm[0].c ? String(p.fm[0].c) : null; };
-  // casal proposto a partir de uma pessoa: ela e o (1.º) cônjuge, com o marido como pessoa A; nome «Família de ‹1.º nome› e ‹1.º nome do cônjuge› ‹apelido›»
-  function propostaCasal(id) {
-    if (!id) return null;
-    let a = String(id), b = conjuge(id);
-    if (b && (ARV.by(a) || {}).s === 'F' && (ARV.by(b) || {}).s !== 'F') [a, b] = [b, a];
-    const wa = nome1(a), wb = b ? nome1(b) : null;
-    return { casal_a: a, casal_b: b, nome: 'Família de ' + wa[0] + (wb ? ' e ' + wb[0] : '') + ' ' + wa[wa.length - 1] };
-  }
+  const anoCas = m => { const f = (m.f || []).find(x => /casamento|marr/i.test(x.tipo || '') && x.data); const a = f && String(f.data).match(/\d{4}/); return a ? +a[0] : 0; };
+  // cônjuges da pessoa, do casamento mais recente para o mais antigo
+  const conjuges = id => { const p = ARV.by(id); if (!p) return []; const L = (p.fm || []).map((m, i) => ({ c: m.c && String(m.c), a: anoCas(m), i })).filter(x => x.c);
+    return L.sort((x, y) => (y.a - x.a) || (y.i - x.i)).map(x => x.c); };
+  const nomeFamilia = (a, b) => { const wa = nome1(a), wb = b ? nome1(b) : null; const ap = (ARV.by(a) || {}).s === 'F' && wb ? wb : wa;
+    return 'Família de ' + wa[0] + (wb ? ' e ' + wb[0] : '') + ' ' + ap[ap.length - 1]; };
   async function copiar(txt, que) {
     try { await navigator.clipboard.writeText(txt); alert((que || 'Texto') + ' copiado.'); } catch (e) { prompt('Copie:', txt); }
+  }
+  // parentesco com a pessoa associada do gestor: a linha de parentesco do build (p.ln, p.pr) parte da pessoa base da árvore
+  const PESO = { pai: 1, 'mãe': 1, filho: 1, filha: 1, marido: 1, mulher: 1, 'irmão': 2, 'irmã': 2, tio: 3, tia: 3, sobrinho: 3, sobrinha: 3,
+                 primo: 4, prima: 4, 'tio-avô': 4, 'tia-avó': 4, 'sobrinho-neto': 4, 'sobrinha-neta': 4 };
+  function parentesco(id) {
+    const p = id && ARV.by(id); const ego = ME && ME.pessoa_id && String(ME.pessoa_id);
+    if (!p) return { d: 1e9, rel: '' };
+    if (String(p.id) === ego) return { d: 0, rel: 'o próprio' };
+    const ln = p.ln || [];
+    if (!ln.length || String(ln[0][0]) !== ego) return { d: 1e8, rel: 'sem parentesco calculado' };
+    return { d: ln.slice(1).reduce((s, x) => s + (PESO[x[1]] || 1), 0), rel: String(p.pr || '').replace(/\s*\(.*?\)\s*/g, ' ').trim() || 'parente' };
+  }
+  function ultimoTxt(d) {
+    if (!d) return 'nunca entrou';
+    const t = new Date(d), h = new Date(), hh = t.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+    const dia = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), dd = (dia(h) - dia(t)) / 864e5;
+    return dd === 0 ? 'hoje ' + hh : dd === 1 ? 'ontem ' + hh : t.toLocaleDateString('pt-PT');
   }
   async function gestao(main) {
     main.innerHTML = '<div class="empty">A carregar…</div>';
@@ -380,36 +400,46 @@
     try { G = await rpc('gestao_listar'); } catch (e) { main.innerHTML = `<div class="empty">Não foi possível ler a gestão (${esc(e.message || e)}).</div>`; return; }
     try { C = (await rpc('gestao_contribuicoes')) || []; } catch (e) {}
     const base = location.origin + location.pathname;
-    const urlDe = f => base + '?familia=' + f.url_token;
-    const por = G.membros.filter(m => m.associacao === 'por_confirmar' || !m.pessoa_id);
-    const famOpts = sel => G.familias.map(f => `<option value="${esc(f.id)}"${f.id === sel ? ' selected' : ''}>${esc(f.nome)}</option>`).join('');
-    const ancTxt = (anc, omissao) => `${pessoaLink(anc)}${omissao ? ' <span class="muted">(por omissão: marido do casal)</span>' : ''}`;
+    const porConf = m => m.papel !== 'gestor' && (m.associacao === 'por_confirmar' || !m.pessoa_id);
+    const por = G.membros.filter(porConf);
+    const tap = (k, id, txt) => `<button type="button" class="tap" data-${k}="${esc(id || '')}">${txt}</button>`;
+    const pnome = id => id ? esc(ARV.nome(id)) : '<span class="muted">escolher…</span>';
+    for (const m of G.membros) { const r = m.pessoa_id ? parentesco(m.pessoa_id) : { d: 2e9, rel: '' }; m._d = r.d; m._rel = r.rel; }
+    const ordena = L => L.slice().sort((x, y) => (x._d - y._d) || String(x.nome || x.email).localeCompare(String(y.nome || y.email), 'pt'));
+    const grupos = G.familias.map(f => ({ f, L: ordena(G.membros.filter(m => m.familia_id === f.id)) }));
+    const sem = ordena(G.membros.filter(m => !m.familia_id || !G.familias.some(f => f.id === m.familia_id)));
+    if (sem.length) grupos.push({ f: null, L: sem });
+    const cartao = m => {
+      const pc = porConf(m);
+      const rel = m.pessoa_id ? `${esc(m._rel)}${pc ? ' (por confirmar)' : ''}` : 'sem pessoa';
+      return `<div class="gi ucard${pc ? ' pc' : ''}" data-email="${esc(m.email)}">
+        <div><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.email)}${m.papel === 'gestor' ? ' · gestor' : ''}</span>${pc ? ' <span class="tagpc">por confirmar</span>' : ''}</div>
+        <div>Pessoa associada: ${tap('pes', m.pessoa_id, m.pessoa_id ? esc(ARV.nome(m.pessoa_id)) : '<span class="muted">sem pessoa — escolher…</span>')} · <span class="rel">${rel}</span></div>
+        <div>Família: ${tap('mfam', m.familia_id, m.familia ? esc(m.familia) : '<span class="muted">sem família — escolher…</span>')}</div>
+        <div class="muted">Último acesso: ${ultimoTxt(m.ultimo)} · Acessos: ${m.n_total || 0} no total, ${m.n_30 || 0} nos últimos 30 dias</div>
+        <div class="gbtns">${pc ? `${m.pessoa_id ? '<button class="dbtn d-aprovado" data-ok="1">Confirmar</button>' : ''}<button class="linkbtn" data-tp="1">Trocar pessoa</button>${m.pessoa_id ? ' · <button class="linkbtn" data-rc="1">Recusar</button>' : ''} · ` : ''}${m.papel === 'gestor' ? '' : '<button class="linkbtn" data-rm="1">Retirar acesso</button>'}<span class="msg muted"></span></div>
+        <div class="gpick" hidden></div></div>`;
+    };
+    const cabecalho = f => {
+      const cjs = conjuges(f.ancora);
+      return `<div class="famh" data-fam="${esc(f.id)}">
+        <h3>${tap('fnome', f.id, esc(f.nome))}</h3>
+        <div>Âncora: ${tap('fanc', f.ancora, pnome(f.ancora))}${f.casal_b ? ` × ${tap('fcj', f.casal_b, pnome(f.casal_b))}` : cjs.length ? ` <span class="muted">× ${tap('fcj', '', 'sem cônjuge no casal — escolher…')}</span>` : ''}
+          ${cjs.length > 1 ? '<span class="muted"> (vários casamentos: toque no cônjuge para trocar)</span>' : ''}</div>
+        <div class="kv"><b>Link:</b> ${f.tem_url ? (f.url_ativo ? `ativo${f.url_em ? ' desde ' + quando(f.url_em) : ''}` : '<span class="muted">desativado</span>') : '<span class="muted">ainda não gerado</span>'}
+          <span class="muted">(mostra-se só ao gerar)</span> · <button class="linkbtn" data-url="1">${f.tem_url ? 'gerar link novo' : 'gerar link'}</button>${f.url_ativo ? ' · <button class="linkbtn" data-off="1">desativar</button>' : ''}<div class="urlout"></div></div>
+        <div class="kv"><b>Código:</b> ${f.tem_codigo ? `definido${f.codigo_em ? ' a ' + quando(f.codigo_em) : ''}` : '<span class="muted">ainda não gerado</span>'} <span class="muted">(mostra-se só ao gerar)</span> · <button class="linkbtn" data-cod="1">${f.tem_codigo ? 'gerar código novo' : 'gerar código'}</button><div class="codout"></div></div>
+        ${f.pelo_url.length ? `<div class="muted">Entraram pelo link atual: ${f.pelo_url.map(x => esc(x.nome || x.email)).join(' · ')}</div>` : ''}
+        <div class="msg muted"></div><div class="gpick" hidden></div></div>`;
+    };
     main.innerHTML = `
-      <div class="sec"><h2>Gestão</h2><div class="muted">Só o gestor vê e muda isto; o servidor confirma cada pedido. Cada utilizador tem uma <b>Pessoa associada</b> (parentescos, geração, ramo, linha de parentesco e «O meu perfil»), um <b>casal raiz</b> com o nome da família (o título da árvore) e uma <b>âncora</b> (onde a árvore abre; por omissão, o marido do casal). Quem entra pelo link da família herda o casal, o título e a âncora da família.</div></div>
-      <details class="sec" open><summary><h3>Associações por confirmar (${por.length})</h3></summary><div class="body gq">
-        ${por.map(m => `<div class="gi" data-pc="${esc(m.email)}"><div><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.email)} · ${esc(m.familia || 'sem família')} · ${quando(m.added_at)}</span>
-          <div>Escolheu: ${m.pessoa_id ? pessoaLink(m.pessoa_id) : '<span class="muted">ainda não escolheu a pessoa</span>'}</div></div>
-          <div class="gbtns">${m.pessoa_id ? '<button class="dbtn d-aprovado" data-ok="1">Confirmar</button>' : ''}<button class="linkbtn" data-ed="1">Trocar a pessoa / editar</button> · <button class="linkbtn" data-rm="1">Retirar acesso</button><span class="msg muted"></span></div></div>`).join('') || '<div class="muted">Nenhuma associação por confirmar.</div>'}
-      </div></details>
-      <details class="sec" open><summary><h3>Famílias (${G.familias.length})</h3></summary><div class="body gq">
-        ${G.familias.map(f => `<div class="gi" data-fam="${esc(f.id)}"><div><b>${esc(f.nome)}</b> <span class="muted">· ${f.n_membros} utilizador${f.n_membros === 1 ? '' : 'es'}</span>
-            <div>Casal raiz: ${pessoaLink(f.casal_a)} × ${f.casal_b ? pessoaLink(f.casal_b) : '<span class="muted">—</span>'} · Âncora: ${ancTxt(f.ancora || f.casal_a, !f.ancora)}</div></div>
-          <div class="kv"><b>Link da família:</b> ${f.url_token ? `<span class="${f.url_ativo ? '' : 'muted'}">${f.url_ativo ? 'ativo' : 'desativado'}</span>` : '<span class="muted">ainda não gerado</span>'}
-            ${f.url_token && f.url_ativo ? `<div class="invout"><input readonly value="${esc(urlDe(f))}"> <button class="linkbtn" data-cpu="1">copiar o link</button></div>` : ''}
-            <div class="gbtns"><button class="linkbtn" data-url="1">${f.url_token ? 'gerar link novo (o atual deixa de servir)' : 'gerar link'}</button>${f.url_ativo ? ' · <button class="linkbtn" data-off="1">desativar o link</button>' : ''}</div></div>
-          <div class="kv"><b>Código:</b> ${f.tem_codigo ? `definido${f.codigo_em ? ' a ' + quando(f.codigo_em) : ''} <span class="muted">(guardado só em hash; não se pode voltar a ver)</span>` : '<span class="muted">ainda não gerado</span>'}
-            <div class="gbtns"><button class="linkbtn" data-cod="1">${f.tem_codigo ? 'trocar o código' : 'gerar código'}</button></div><div class="codout"></div></div>
-          <div class="muted">Mande o link numa mensagem e o código noutra. 5 códigos errados bloqueiam a conta e o IP durante 1 hora.</div>
-          ${f.pelo_url.length ? `<div class="kv"><b>Entraram pelo link atual:</b> ${f.pelo_url.map(x => `${esc(x.nome || x.email)} <span class="muted">(${esc(x.email)}, ${quando(x.em)})</span>`).join(' · ')}</div>` : ''}
-          <div class="gbtns"><button class="linkbtn" data-fed="1">editar a família</button><span class="msg muted"></span></div><div class="gpick" hidden></div></div>`).join('')}
+      <div class="sec"><h2>Gestão</h2><div class="muted">Só o gestor vê e muda isto; o servidor confirma cada pedido. Cada família tem uma <b>âncora</b> (com o cônjuge, o casal raiz) e um nome (o título da árvore); os utilizadores herdam-nos. Toque num nome para o mudar. O link e o código mostram-se uma só vez, ao gerá-los; mande-os em mensagens separadas. 5 códigos errados bloqueiam a conta e o IP durante 1 hora.</div></div>
+      ${por.length ? `<details class="sec" open><summary><h3>Associações por confirmar (${por.length})</h3></summary><div class="body gq">
+        ${por.map(m => `<div class="gi"><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.familia || 'sem família')}</span> · escolheu ${m.pessoa_id ? esc(ARV.nome(m.pessoa_id)) + ' (' + esc(m._rel) + ')' : '<span class="muted">ainda ninguém</span>'} · <button class="linkbtn" data-ir="${esc(m.email)}">ver</button></div>`).join('')}
+      </div></details>` : ''}
+      <details class="sec" open><summary><h3>Famílias e utilizadores (${G.familias.length} · ${G.membros.length})</h3></summary><div class="body gq">
+        ${grupos.map(g => `<div class="fam">${g.f ? cabecalho(g.f) : '<div class="famh"><h3>Sem família</h3></div>'}<div class="ulist">${g.L.map(cartao).join('') || '<div class="muted">Ainda sem utilizadores.</div>'}</div></div>`).join('')}
         <div class="gbtns"><button class="linkbtn" id="fam-nova">+ nova família</button></div><div id="fam-nova-ed" class="gi" hidden></div>
-      </div></details>
-      <details class="sec" open><summary><h3>Utilizadores (${G.membros.length})</h3></summary><div class="body gq">
-        ${G.membros.map(m => `<div class="gi" data-email="${esc(m.email)}"><div><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.email)}${m.papel === 'gestor' ? ' · gestor' : ''}${m.associacao === 'por_confirmar' ? ' · <b>por confirmar</b>' : ''}</span>
-            <div>Pessoa associada: ${pessoaLink(m.pessoa_id)}</div>
-            <div>Família: ${esc(m.familia || '—')} · Casal raiz: ${pessoaLink(m.casal_a)} × ${m.casal_b ? pessoaLink(m.casal_b) : '<span class="muted">—</span>'}${m.subst && (m.subst.casal_a || m.subst.casal_b) ? ' <span class="muted">(próprio)</span>' : ''}</div>
-            <div>Nome da família: <b>${esc(m.familia_nome || '—')}</b>${m.subst && m.subst.familia_nome ? ' <span class="muted">(próprio)</span>' : ''} · Âncora: ${ancTxt(m.ancora, m.ancora_omissao)}</div></div>
-          <div class="gbtns"><button class="linkbtn" data-ed="1">Editar</button>${m.papel === 'gestor' ? '' : ' · <button class="linkbtn" data-rm="1">Retirar acesso</button>'}<span class="msg muted"></span></div><div class="gpick" hidden></div></div>`).join('')}
       </div></details>
       <details class="sec"${C.some(c => c.estado === 'pendente' || c.estado === 'bloqueada_revisao') ? ' open' : ''}><summary><h3>Contribuições (${C.length})</h3></summary><div class="body gq">
         ${C.map(c => `<div class="gi" data-cid="${esc(c.id)}"><div>${esc(OPS[c.op] || c.op)} sobre ${pessoaLink(c.pessoa_id)}: ${esc(resumoC(c))}${c.nota ? ` <span class="muted">(«${esc(c.nota)}»)</span>` : ''}</div>
@@ -418,101 +448,90 @@
       </div></details>
       ${G.pedidos.length ? `<details class="sec" open><summary><h3>Pedidos de acesso sem link (${G.pedidos.length})</h3></summary><div class="body gq">
         ${G.pedidos.map(p => `<div class="gi" data-id="${esc(p.id)}"><div><b>${esc(p.nome || '(sem nome)')}</b> <span class="muted">${esc(p.email)} · ${quando(p.created_at)}</span></div>
-          <div class="gpick"></div><div class="gbtns"><select class="pfam">${famOpts(G.familias[0] && G.familias[0].id)}</select><button class="dbtn d-aprovado" data-a="ok" disabled>Aprovar</button><button class="dbtn d-rejeitado" data-a="no">Bloquear</button><span class="msg muted"></span></div></div>`).join('')}
+          <div class="gpick"></div><div class="gbtns"><select class="pfam">${G.familias.map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('')}</select><button class="dbtn d-aprovado" data-a="ok" disabled>Aprovar</button><button class="dbtn d-rejeitado" data-a="no">Bloquear</button><span class="msg muted"></span></div></div>`).join('')}
       </div></details>` : ''}`;
-    const busy = (row, t) => { const m = row.querySelector(':scope > .gbtns .msg') || row.querySelector('.msg'); if (m) m.textContent = t; };
+    const msgDe = row => row.querySelector(':scope > .gbtns .msg') || row.querySelector(':scope > .msg') || row.querySelector('.msg');
+    const busy = (row, t) => { const m = msgDe(row); if (m) m.textContent = t; };
     const again = () => gestao(main);
     const falha = (row, e) => busy(row, 'Erro: ' + (e.message || e));
-
-    // editor de um utilizador: pessoa associada (propõe o casal e o nome), família, casal raiz, nome, âncora
-    function editarMembro(row, m) {
-      const box = row.querySelector('.gpick'); box.hidden = false;
-      const s = m.subst || {};
-      box.innerHTML = `<div class="ged">
-        <label>Pessoa associada</label><div class="pk" data-k="pessoa"></div>
-        <label>Família</label><select class="efam"><option value="">— sem família —</option>${famOpts(m.familia_id)}</select>
-        <label>Casal raiz — marido (ou pessoa A)</label><div class="pk" data-k="a"></div>
-        <label>Casal raiz — mulher (ou pessoa B)</label><div class="pk" data-k="b"></div>
-        <label>Nome da família (título)</label><input class="enome" type="text" value="${esc(s.familia_nome || '')}" placeholder="${esc(m.familia_nome || '')}">
-        <label>Âncora</label><div><div class="pk" data-k="anc"></div><div class="muted eanc"></div></div>
-        <div class="gbtns" style="grid-column:1/-1"><button class="linkbtn" data-fam0="1">usar o casal e o nome da família</button>${m.associacao === 'por_confirmar' ? '<label class="muted"><input type="checkbox" class="econf" checked> confirmar a associação</label>' : ''}<button class="dbtn d-aprovado" data-sv="1">Guardar</button><button class="linkbtn" data-cx="1">cancelar</button></div></div>`;
-      const st = { casal_a: s.casal_a, casal_b: s.casal_b, ancora: s.ancora, mexeuCasal: false, mexeuAnc: false };
-      let pa, pb, pc;
-      const eanc = () => { box.querySelector('.eanc').innerHTML = st.ancora ? '<button class="linkbtn" data-anc0="1">voltar ao valor por omissão (marido do casal)</button>' : 'por omissão: marido do casal'; const z = box.querySelector('[data-anc0]'); if (z) z.onclick = () => { st.ancora = null; st.mexeuAnc = true; pc.set(null, true); eanc(); }; };
-      const pp = picker(box.querySelector('[data-k="pessoa"]'), m.pessoa_id, id => {
-        if (!id || id === String(m.pessoa_id)) return;
-        const c = propostaCasal(id); if (!c) return;   // propõe o casal e o nome; o gestor pode alterar antes de gravar
-        st.casal_a = c.casal_a; st.casal_b = c.casal_b; st.mexeuCasal = true; pa.set(c.casal_a, true); pb.set(c.casal_b, true); box.querySelector('.enome').value = c.nome;
-      });
-      pa = picker(box.querySelector('[data-k="a"]'), m.casal_a, id => { st.casal_a = id; st.mexeuCasal = true; });
-      pb = picker(box.querySelector('[data-k="b"]'), m.casal_b, id => { st.casal_b = id; st.mexeuCasal = true; });
-      pc = picker(box.querySelector('[data-k="anc"]'), s.ancora || null, id => { st.ancora = id; st.mexeuAnc = true; eanc(); }, { ph: 'por omissão: marido do casal' });
-      eanc();
-      box.querySelector('[data-fam0]').onclick = () => { st.casal_a = st.casal_b = null; st.mexeuCasal = true; const f = G.familias.find(x => x.id === box.querySelector('.efam').value); pa.set(f ? f.casal_a : null, true); pb.set(f ? f.casal_b : null, true); box.querySelector('.enome').value = ''; };
-      box.querySelector('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = ''; };
-      box.querySelector('[data-sv]').onclick = async () => {
-        const p = {};
-        if (pp.get() && pp.get() !== String(m.pessoa_id)) p.pessoa_id = pp.get();
-        const fam = box.querySelector('.efam').value; if (fam !== (m.familia_id || '')) p.familia_id = fam;
-        if (st.mexeuCasal) { p.casal_a = st.casal_a || ''; p.casal_b = st.casal_b || ''; }
-        const nm = box.querySelector('.enome').value.trim(); if (nm !== (s.familia_nome || '')) p.familia_nome = nm;
-        if (st.mexeuAnc) p.ancora = st.ancora || '';
-        const cf = box.querySelector('.econf'); if (cf && cf.checked) p.confirmar = true;
-        if (!Object.keys(p).length) { box.hidden = true; return; }
-        busy(row, 'A guardar…');
-        try { await rpc('gestao_membro', { p_email: m.email, p }); again(); } catch (e) { falha(row, e); }
-      };
-    }
-    // editor de uma família (ou de uma nova): nome, casal raiz, âncora
-    function editarFamilia(box, f, row) {
-      box.hidden = false;
-      box.innerHTML = `<div class="ged">
-        <label>Marido (ou pessoa A)</label><div class="pk" data-k="a"></div>
-        <label>Mulher (ou pessoa B)</label><div class="pk" data-k="b"></div>
-        <label>Nome da família (título)</label><input class="enome" type="text" value="${esc(f ? f.nome : '')}">
-        <label>Âncora</label><div><div class="pk" data-k="anc"></div><div class="muted">vazio = por omissão: o marido do casal</div></div>
-        <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">${f ? 'Guardar' : 'Criar a família'}</button><button class="linkbtn" data-cx="1">cancelar</button><span class="msg muted"></span></div></div>`;
-      const pa = picker(box.querySelector('[data-k="a"]'), f ? f.casal_a : null, id => { if (!f && id) { const c = propostaCasal(id); pa.set(c.casal_a, true); pb.set(c.casal_b, true); box.querySelector('.enome').value = c.nome; } });
-      const pb = picker(box.querySelector('[data-k="b"]'), f ? f.casal_b : null, () => {});
-      const pc = picker(box.querySelector('[data-k="anc"]'), f ? f.ancora : null, () => {}, { ph: 'por omissão: o marido do casal' });
-      box.querySelector('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = ''; };
-      box.querySelector('[data-sv]').onclick = async () => {
-        const p = { nome: box.querySelector('.enome').value.trim(), casal_a: pa.get() || '', casal_b: pb.get() || '', ancora: pc.get() || '' };
-        if (!p.casal_a || !p.nome) { box.querySelector('.msg').textContent = 'Faltam o marido (pessoa A) ou o nome.'; return; }
-        box.querySelector('.msg').textContent = 'A guardar…';
-        try { await rpc('gestao_familia', { p_id: f ? f.id : null, p }); again(); } catch (e) { box.querySelector('.msg').textContent = 'Erro: ' + (e.message || e); }
-      };
-    }
-    const remover = async (row, email) => { if (!confirm(`Retirar o acesso a ${email}?`)) return; try { await rpc('remover_membro', { p_email: email }); again(); } catch (e) { falha(row, e); } };
-    main.querySelectorAll('.gi[data-pc]').forEach(row => {
-      const m = G.membros.find(x => x.email === row.dataset.pc);
-      const ok = row.querySelector('[data-ok]');
-      if (ok) ok.onclick = async () => { busy(row, 'A confirmar…'); try { await rpc('gestao_membro', { p_email: m.email, p: { confirmar: true } }); again(); } catch (e) { falha(row, e); } };
-      row.querySelector('[data-ed]').onclick = () => { const r2 = main.querySelector(`.gi[data-email="${CSS.escape(m.email)}"]`); r2.scrollIntoView({ block: 'center' }); editarMembro(r2, m); };
-      row.querySelector('[data-rm]').onclick = () => remover(row, m.email);
-    });
-    main.querySelectorAll('.gi[data-email]').forEach(row => {
+    const abre = (row, html) => { const box = row.querySelector(':scope > .gpick'); box.hidden = false; box.innerHTML = html; return box; };
+    const fecha = box => { box.hidden = true; box.innerHTML = ''; };
+    // escolher uma pessoa (pesquisa em toda a árvore, com datas e pais)
+    const escolhePessoa = (row, ph, onPick) => {
+      const box = abre(row, `<div class="ged"><label>${esc(ph)}</label><div class="pk"></div><div class="gbtns" style="grid-column:1/-1"><button class="linkbtn" data-cx="1">cancelar</button></div></div>`);
+      picker(box.querySelector('.pk'), null, id => { if (id) onPick(id, box); });
+      box.querySelector('input').focus();
+      box.querySelector('[data-cx]').onclick = () => fecha(box);
+      return box;
+    };
+    const membro = (row, p, ok) => (async () => { busy(row, 'A guardar…'); try { await rpc('gestao_membro', { p_email: row.dataset.email, p }); again(); } catch (e) { falha(row, e); } })();
+    // utilizadores
+    main.querySelectorAll('.ucard').forEach(row => {
       const m = G.membros.find(x => x.email === row.dataset.email);
-      row.querySelector('[data-ed]').onclick = () => editarMembro(row, m);
-      const rm = row.querySelector('[data-rm]'); if (rm) rm.onclick = () => remover(row, m.email);
+      const trocar = () => escolhePessoa(row, 'Pessoa associada', id => membro(row, { pessoa_id: id }));
+      row.querySelector('[data-pes]').onclick = trocar;
+      const tp = row.querySelector('[data-tp]'); if (tp) tp.onclick = trocar;
+      const ok = row.querySelector('[data-ok]'); if (ok) ok.onclick = () => membro(row, { confirmar: true });
+      const rc = row.querySelector('[data-rc]'); if (rc) rc.onclick = () => { if (confirm(`Recusar a associação de ${m.nome || m.email} a ${ARV.nome(m.pessoa_id)}? Fica sem pessoa e volta a escolher.`)) membro(row, { recusar: true }); };
+      const rm = row.querySelector('[data-rm]'); if (rm) rm.onclick = async () => { if (!confirm(`Retirar o acesso a ${m.email}?`)) return; try { await rpc('remover_membro', { p_email: m.email }); again(); } catch (e) { falha(row, e); } };
+      row.querySelector('[data-mfam]').onclick = () => {
+        const box = abre(row, `<div class="ged"><label>Família</label><select class="efam">${G.familias.map(f => `<option value="${esc(f.id)}"${f.id === m.familia_id ? ' selected' : ''}>${esc(f.nome)}</option>`).join('')}</select>
+          <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">Mudar</button><button class="linkbtn" data-cx="1">cancelar</button></div></div>`);
+        box.querySelector('[data-cx]').onclick = () => fecha(box);
+        box.querySelector('[data-sv]').onclick = () => {
+          const f = G.familias.find(x => x.id === box.querySelector('.efam').value); if (!f || f.id === m.familia_id) return fecha(box);
+          if (confirm(`Passar ${m.nome || m.email} para «${f.nome}»? Muda o título e a âncora dele.`)) membro(row, { familia_id: f.id });
+        };
+      };
     });
-    main.querySelectorAll('.gi[data-fam]').forEach(row => {
+    main.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { const r = main.querySelector(`.ucard[data-email="${CSS.escape(b.dataset.ir)}"]`); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1500); } });
+    // famílias: tocar no nome, na âncora ou no cônjuge
+    const familia = async (row, id, p) => { busy(row, 'A guardar…'); try { await rpc('gestao_familia', { p_id: id, p }); again(); } catch (e) { falha(row, e); } };
+    // depois de escolher a âncora: casal (cônjuge mais recente, com troca) e nome proposto
+    function casalENome(box, anc, f, row) {
+      const cjs = conjuges(anc); let b = cjs[0] || null;
+      box.innerHTML = `<div class="ged"><label>Âncora</label><div><b>${esc(ARV.nome(anc))}</b></div>
+        <label>Cônjuge (casal raiz)</label><div>${cjs.length ? `<select class="ecj">${cjs.map(c => `<option value="${esc(c)}">${esc(ARV.nome(c))}</option>`).join('')}<option value="">— só a âncora —</option></select>` : '<span class="muted">sem cônjuge na árvore</span>'}</div>
+        <label>Nome da família</label><input class="enome" type="text" value="${esc(nomeFamilia(anc, b))}">
+        <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">${f ? 'Guardar' : 'Criar a família'}</button><button class="linkbtn" data-cx="1">cancelar</button><span class="msg muted"></span></div></div>`;
+      const sel = box.querySelector('.ecj'); if (sel) sel.onchange = () => { b = sel.value || null; box.querySelector('.enome').value = nomeFamilia(anc, b); };
+      box.querySelector('[data-cx]').onclick = () => fecha(box);
+      box.querySelector('[data-sv]').onclick = () => { const nome = box.querySelector('.enome').value.trim(); if (!nome) return; familia(f ? row : box, f ? f.id : null, { ancora: anc, casal_b: b || '', nome }); };
+    }
+    main.querySelectorAll('.famh[data-fam]').forEach(row => {
       const f = G.familias.find(x => x.id === row.dataset.fam);
-      const cpu = row.querySelector('[data-cpu]'); if (cpu) cpu.onclick = () => copiar(urlDe(f), 'Link');
-      row.querySelector('[data-url]').onclick = async () => { if (f.url_token && !confirm('Gerar um link novo? O link atual deixa de servir.')) return; try { await rpc('familia_url', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
+      row.querySelector('[data-fnome]').onclick = () => {
+        const box = abre(row, `<div class="ged"><label>Nome da família</label><input class="enome" type="text" value="${esc(f.nome)}"><div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">Guardar</button><button class="linkbtn" data-px="1">propor a partir do casal</button> · <button class="linkbtn" data-cx="1">cancelar</button></div></div>`);
+        const i = box.querySelector('.enome'); i.focus(); i.select();
+        box.querySelector('[data-px]').onclick = () => { i.value = nomeFamilia(f.ancora, f.casal_b); };
+        box.querySelector('[data-cx]').onclick = () => fecha(box);
+        box.querySelector('[data-sv]').onclick = () => { if (i.value.trim()) familia(row, f.id, { nome: i.value.trim() }); };
+      };
+      row.querySelector('[data-fanc]').onclick = () => escolhePessoa(row, 'Âncora (uma pessoa; o casal vem do cônjuge)', (id, box) => casalENome(box, id, f, row));
+      const cj = row.querySelector('[data-fcj]');
+      if (cj) cj.onclick = () => {
+        const cjs = conjuges(f.ancora);
+        const box = abre(row, `<div class="ged"><label>Cônjuge no casal raiz</label><select class="ecj">${cjs.map(c => `<option value="${esc(c)}"${c === String(f.casal_b) ? ' selected' : ''}>${esc(ARV.nome(c))}</option>`).join('')}<option value=""${f.casal_b ? '' : ' selected'}>— só a âncora —</option></select>
+          <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">Guardar</button><button class="linkbtn" data-cx="1">cancelar</button></div></div>`);
+        box.querySelector('[data-cx]').onclick = () => fecha(box);
+        box.querySelector('[data-sv]').onclick = () => familia(row, f.id, { casal_b: box.querySelector('.ecj').value });
+      };
+      row.querySelector('[data-url]').onclick = async () => {
+        if (f.tem_url && !confirm('Gerar um link novo? O link atual deixa de servir.')) return;
+        try { const t = await rpc('familia_url', { p_id: f.id }); const u = base + '?familia=' + t;
+          row.querySelector('.urlout').innerHTML = `<div class="invout"><span>Link (mostrado só agora):</span> <input readonly value="${esc(u)}"> <button class="linkbtn">copiar o link</button></div>`;
+          row.querySelector('.urlout button').onclick = () => copiar(u, 'Link'); } catch (e) { falha(row, e); }
+      };
       const off = row.querySelector('[data-off]'); if (off) off.onclick = async () => { if (!confirm('Desativar o link? Ninguém mais entra por ele (quem já entrou continua).')) return; try { await rpc('familia_desativar', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
       row.querySelector('[data-cod]').onclick = async () => {
-        if (f.tem_codigo && !confirm('Trocar o código? O código atual deixa de servir.')) return;
-        try {
-          const c = await rpc('familia_codigo', { p_id: f.id });
-          f.tem_codigo = true;
+        if (f.tem_codigo && !confirm('Gerar um código novo? O código atual deixa de servir.')) return;
+        try { const c = await rpc('familia_codigo', { p_id: f.id });
           row.querySelector('.codout').innerHTML = `<div class="invout codigo"><span>Código (mostrado só agora):</span> <input readonly value="${esc(c)}"> <button class="linkbtn">copiar o código</button></div>`;
-          row.querySelector('.codout button').onclick = () => copiar(c, 'Código');
-        } catch (e) { falha(row, e); }
+          row.querySelector('.codout button').onclick = () => copiar(c, 'Código'); } catch (e) { falha(row, e); }
       };
-      row.querySelector('[data-fed]').onclick = () => editarFamilia(row.querySelector('.gpick'), f, row);
     });
-    $('#fam-nova').onclick = () => editarFamilia($('#fam-nova-ed'), null);
+    $('#fam-nova').onclick = () => { const ed = $('#fam-nova-ed'); ed.hidden = false; ed.innerHTML = '<div class="gpick"></div>';
+      escolhePessoa(ed, 'Âncora da nova família', (id, box) => casalENome(box, id, null, ed)); };
     main.querySelectorAll('.gi[data-cid]').forEach(row => {
       const b = row.querySelector('[data-rev]'); if (!b) return;
       b.onclick = async () => { const r = prompt('Reverter esta contribuição? Razão (opcional):', ''); if (r === null) return; try { await rpc('reverter_contribuicao', { p_id: row.dataset.cid, p_razao: r || null }); again(); } catch (e) { falha(row, e); } };
@@ -559,31 +578,30 @@
 
   // ---------- 1.º passo obrigatório: associar-se a uma pessoa da árvore (fica por confirmar pelo gestor)
   async function associar(d, msg) {
-    let ocup = [];
-    try { ocup = (await rpc('pessoas_ocupadas')) || []; } catch (e) {}
-    const OC = new Set(ocup.map(String)), BYd = new Map(d.pessoas.map(p => [String(p.id), p])), by = i => BYd.get(String(i));
-    const idx = d.pessoas.filter(p => !p.del && !OC.has(String(p.id))).map(p => [nrmTxt(p.n + ' ' + p.id), p]);
-    gate(`<b>Quem é na árvore?</b> Antes de continuar, escolha a sua pessoa. Procure pelo nome; as datas e os pais ajudam a distinguir pessoas com o mesmo nome. O Tiago confirma a escolha.${msg ? '<br>' + msg : ''}`, false,
+    gate(`<b>Quem é na árvore?</b> Antes de continuar, escolha a sua pessoa. Procure pelo nome; as datas e os pais ajudam a distinguir pessoas com o mesmo nome. O gestor confirma a escolha.${msg ? '<br>' + msg : ''}`, false,
       `<div class="assoc"><input type="search" id="aq" autocomplete="off" placeholder="O seu nome…" aria-label="Procurar a sua pessoa na árvore"><div id="al" class="alist"></div>
        <p class="gate-note">${esc(ME.email)} · <button type="button" class="linkbtn" id="asair">Sair</button></p></div>`);
     $('#asair').onclick = () => sair();
-    const q = $('#aq'), L = $('#al');
-    q.oninput = () => {
-      const t = nrmTxt(q.value.trim()).split(/\s+/).filter(Boolean);
-      if (!t.length) { L.innerHTML = ''; return; }
-      const R = idx.filter(([k]) => t.every(x => k.includes(x))).slice(0, 15).map(x => x[1]);
-      L.innerHTML = R.map(p => `<button type="button" class="arow" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><small>${esc(datasDe(p))}${paisDe(p, by) ? ' · pais: ' + esc(paisDe(p, by)) : ''}</small></button>`).join('')
+    const q = $('#aq'), L = $('#al'); let tm = null, seq = 0;
+    // a lista vem do servidor: só pessoas vivas da árvore da família do link, sem as já associadas (Tiago 13/12)
+    q.oninput = () => { clearTimeout(tm); tm = setTimeout(procura, 250); };
+    async function procura() {
+      const t = nrmTxt(q.value.trim()); if (t.length < 2) { L.innerHTML = ''; return; }
+      const n = ++seq; let R = [];
+      try { R = (await rpc('pessoas_para_associar', { p_q: t })) || []; } catch (e) { L.innerHTML = `<div class="muted">Erro: ${esc(e.message || e)}</div>`; return; }
+      if (n !== seq) return;
+      L.innerHTML = R.map(p => `<button type="button" class="arow" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><small>${esc(p.datas || 'sem datas')}${p.pais ? ' · pais: ' + esc(p.pais) : ''}</small></button>`).join('')
         || '<div class="muted">Ninguém com esse nome por escolher.</div>';
       L.querySelectorAll('.arow').forEach(b => b.onclick = async () => {
-        const p = by(b.dataset.id);
-        if (!confirm(`Confirma que é ${p.n} (${datasDe(p)})?`)) return;
+        const p = R.find(x => String(x.id) === b.dataset.id);
+        if (!confirm(`Confirma que é ${p.n} (${p.datas || 'sem datas'})?`)) return;
         try { await rpc('associar_me', { p_pessoa: String(p.id), p_nome: p.n }); }
         catch (e) { return associar(d, 'Erro: ' + esc(e.message || e)); }
         notificar();
         ME = await rpc('meu_acesso');
         arrancar();
       });
-    };
+    }
     q.focus();
   }
 
@@ -626,6 +644,13 @@
     if (r && r.estado === 'bloqueado') return gate(`A conta ${email} não tem acesso.`);
     gate(`A conta ${email} ainda não tem acesso. Para entrar, abra o link da família que lhe mandaram (e tenha o código à mão). O Tiago foi avisado deste pedido.`);
   }
+  // acessos (Tiago 13/12): voltar à app depois de ≥ 30 min conta como novo acesso (o servidor não conta dois em 30 min)
+  let escondidaEm = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { escondidaEm = Date.now(); return; }
+    if (ME && !DEMO && escondidaEm && Date.now() - escondidaEm >= 30 * 60 * 1000) rpc('meu_acesso').catch(() => {});
+    escondidaEm = 0;
+  });
   if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && ME) { ME = null; gate('Sessão terminada.'); } });
   // atualização automática (30/11): procura versão nova ao voltar à app e de 30 em 30 min; quando o service worker novo assume, recarrega uma vez
   if ('serviceWorker' in navigator && !DEMO) {

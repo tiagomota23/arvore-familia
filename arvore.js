@@ -100,6 +100,7 @@ function list(){
 function go(id){location.hash='p'+hk(id)}
 function route(){
   const h=location.hash.slice(1);
+  document.body.classList.toggle('vgestao',h==='gestao');   /* na Gestão saem a pesquisa e os notáveis (Tiago 13/12) */
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));
   if(h==='arvore')return renderTree();
   if(['tiago','validar','operador'].includes(h)||(!GESTOR&&(h==='gestao'||h.startsWith('ancora-')))){location.hash='arvore';return}

@@ -50,3 +50,17 @@ body:not(.gestor) .g-only{display:none!important}
 .cform input[type=text]{padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:100%}
 .aviso{color:var(--diff);font-weight:600}
 .pill.cst-pendente{background:var(--ask-bg,#fff4d6)} .pill.cst-bloqueada_revisao,.pill.cst-rejeitada{background:var(--diff-bg,#fde2e2)} .pill.cst-aceite{background:var(--ok-bg,#e2f5e8)} .pill.cst-revertida{background:var(--line)}
+
+/* Gestão v2 (13/12): sem pesquisa nem notáveis; famílias com os utilizadores; nomes tocáveis */
+body.vgestao #side,body.vgestao #sidetg{display:none!important}
+body.vgestao .wrap{grid-template-columns:minmax(0,1fr)!important}
+.fam{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--panel)}
+.famh h3{margin:0 0 4px;font-size:1.05rem}
+.famh{border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:6px}
+.ulist .gi{margin:6px 0}
+.tap{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-align:left}
+.tap:hover,.tap:focus-visible{text-decoration:underline}
+.ucard.pc{border-left:4px solid var(--ask,#e0a000);padding-left:8px;background:var(--ask-bg,#fff8e6)}
+.tagpc{display:inline-block;padding:1px 7px;border-radius:9px;background:var(--ask,#e0a000);color:#fff;font-size:.78rem;font-weight:700}
+.ucard .rel{font-style:italic}
+.ucard.flash{outline:3px solid var(--accent)}

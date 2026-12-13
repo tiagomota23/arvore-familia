@@ -14,7 +14,7 @@ privado «arvore» do Supabase. Precisa da chave service_role, que nunca fica em
      security add-generic-password -a "$USER" -s arvore-familia-service-role -w   (o Tiago cola a chave)
 Uso: python3 tools/exportar.py [--arvore PASTA] [--enviar]
 """
-import argparse, base64, gzip, hashlib, shutil, json, os, re, subprocess, sys, urllib.request, urllib.error, urllib.parse
+import unicodedata, argparse, base64, gzip, hashlib, shutil, json, os, re, subprocess, sys, urllib.request, urllib.error, urllib.parse
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -29,11 +29,34 @@ def factos(L):
     return [{**{k: f[k] for k in FACTO_OK if f.get(k) not in (None, '', [])}, **({'oficial': True} if f.get('ok_assento') else {})} for f in L or []
             if f.get('estado_mh') not in FACTO_FORA and not f.get('apagar')]
 
+ANO_VIVO = 1916   # viva = sem Morte nem Sepultamento e nascida há menos de 110 anos (Tiago 13/12; não há regra vivo/falecido no build)
+def _ano(t):
+    m = re.search(r'\b(\d{4})\b', str(t or '')); return int(m.group(1)) if m else None
+def _busca(p):
+    t = ' '.join(x for x in [p.get('n'), p.get('np'), p.get('ns')] + [v.get('v') for v in p.get('nv') or []] if x)
+    return unicodedata.normalize('NFD', t).encode('ascii', 'ignore').decode().lower()
+
 def relacoes(fam):
-    """arvore_rel no Supabase: pais, cônjuges, filhos e irmãos de cada pessoa — o servidor calcula o âmbito das contribuições a partir daqui"""
+    """arvore_rel no Supabase: pais, cônjuges, filhos e irmãos de cada pessoa (âmbito das contribuições) e, para o diálogo inicial
+    de associação, o nome, as datas, os pais e «vivo» — o servidor filtra a partir daqui"""
     S = lambda L: [str(x) for x in L or []]
-    return [{'pessoa_id': str(p['id']), 'pa': S(p.get('pa')), 'cj': sorted(set(S(p.get('cj')) + [str(m['c']) for m in p.get('fm') or [] if m.get('c')])),
-             'fl': S(p.get('fl')), 'ir': S(p.get('ir'))} for p in fam['pessoas']]
+    BY = {p['id']: p for p in fam['pessoas']}
+    morta = lambda p: bool(p.get('nm')) or any(f.get('tipo') in ('Morte', 'Sepultamento', 'Óbito') for f in p.get('f') or [])
+    def ano(p):   # ano de nascimento; sem ele, estimado pelo parente mais próximo com data (pais +25, filhos −25, cônjuge ±0)
+        a = _ano(p.get('nb')) or next((_ano(f.get('data')) for f in p.get('f') or [] if f.get('tipo') in ('Nascimento', 'Batizado', 'Batismo') and _ano(f.get('data'))), None)
+        if a: return a
+        for L, d in ((p.get('pa'), 25), (p.get('fl'), -25), ([m.get('c') for m in p.get('fm') or []] + list(p.get('cj') or []), 0)):
+            v = [_ano(BY[i].get('nb')) for i in L or [] if i in BY and _ano(BY[i].get('nb'))]
+            if v: return round(sum(v) / len(v)) + d
+        return None
+    out = []
+    for p in fam['pessoas']:
+        a = ano(p); nb, nm = p.get('nb') or '', p.get('nm') or ''
+        out.append({'pessoa_id': str(p['id']), 'pa': S(p.get('pa')), 'cj': sorted(set(S(p.get('cj')) + [str(m['c']) for m in p.get('fm') or [] if m.get('c')])),
+                    'fl': S(p.get('fl')), 'ir': S(p.get('ir')), 'nome': p.get('n'), 'busca': _busca(p) + ' ' + str(p['id']),
+                    'datas': f'{nb} – {nm}' if nb and nm else f'n. {nb}' if nb else f'† {nm}' if nm else '',
+                    'pais': ' e '.join(BY[i]['n'] for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p))})
+    return out
 
 def familia(d):
     vivos = {p['id'] for p in d['pessoas'] if not p.get('del')}
