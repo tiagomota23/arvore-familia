@@ -21,7 +21,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 ARVORE = Path.home() / 'Projects/myheritage/Correspondências/arvore'
 
 # ---------- camada «familia»
-FACTO_OK = ('tipo', 'data', 'local', 'valor', 'morada', 'padrinhos', 'celebrante', 'testemunhas', 'causa', 'cotas', 'imagens_assento', 'desc', 'fontes', 'fl', 'cit', 'fx', 'ok_assento')
+FACTO_OK = ('tipo', 'data', 'local', 'valor', 'morada', 'padrinhos', 'celebrante', 'testemunhas', 'causa', 'cotas', 'imagens_assento', 'desc', 'fontes', 'fl', 'cit', 'fx', 'ok_assento', 'item_id')
 FACTO_FORA = {'por_validar', 'por_decidir', 'rejeitado', 'substituida'}  # ainda não aceites ou já anulados
 
 def factos(L):
@@ -79,6 +79,9 @@ def imagens(d):
         for c in p.get('wc') or []:   # capturas de ecrã das fontes que são sites (web.json, Tiago 05/12)
             if c.get('img'):
                 out.add('img/' + c['img'])
+            for o in (c.get('fx') or {}).values():   # realce por facto com imagem própria (Tiago 13/12)
+                if o.get('img'):
+                    out.add('img/' + o['img'])
         # imagens das fontes por facto que não estão em ig (ex.: documentos de identificação tapados, docid_*; §19, 30/11)
         for f in (p.get('f') or []) + [g for m in p.get('fm') or [] for g in m.get('f') or []]:
             for x in f.get('fx') or []:

@@ -14,7 +14,8 @@ function sec(key,title,body,startClosed){const closed=key in CLOSED?CLOSED[key]:
 function bindSecs(root){root.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle',()=>{CLOSED[d.dataset.k]=!d.open;try{localStorage.setItem('arv-fechadas',JSON.stringify(CLOSED))}catch(e){}}))}
 // capturas das fontes que são sites (camada: p.wc, vindo de web.json pelo exportar.py; pedido do Tiago 05/12)
 let WEBU={},WEBB=null;const webU=()=>{if(WEBB!==BY){WEBU={};WEBB=BY;for(const k in BY)for(const c of BY[k].wc||[])WEBU[c.u]=c}return WEBU};
-const capCap=c=>`${c.titulo||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')}${c.tipo==='pdf'?' · PDF, p. '+c.pag:''} · captura de ${c.data} · ${c.u}`;
+const capF=(c,f)=>{const o=c&&f&&c.fx&&c.fx[f.item_id];return o?{...c,box:o.box||c.box,achado:o.achado||c.achado,img:o.img||c.img,doFacto:true}:c};   // realce por facto nas capturas web (Tiago 13/12, artifact v571)
+const capCap=c=>`${c.titulo||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')}${c.tipo==='pdf'?' · PDF, p. '+c.pag:''}${c.doFacto&&c.achado?' · marcado «'+c.achado+'»':''} · captura de ${c.data} · ${c.u}`;
 function capBtn(t){return capsOf(t,(typeof FXP!=='undefined'&&FXP)||null).map(c=>` <button class="linkbtn" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}">ver captura${c.tipo==='pdf'?' (p. '+c.pag+')':''}</button>`).join('')}   // captura da pessoa aberta (Tiago 06/12)
 
 // arranque: app.js chama ARV.start(dados, contexto) depois do login (ou em modo de demonstração)
@@ -1063,7 +1064,7 @@ const urls=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)
 const ligar=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
 function fxList(f){
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'publicação','outra árvore':'outra árvore',outra:'outra'};
-  const feitas=new Set(),caps=t=>capsOf(t,FXP).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
+  const feitas=new Set(),caps=t=>capsOf(t,FXP).map(c=>capF(c,f)).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
   const todas=f.fx||[],reais=semRepetidas(todas.filter(x=>!naoFonte(x)).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x)),txt=[f.valor,f.desc].join(' ');
   const cit=citadas(f).filter(c=>!reais.some(x=>(String(x.titulo)+' '+String(x.ref)+' '+String(x.link)).includes(c.u)));
   const fontes=reais.map(x0=>{
@@ -1116,9 +1117,9 @@ function fxMarca(t,exs,bold,boldFirst){const cs=[].concat(exs||[]).map(ex=>Strin
 // profissão e data/local do casamento na árvore: um clique abre a imagem e a transcrição do assento de onde vêm (Tiago 06/12)
 const srcOk=x=>x&&!naoFonte(x)&&(x.img||x.excerto||x.ig!=null||x.cap);
 const capsOf=(t,...Q)=>{const W=webU(),h=x=>String(x).replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),mine=Q.flatMap(q=>q&&q.wc||[]);return [...new Set([...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))].map(u=>{const hu=h(u),root=!hu.includes('/');return mine.find(c=>h(c.u)===hu)||W[u]||Object.values(W).find(c=>h(c.u)===hu)||(root?mine.find(c=>h(c.u).split('/')[0]===hu):null)}).filter(Boolean))]};   // capturas por pessoa: a da própria pessoa primeiro (pesquisas por POST têm o mesmo URL para todos; endereço só do site → captura da pessoa nesse site) (Tiago 06/12)
-const factSrc=(q,f)=>{const L=(f.fx||[]).filter(srcOk).map(x=>[q,f,x]);for(const c of capsOf([f.valor,f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' '),q))if(!L.some(y=>y[2].cap===c))L.push([q,f,{cap:c,titulo:capCap(c)}]);return L};   // fonte que é um site: mostra a captura de ecrã
+const factSrc=(q,f)=>{const L=(f.fx||[]).filter(srcOk).map(x=>[q,f,x]);for(const c of capsOf([f.valor,f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' '),q).map(c=>capF(c,f)))if(!L.some(y=>y[2].cap&&y[2].cap.img===c.img))L.push([q,f,{cap:c,titulo:capCap(c)}]);return L};   // fonte que é um site: mostra a captura de ecrã
 function profSrc(q){const fs=(q.f||[]).filter(f=>/Profiss|Ocupa/.test(f.tipo||'')).map(f=>[f,factSrc(q,f)]).filter(([,L])=>L.length);const pc=nrm(profCurta(q)||'');const m=fs.filter(([f])=>pc&&nrm(String(f.valor||f.desc||'')).includes(pc));return (m.length?m:fs).flatMap(([,L])=>L)}
-function cjSrc(a,b){const L=[];for(const f of cjCas(a,b))for(const x of [...(f.fx||[]),...capsOf([f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' '),BY[a],BY[b]).map(c=>({cap:c,titulo:capCap(c)}))])if(srcOk(x)&&!L.some(y=>y[2].img===x.img&&y[2].titulo===x.titulo)){const o=[a,b].map(i=>BY[i]).find(q=>q&&x.ig!=null&&q.ig&&q.ig[x.ig]&&q.ig[x.ig].f===x.img)||BY[a];L.push([o,f,x])}return L}
+function cjSrc(a,b){const L=[];for(const f of cjCas(a,b))for(const x of [...(f.fx||[]),...capsOf([f.desc,...(f.fx||[]).map(x=>(x.titulo||'')+' '+(x.ref||''))].join(' '),BY[a],BY[b]).map(c=>capF(c,f)).map(c=>({cap:c,titulo:capCap(c)}))])if(srcOk(x)&&!L.some(y=>y[2].img===x.img&&y[2].titulo===x.titulo)){const o=[a,b].map(i=>BY[i]).find(q=>q&&x.ig!=null&&q.ig&&q.ig[x.ig]&&q.ig[x.ig].f===x.img)||BY[a];L.push([o,f,x])}return L}
 // realce nas janelas da profissão e do casamento: além do nome, a profissão; os dois cônjuges, o local e a data (Tiago 06/12)
 const hlFold=s=>String(s).split('').map(c=>c.normalize('NFD')[0].toLowerCase()).join('');
 function hlB(h){const t=document.createElement('textarea');let s='';const sp=[];for(const m of h.split(/(<\/?b>)/)){if(m==='<b>'){sp.push([s.length,s.length]);continue}if(m==='</b>'){if(sp.length)sp[sp.length-1][1]=s.length;continue}t.innerHTML=m;s+=t.value}return [s,sp]}
