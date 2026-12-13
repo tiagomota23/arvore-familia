@@ -384,7 +384,12 @@
   // cônjuges da pessoa, do casamento mais recente para o mais antigo
   const conjuges = id => { const p = ARV.by(id); if (!p) return []; const L = (p.fm || []).map((m, i) => ({ c: m.c && String(m.c), a: anoCas(m), i })).filter(x => x.c);
     return L.sort((x, y) => (y.a - x.a) || (y.i - x.i)).map(x => x.c); };
-  const nomeFamilia = (a, b) => { const wa = nome1(a), wb = b ? nome1(b) : null; const ap = (ARV.by(a) || {}).s === 'F' && wb ? wb : wa;
+  // nome proposto: a mulher primeiro, apelido do marido — «Família de Catarina e Tiago Mota» (Tiago 13/12); casal do mesmo sexo: âncora primeiro
+  const nomeFamilia = (a, b) => {
+    let wa = nome1(a), wb = b ? nome1(b) : null;
+    const sa = (ARV.by(a) || {}).s, sb = b ? (ARV.by(b) || {}).s : null;
+    if (wb && sb === 'F' && sa !== 'F') [wa, wb] = [wb, wa];
+    const ap = wb && sa !== sb ? (sa === 'M' ? nome1(a) : nome1(b)) : wa;
     return 'Família de ' + wa[0] + (wb ? ' e ' + wb[0] : '') + ' ' + ap[ap.length - 1]; };
   async function copiar(txt, que) {
     try { await navigator.clipboard.writeText(txt); alert((que || 'Texto') + ' copiado.'); } catch (e) { prompt('Copie:', txt); }
@@ -451,10 +456,10 @@
         <div>Âncora: ${tap('fanc', f.ancora, pnome(f.ancora))}${f.casal_b ? ` × ${tap('fcj', f.casal_b, pnome(f.casal_b))}` : cjs.length ? ` <span class="muted">× ${tap('fcj', '', 'sem cônjuge no casal — escolher…')}</span>` : ''}
           ${cjs.length > 1 ? '<span class="muted"> (vários casamentos: toque no cônjuge para trocar)</span>' : ''}</div>
         <div class="kv"><b>Endereço:</b> <div class="invout"><input readonly value="${esc(urlDe(f))}"> <button class="linkbtn" data-cpu="1">copiar</button> · ${tap('fslug', f.id, 'mudar')}</div>
+          ${f.slug_sugerido && f.slug_sugerido !== f.slug ? `<div class="muted">O nome da família mudou: endereço proposto <b>${esc(f.slug_sugerido)}</b> · ${tap('fslugok', f.id, 'usar este')}</div>` : ''}
           ${(f.slugs_antigos || []).length ? `<div class="muted">Endereços antigos (continuam a levar aqui): ${f.slugs_antigos.map(esc).join(', ')}</div>` : ''}</div>
-        <div class="kv"><b>Código:</b> ${f.tem_codigo ? `definido${f.codigo_em ? ' a ' + quando(f.codigo_em) : ''}` : '<span class="muted">ainda não gerado</span>'}
-          ${f.codigo ? `<div class="invout codigo"><input readonly value="${esc(f.codigo)}"> <button class="linkbtn" data-cpc="1">copiar código</button></div>` : f.tem_codigo ? '<div class="muted">Guardado só em hash: gerar de novo para poder ver (o atual deixa de servir).</div>' : ''}
-          <div class="gbtns"><button class="linkbtn" data-cod="1">${f.tem_codigo ? 'gerar código novo' : 'gerar código'}</button></div></div>
+        <div class="kv"><b>Código:</b> ${f.codigo ? `<div class="invout codigo"><input readonly value="${esc(f.codigo)}"> <button class="linkbtn" data-cpc="1">copiar</button> · ${tap('fcod', f.id, 'mudar')}</div>` : `<span class="muted">a gerar…</span> ${tap('fcod', f.id, 'mudar')}`}
+          ${f.codigo_em ? `<div class="muted">desde ${quando(f.codigo_em)}</div>` : ''}</div>
         <div class="msg muted"></div><div class="gpick" hidden></div></div>`;
     };
     main.innerHTML = `
@@ -560,7 +565,17 @@
         box.querySelector('[data-cx]').onclick = () => fecha(box);
         box.querySelector('[data-sv]').onclick = () => { const v = i.value.trim().toLowerCase(); if (v && v !== f.slug) familia(row, f.id, { slug: v }); else fecha(box); };
       };
-      row.querySelector('[data-cod]').onclick = async () => { if (f.tem_codigo && !confirm('Gerar um código novo? O código atual deixa de servir.')) return; try { await rpc('familia_codigo', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
+      row.querySelector('[data-fcod]').onclick = () => {
+        const box = abre(row, `<div class="ged"><label>Código da família</label><input class="ecod" type="text" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="pelo menos 6 letras ou números">
+          <div class="muted" style="grid-column:1/-1">Escreva um código novo ou gere outro. O código atual deixa logo de servir.</div>
+          <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">Guardar</button><button class="linkbtn" data-gr="1">gerar outro</button><button class="linkbtn" data-cx="1">cancelar</button><span class="msg muted"></span></div></div>`);
+        const i = box.querySelector('.ecod'); i.focus();
+        const grava = async v => { try { await rpc('familia_codigo', { p_id: f.id, p_codigo: v }); again(); } catch (e) { falha(box, e); } };
+        box.querySelector('[data-cx]').onclick = () => fecha(box);
+        box.querySelector('[data-gr]').onclick = () => grava(null);
+        box.querySelector('[data-sv]').onclick = () => { const v = i.value.trim(); if (v.replace(/[^A-Za-z0-9]/g, '').length < 6) { box.querySelector('.msg').textContent = 'O código tem de ter pelo menos 6 letras ou números.'; return; } grava(v); };
+      };
+      const sok = row.querySelector('[data-fslugok]'); if (sok) sok.onclick = () => familia(row, f.id, { slug: f.slug_sugerido });
     });
     $('#fam-nova').onclick = () => { const ed = $('#fam-nova-ed'); ed.hidden = false; ed.innerHTML = '<div class="gpick"></div>';
       escolhePessoa(ed, 'Âncora da nova família', (id, box) => casalENome(box, id, null, ed)); };
