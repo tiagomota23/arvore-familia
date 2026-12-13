@@ -20,14 +20,15 @@
   // O slug guarda-se no dispositivo até a pessoa entrar. Links antigos com token (?familia=TOKEN) redirecionam para o URL da família.
   // Os convites antigos de uso único (?convite=TOKEN) foram retirados: quem abrir um vê «Convite expirado».
   const FAM_KEY = 'arvore.familia';
-  let CONVITE_ANTIGO = false, TOKEN_ANTIGO = null;
+  // endereços antigos (tiago-mota…) e links com token (?familia=) foram descartados a 14/12 (Tiago): endereço desconhecido → «Endereço não encontrado»
+  let CONVITE_ANTIGO = false, ENDERECO_INVALIDO = false;
   try {
     localStorage.removeItem('arvore.convite');
     const f = Q.get('f'), fm = Q.get('familia');
     if (Q.has('convite')) { CONVITE_ANTIGO = true; Q.delete('convite'); }
-    if (f !== null) { if (/^[a-z0-9-]{1,60}$/.test(f)) localStorage.setItem(FAM_KEY, f); Q.delete('f'); }
-    if (fm !== null) { if (/^[A-Za-z0-9_-]{16,64}$/.test(fm)) TOKEN_ANTIGO = fm; Q.delete('familia'); }
-    if (/^[A-Za-z0-9_-]{16,64}$/.test(localStorage.getItem(FAM_KEY) || '') && /[A-Z_]/.test(localStorage.getItem(FAM_KEY))) { TOKEN_ANTIGO = TOKEN_ANTIGO || localStorage.getItem(FAM_KEY); localStorage.removeItem(FAM_KEY); }
+    if (f !== null) { if (/^[a-z0-9-]{1,60}$/.test(f)) localStorage.setItem(FAM_KEY, f); else { localStorage.removeItem(FAM_KEY); ENDERECO_INVALIDO = true; } Q.delete('f'); }
+    if (fm !== null) { localStorage.removeItem(FAM_KEY); ENDERECO_INVALIDO = true; Q.delete('familia'); }
+    if (!/^[a-z0-9-]{1,60}$/.test(localStorage.getItem(FAM_KEY) || 'x')) localStorage.removeItem(FAM_KEY);
     if (CONVITE_ANTIGO || f !== null || fm !== null) history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '') + location.hash);
   } catch (e) {}
   const linkFamilia = () => { try { return localStorage.getItem(FAM_KEY); } catch (e) { return null; } };
@@ -35,12 +36,13 @@
   const URL_BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
   const urlFamilia = slug => URL_BASE + slug;
   const EXPIRADO = 'Convite expirado — pede um novo link à família.';
+  const NAO_ENCONTRADO = 'Endereço não encontrado — pede o endereço à tua família.';
 
   // ---------- ecrãs
   function gate(msg, showButton = true, extra = '') {
     $('#view-app').hidden = true; $('#view-login').hidden = false;
     $('#btn-google').hidden = !showButton;
-    $('#login-msg').innerHTML = msg || (CONVITE_ANTIGO ? EXPIRADO : linkFamilia() ? 'Entre com a sua conta Google.' : '');
+    $('#login-msg').innerHTML = msg || (ENDERECO_INVALIDO ? NAO_ENCONTRADO : CONVITE_ANTIGO ? EXPIRADO : linkFamilia() ? 'Entre com a sua conta Google.' : '');
     $('#login-extra').innerHTML = extra;
   }
   // título da árvore = nome do casal raiz do utilizador (também nos ecrãs depois de entrar)
@@ -57,8 +59,12 @@
   const FAMILIA_PRONTA = (async () => {
     if (!sb) return;
     try {
-      if (TOKEN_ANTIGO) { const { data } = await sb.rpc('familia_por_token', { p_token: TOKEN_ANTIGO }); if (data) { localStorage.setItem(FAM_KEY, data); history.replaceState(null, '', urlFamilia(data) + location.hash); } }
-      if (linkFamilia()) { const { data } = await sb.rpc('familia_por_slug', { p_slug: linkFamilia() }); if (data) { titulo(data.nome); if (data.slug !== linkFamilia()) localStorage.setItem(FAM_KEY, data.slug); } }
+      if (linkFamilia()) {
+        const { data, error } = await sb.rpc('familia_por_slug', { p_slug: linkFamilia() });
+        if (data) { titulo(data.nome); if (data.slug !== linkFamilia()) localStorage.setItem(FAM_KEY, data.slug); }
+        else if (!error) { esqueceLink(); ENDERECO_INVALIDO = true; }
+      }
+      if (ENDERECO_INVALIDO) { const m = $('#login-msg'); if (m && !$('#view-login').hidden) m.textContent = NAO_ENCONTRADO; }
     } catch (e) {}
   })();
   $('#btn-google').onclick = async () => {
@@ -718,6 +724,7 @@
       if (p && p.estado === 'pendente') return aEspera(session.user.email);
       return escolherEntrada(session.user.email, p && p.estado === 'recusado' ? 'O seu pedido anterior foi recusado. Pode pedir de novo ou entrar com o código da família.' : '');
     }
+    if (ENDERECO_INVALIDO) return gate(NAO_ENCONTRADO);
     if (CONVITE_ANTIGO) { try { await sb.auth.signOut(); } catch (e) {} return gate(EXPIRADO); }
     // sem acesso e sem link: fica registado o pedido e o gestor é avisado por email
     let r = null;
