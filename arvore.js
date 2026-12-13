@@ -163,7 +163,7 @@ function bindFg(root){
 }
 function curto(n){const w=String(n||'').replace(/^D\.\s+/,'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1]:(w[0]||'')}
 const LTYP={'pai':'par','mãe':'par','filho':'fil','filha':'fil','irmão':'ir','irmã':'ir','tio':'tio','tia':'tio','sobrinho':'sob','sobrinha':'sob','primo':'prim','prima':'prim','tio-avô':'tioavo','tia-avó':'tioavo','sobrinho-neto':'sobneto','sobrinha-neta':'sobneto','marido':'cj','mulher':'cj'};
-const LINV={par:['filho','filha'],fil:['pai','mãe'],ir:['irmão','irmã'],tio:['sobrinho','sobrinha'],sob:['tio','tia'],prim:['primo','prima'],tioavo:['sobrinho-neto','sobrinha-neta'],sobneto:['tio-avô','tia-avó'],cj:['marido','mulher']};
+const LFWD={par:['pai','mãe'],fil:['filho','filha'],ir:['irmão','irmã'],tio:['tio','tia'],sob:['sobrinho','sobrinha'],prim:['primo','prima'],tioavo:['tio-avô','tia-avó'],sobneto:['sobrinho-neto','sobrinha-neta'],cj:['marido','mulher']};
 const LREL={tio:['tio','tia'],par:['pai','mãe'],fil:['filho','filha'],ir:['irmão','irmã'],prim:['primo','prima'],sob:['sobrinho','sobrinha'],tioavo:['tio-avô','tia-avó'],sobneto:['sobrinho-neto','sobrinha-neta'],cj:['marido','mulher']};
 const relOf=(t,id)=>(LREL[t]||['',''])[BY[id]?.s==='F'?1:0];
 const paOf=id=>BY[id]?.pa||[];
@@ -911,13 +911,14 @@ function lnBase(p){const A=ancA();if(A===EGO||!BY[A])return {ln:p.ln,pr:p.pr,nm:
 function linha(p,ln){
   const LB=lnBase(p);ln=ln||LB.ln; LNCUR=ln;
   if(!ln.length)return `<span class="muted">Sem ligação conhecida a ${esc(LB.nm)}.</span>`;
-  // ln vai do Tiago até à pessoa; mostra-se ao contrário, da pessoa até ao Tiago, com a relação invertida
+  // ln vai do Tiago até à pessoa; mostra-se ao contrário, da pessoa até ao Tiago
   const n=ln.length, steps=[];
   for(let k=n-1;k>=0;k--){
     const q=BY[ln[k][0]];let lab;
-    if(k===n-1)lab=n===1?`${esc(LB.nm)} (eu)`:'esta pessoa';
-    else{const t=LTYP[ln[k+1][1]];const pair=LINV[t]||['',''];const rel=q&&q.s==='F'?pair[1]:pair[0];
-      const nx=BY[ln[k+1][0]];lab=`${rel} de ${esc(curto(nx?.n))}`}
+    // Tiago 13/12: cada caixa diz o que a pessoa é em relação à caixa SEGUINTE, a caminho da âncora («pai de …»); a âncora fecha a linha, sem relação
+    if(k===0)lab=n===1?`${esc(LB.nm)} (eu)`:'&nbsp;';
+    else{const t=LTYP[ln[k][1]],pair=LFWD[t]||['',''],rel=q?.s==='F'?pair[1]:q?.s==='M'?pair[0]:ln[k][1];
+      const nx=BY[ln[k-1][0]];lab=`${k===n-1?'esta pessoa · ':''}${rel} de ${esc(nx?nomeCurto(nx):'')}`}
     let arr='';
     if(k<n-1){const e=k+1, can=['ir','sob','prim','tio','tioavo','sobneto'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
       // verde = ligação pai/mãe → filho confirmada por assento (a mesma regra das linhas da árvore: id do progenitor em filho.ok_pais) (Tiago 30/11)
