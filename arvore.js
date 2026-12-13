@@ -35,6 +35,7 @@ function prep(){
   const PFX=D.pessoas.filter(p=>p.np);
   for(const p of PFX){p.n0=p.n;p.n=p.np+' '+p.n}
   for(const p of D.pessoas)for(const q of PFX)if(p.pr&&p.pr.includes(q.n0)&&!p.pr.includes(q.n))p.pr=p.pr.split(q.n0).join(q.n);
+  for(const p of D.pessoas)for(const e of p.ig||[])if(e.trans)e.trans=limpa(e.trans);   /* transcrições limpas antes do negrito (artifact v578, hidrataTrans) */
   BY={};
   for(const p of D.pessoas){BY[p.id]=p;BY[hk(p.id)]=p;p._s=nrm([p.np,/^d\.?$/i.test(p.np||'')?'dom':'',p.npg,p.n,p.ns,p.nv.map(x=>x.v).join(' '),p.id,notavelTxt(p)].filter(Boolean).join(' '))}
   for(const p of D.pessoas){p._pr0=p.pr;p._g0=p.g;p._ln0=p.ln;p._c0=p.c;p._r0=p.r}
@@ -1043,6 +1044,55 @@ function outrasFontes(p){
   const n=src.length+loc.length+lk.length;if(!n)return '';
   return sec('outras',`Outras fontes (${n})`,`${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}`,true);
 }
+// ---- sem referências internas na ficha (Tiago 13/12: «Nos factos, não faças referências a decisões»): filtro geral sobre o que é mostrado; a vista «Decisões» fica como está
+const INTERNO=/\bD\d{4}\b|\blotes? ?\d|por_gravar|(pelo|do|ao) (Arquiteto|Decidor|Operador)\b|\bDecidor\b|local_[0-9a-f]{6}|sessão local|\.(jsonl|md|py|ged)\b|\b(arvore|work|biografias|assentos|staging)\/|§ ?\d|pedido do Tiago|enviad[oa]s? pelo Tiago|NÃO guardados|\bMOTA-(HIST|LISTA)\b|subagente|delegad[oa] pelo Tiago/i;
+const BLOCO_INTERNO=/subagente|\bVaga \d|CONCLUSÃO \(lotes|\bNOVOS\b[^]*pessoas\.jsonl/;   /* diário de pesquisa: sai o bloco inteiro */
+function limpaParenteses(t){
+  let out='',i=0;
+  while(i<t.length){
+    if(t[i]!=='('){out+=t[i++];continue}
+    let n=0,j=i;for(;j<t.length;j++){if(t[j]==='(')n++;else if(t[j]===')'&&!--n)break}
+    if(j>=t.length){out+=t[i++];continue}
+    const dentro=t.slice(i+1,j);
+    if(!INTERNO.test(dentro))out+='('+dentro+')';
+    else{const fica=dentro.includes(';')?dentro.split(';').filter(x=>!INTERNO.test(x)).join(';').trim():'';
+      if(fica)out+='('+fica+')';else out=out.replace(/[ \t]+$/,'')}
+    i=j+1;
+  }
+  return out;
+}
+function limpa(t){
+  if(!INTERNO.test(t))return t;
+  let s=limpaParenteses(t)
+    .replace(/(Imagem|Ficheiro):\s*`(assentos|arvore|work|biografias)\/[^`]*`\.?/g,'').replace(/\s*[;,]?\s*peço[^.;\n]*ao (Arquiteto|Decidor)\b/g,'')
+    .replace(/[^.\n;»]*(OK do Arquiteto|[Ll]eitura por subagente|delegad[oa] pelo Tiago)[^.\n;«]*\.?/g,'').replace(/\b(Leitura|Correção) do (Arquiteto|Decidor)\b/g,'$1').replace(/\bDecidor\b,?\s*/g,'')
+    .replace(/Ligad[ao]s? a D\d{4}(\s*«(?:[^«»]|«[^»]*»)*»)?(\s*(,|e)\s*D\d{4}(\s*«(?:[^«»]|«[^»]*»)*»)?)*\s*(…|\.\.\.)?\.?/g,'')
+    .replace(/(fonte local )?\bMOTA-HIST\b/g,'Histórico dos Ascendentes (Rui Mota)').replace(/(fonte local )?\bMOTA-LISTA\b/g,'Lista de Ascendentes (Rui Mota)')
+    .replace(/[,;]?\s*enviad[oa]s? pelo Tiago[^;.]*/gi,'').replace(/\s*Imagens e números NÃO guardados[^.]*(\.|$)/gi,'')
+    .replace(/[,;]?\s*((re)?(vist|transcrit|lid|verificad|conferid)[oa]s?|releitura|complemento conferido)\b[^;.()«»]{0,60}?\b(pelo|do) (Arquiteto|Decidor|Operador)\b[^;.()«»]*/gi,'')
+    .replace(/(confirmação\s*)?\(?(c[óo]pias? em |imagem em |ficheiro |procurad[oa] em |procurei em )?(\.\.\/)?\b((arvore|work|biografias|assentos|staging)\/[^\s)»,;]*|[\w-]+\.(jsonl|md|py|ged)(:\d+)?\b)\)?/gi,'')
+    .replace(/(?:\s*[—–])?\s*(?:\b(?:ref\.?:?|ver|cf\.|decis(?:ão|ões)|nota)\s+)?\bD\d{4}\b(?:\s*(?:[,;\/+→-]|e)\s*D\d{4}\b)*(?:\s*«[^»]*»)?:?/gi,'')
+    .replace(/\bLote \d+\s*[—–-]\s*/g,'').replace(/(?:\b(?:Com|No|Nos|Ver) )?(?:\b(?:o|os) )?\blotes? ?\d+(?:\s*[–—-]\s*\d+)?,?/gi,'')
+    .replace(/[^.\n;»]*\b(do|pelo|ao) (Arquiteto|Operador)\b[^.\n;«]*\.?/g,'')
+    .replace(/\s*§ ?\d+/g,'').replace(/\bpedido do Tiago[^;.)»]*/gi,'').replace(/\bsessão local_?[0-9a-f]*/gi,'');
+  return s.replace(/\(\s*[;,·—–-]*\s*\)/g,'').replace(/\*\*\s*\*\*/g,'').replace(/[ \t]+([,;.:)])/g,'$1').replace(/([,;:])(\s*[,;.])+/g,'$1').replace(/[ \t]{2,}/g,' ').replace(/^\s*[·,;:—–-]+\s*/,' ').replace(/(\s*[·,;:—–])+\s*$/,'');
+}
+const VAZIO=/^[\s·,;:.—–()«»*-]*$/;
+let LIMPOS=0;
+function limpaDOM(raiz){
+  if(/^#gestao/.test(location.hash))return;   /* webapp: só a vista de gestão fica de fora */
+  if(raiz.nodeType!==1){if(raiz.nodeType===3&&INTERNO.test(raiz.nodeValue)){raiz.nodeValue=limpa(raiz.nodeValue);LIMPOS++}return}
+  for(const b of [raiz,...raiz.querySelectorAll('.item,.box,li')])if(b.matches('.item,.box,li')&&BLOCO_INTERNO.test(b.textContent)){b.remove();LIMPOS++}
+  const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT),L=[];let n;
+  while((n=w.nextNode()))if(INTERNO.test(n.nodeValue)&&!/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.nodeName))L.push(n);
+  for(const x of L){
+    const v=limpa(x.nodeValue);if(v===x.nodeValue)continue;x.nodeValue=v;LIMPOS++;
+    let e=x.parentNode;while(e&&e!==raiz&&/^(SPAN|EM|LI|DIV|B|UL)$/.test(e.nodeName)&&VAZIO.test(e.textContent)&&!e.querySelector('img,a,button,input,svg')){const p=e.parentNode;e.remove();e=p}
+  }
+  for(const e of [raiz,...raiz.querySelectorAll('[title],[data-cap],[alt]')])for(const a of ['title','data-cap','alt']){const v=e.getAttribute(a);if(v&&INTERNO.test(v))e.setAttribute(a,limpa(v))}
+}
+new MutationObserver(ms=>{for(const m of ms)for(const x of m.addedNodes)if(x.isConnected)limpaDOM(x)}).observe(document.body||document.documentElement,{childList:true,subtree:true});
+
 // ---- prova da filiação, junto dos pais (Tiago 13/12): o assento/documento que os nomeia; sem prova → «filiação sem fonte», a cinzento e sem ligação (§31)
 const RE_FILH=/filh[oa]s?\b[^;»]{0,170}/i;
 const trechoFilh=t=>{const m=RE_FILH.exec(t||'');if(!m)return '';let x=m[0].split(/\.\s+(?=[A-ZÀ-Ú«])/)[0];if(x.length>=170)x=x.replace(/\s\S*$/,'');return x.trim()};
