@@ -113,6 +113,7 @@ details.sec > summary{list-style:none;display:flex;align-items:center;gap:8px;co
 details.sec > summary::-webkit-details-marker{display:none}
 details.sec > summary::before{content:"";width:0;height:0;border-left:5px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .12s}
 details.sec[open] > summary::before{transform:rotate(90deg)}
+details.sec[data-k="prova"] > summary{flex-wrap:wrap}details.sec[data-k="prova"] > summary h3,details.sec[data-k="prova"] > summary .fxt{white-space:nowrap}
 details.sec > summary h3{display:inline}
 details.sec > .body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .linha{display:flex;flex-wrap:wrap;align-items:stretch;gap:4px}

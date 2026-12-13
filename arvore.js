@@ -1130,7 +1130,9 @@ function provaPais(p){
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
     return `<div class="fxi fx-${esc(r.nivel.replace(/\s+/g,'-'))}">${quem(q)}<span class="fxt">${esc(r.nivel)}</span>${r.link?ligar(r.link,r.titulo||r.link):comLigas(r.titulo)}${r.ref?` <span class="mono muted">${esc(r.ref)}</span>`:''}${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box:r.box,boxes:r.boxes,cap,excerto:r.excerto,trecho:r.trecho,trans:r.trans||undefined,bold})}</div>`}).join('');
   const semH=sem.length?`<div>${quem(sem)}<span class="pill semf">filiação sem fonte</span></div>`:'';
-  return `<div class="fxl provapais">${blocos?'<div class="kv"><b>Prova da filiação</b></div>':''}${blocos}${semH}</div>`;
+  // recolhível, fechada por omissão; fechada mostra o título e o tipo da prova (Tiago 13/12)
+  const tipos=[...new Set([...G.values()].map(x=>x.r.nivel))].map(n=>`<span class="fxt fx-${esc(n.replace(/\s+/g,'-'))}">${esc(n)}</span>`).join(' ');
+  return `<div class="fxl provapais">${blocos?sec('prova',`Prova da filiação</h3> ${tipos}<h3 hidden>`,blocos,true):''}${semH}</div>`;
 }
 // ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
 let FXP=null;
