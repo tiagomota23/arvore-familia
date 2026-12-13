@@ -16,26 +16,31 @@
     : null;
   let ME = null; // meu_acesso(): { email, nome, papel, pessoa_id (Pessoa associada), associacao, familia_nome, casal_a, casal_b, ancora, … }
 
-  // ---------- link da família (?familia=TOKEN): guarda-se até a pessoa entrar com Google e escrever o código (Tiago 13/12).
+  // ---------- URL permanente da família (…/arvore-familia/tiago-mota → 404.html → ?f=tiago-mota; Tiago 13/12 ~22:00).
+  // O slug guarda-se no dispositivo até a pessoa entrar. Links antigos com token (?familia=TOKEN) redirecionam para o URL da família.
   // Os convites antigos de uso único (?convite=TOKEN) foram retirados: quem abrir um vê «Convite expirado».
   const FAM_KEY = 'arvore.familia';
-  let CONVITE_ANTIGO = false;
+  let CONVITE_ANTIGO = false, TOKEN_ANTIGO = null;
   try {
     localStorage.removeItem('arvore.convite');
-    const fm = Q.get('familia');
+    const f = Q.get('f'), fm = Q.get('familia');
     if (Q.has('convite')) { CONVITE_ANTIGO = true; Q.delete('convite'); }
-    if (fm !== null) { if (/^[A-Za-z0-9_-]{16,64}$/.test(fm)) localStorage.setItem(FAM_KEY, fm); Q.delete('familia'); }
-    if (CONVITE_ANTIGO || fm !== null) history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '') + location.hash);
+    if (f !== null) { if (/^[a-z0-9-]{1,60}$/.test(f)) localStorage.setItem(FAM_KEY, f); Q.delete('f'); }
+    if (fm !== null) { if (/^[A-Za-z0-9_-]{16,64}$/.test(fm)) TOKEN_ANTIGO = fm; Q.delete('familia'); }
+    if (/^[A-Za-z0-9_-]{16,64}$/.test(localStorage.getItem(FAM_KEY) || '') && /[A-Z_]/.test(localStorage.getItem(FAM_KEY))) { TOKEN_ANTIGO = TOKEN_ANTIGO || localStorage.getItem(FAM_KEY); localStorage.removeItem(FAM_KEY); }
+    if (CONVITE_ANTIGO || f !== null || fm !== null) history.replaceState(null, '', location.pathname + (Q.toString() ? '?' + Q : '') + location.hash);
   } catch (e) {}
   const linkFamilia = () => { try { return localStorage.getItem(FAM_KEY); } catch (e) { return null; } };
   const esqueceLink = () => { try { localStorage.removeItem(FAM_KEY); } catch (e) {} };
+  const URL_BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const urlFamilia = slug => URL_BASE + slug;
   const EXPIRADO = 'Convite expirado — pede um novo link à família.';
 
   // ---------- ecrãs
   function gate(msg, showButton = true, extra = '') {
     $('#view-app').hidden = true; $('#view-login').hidden = false;
     $('#btn-google').hidden = !showButton;
-    $('#login-msg').innerHTML = msg || (CONVITE_ANTIGO ? EXPIRADO : linkFamilia() ? 'Recebeu o link da família para a Árvore. Entre com a sua conta Google; a seguir escreva o código que lhe mandaram noutra mensagem.' : '');
+    $('#login-msg').innerHTML = msg || (CONVITE_ANTIGO ? EXPIRADO : linkFamilia() ? 'Entre com a sua conta Google.' : '');
     $('#login-extra').innerHTML = extra;
   }
   // título da árvore = nome do casal raiz do utilizador (também nos ecrãs depois de entrar)
@@ -48,7 +53,14 @@
     const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.content = t;
   }
   try { titulo(localStorage.getItem(NOME_KEY)); } catch (e) {}
-  if (sb && linkFamilia()) sb.rpc('familia_nome_link', { p_token: linkFamilia() }).then(r => { if (r && r.data) titulo(r.data); }).catch(() => {});
+  // ecrã de arranque: nome da família pelo URL (só o nome); link antigo com token → URL permanente da família
+  const FAMILIA_PRONTA = (async () => {
+    if (!sb) return;
+    try {
+      if (TOKEN_ANTIGO) { const { data } = await sb.rpc('familia_por_token', { p_token: TOKEN_ANTIGO }); if (data) { localStorage.setItem(FAM_KEY, data); history.replaceState(null, '', urlFamilia(data) + location.hash); } }
+      if (linkFamilia()) { const { data } = await sb.rpc('familia_por_slug', { p_slug: linkFamilia() }); if (data) { titulo(data.nome); if (data.slug !== linkFamilia()) localStorage.setItem(FAM_KEY, data.slug); } }
+    } catch (e) {}
+  })();
   $('#btn-google').onclick = async () => {
     if (!sb) { $('#login-msg').textContent = 'A app ainda não está ligada ao Supabase (config.js).'; return; }
     $('#login-msg').textContent = 'A abrir o Google…';
@@ -400,7 +412,7 @@
     try { G = await rpc('gestao_listar'); } catch (e) { main.innerHTML = `<div class="empty">Não foi possível ler a gestão (${esc(e.message || e)}).</div>`; return; }
     try { C = (await rpc('gestao_contribuicoes')) || []; } catch (e) {}
     const base = location.origin + location.pathname;
-    const urlDe = f => base + '?familia=' + f.url_token;
+    const urlDe = f => urlFamilia(f.slug);
     const porConf = m => m.papel !== 'gestor' && (m.associacao === 'por_confirmar' || !m.pessoa_id);
     const por = G.membros.filter(porConf);
     const tap = (k, id, txt) => `<button type="button" class="tap" data-${k}="${esc(id || '')}">${txt}</button>`;
@@ -428,28 +440,30 @@
         <div class="gbtns">${pc ? `${m.pessoa_id ? '<button class="dbtn d-aprovado" data-ok="1">Confirmar</button>' : ''}<button class="linkbtn" data-tp="1">Trocar pessoa</button>${m.pessoa_id ? ' · <button class="linkbtn" data-rc="1">Recusar</button>' : ''} · ` : ''}${m.papel === 'gestor' ? '' : '<button class="linkbtn" data-rm="1">Retirar acesso</button>'}<span class="msg muted"></span></div>
         <div class="gpick" hidden></div></div>`;
     };
+    // pedido de validação (a) na lista da família: Validar (com pessoa opcional; com pessoa fica confirmada) · Recusar
+    const pedidoCartao = p => `<div class="gi ucard pc pedido" data-ped="${esc(p.id)}"><div><b>${esc(p.nome || p.email)}</b> <span class="muted">${esc(p.email)} · pediu ${quando(p.created_at)}</span> <span class="tagpc">pedido de acesso</span></div>
+      <div>Pessoa (opcional): <span class="ppk"></span></div>
+      <div class="gbtns"><button class="dbtn d-aprovado" data-pv="1">Validar</button><button class="linkbtn" data-pr="1">Recusar</button><span class="msg muted"></span></div></div>`;
     const cabecalho = f => {
       const cjs = conjuges(f.ancora);
       return `<div class="famh" data-fam="${esc(f.id)}">
         <h3>${tap('fnome', f.id, esc(f.nome))}</h3>
         <div>Âncora: ${tap('fanc', f.ancora, pnome(f.ancora))}${f.casal_b ? ` × ${tap('fcj', f.casal_b, pnome(f.casal_b))}` : cjs.length ? ` <span class="muted">× ${tap('fcj', '', 'sem cônjuge no casal — escolher…')}</span>` : ''}
           ${cjs.length > 1 ? '<span class="muted"> (vários casamentos: toque no cônjuge para trocar)</span>' : ''}</div>
-        <div class="kv"><b>Link:</b> ${f.tem_url ? (f.url_ativo ? `ativo${f.url_em ? ' desde ' + quando(f.url_em) : ''}` : '<span class="muted">desativado</span>') : '<span class="muted">ainda não gerado</span>'}
-          ${f.url_token ? `<div class="invout"><input readonly value="${esc(urlDe(f))}"> <button class="linkbtn" data-cpu="1">copiar link</button></div>` : f.tem_url ? '<div class="muted">Guardado só em hash: gerar de novo para poder ver (o atual deixa de servir).</div>' : ''}
-          <div class="gbtns"><button class="linkbtn" data-url="1">${f.tem_url ? 'gerar link novo' : 'gerar link'}</button>${f.url_ativo ? ' · <button class="linkbtn" data-off="1">desativar</button>' : ''}</div></div>
+        <div class="kv"><b>Endereço:</b> <div class="invout"><input readonly value="${esc(urlDe(f))}"> <button class="linkbtn" data-cpu="1">copiar</button> · ${tap('fslug', f.id, 'mudar')}</div>
+          ${(f.slugs_antigos || []).length ? `<div class="muted">Endereços antigos (continuam a levar aqui): ${f.slugs_antigos.map(esc).join(', ')}</div>` : ''}</div>
         <div class="kv"><b>Código:</b> ${f.tem_codigo ? `definido${f.codigo_em ? ' a ' + quando(f.codigo_em) : ''}` : '<span class="muted">ainda não gerado</span>'}
           ${f.codigo ? `<div class="invout codigo"><input readonly value="${esc(f.codigo)}"> <button class="linkbtn" data-cpc="1">copiar código</button></div>` : f.tem_codigo ? '<div class="muted">Guardado só em hash: gerar de novo para poder ver (o atual deixa de servir).</div>' : ''}
           <div class="gbtns"><button class="linkbtn" data-cod="1">${f.tem_codigo ? 'gerar código novo' : 'gerar código'}</button></div></div>
-        ${f.pelo_url.length ? `<div class="muted">Entraram pelo link atual: ${f.pelo_url.map(x => esc(x.nome || x.email)).join(' · ')}</div>` : ''}
         <div class="msg muted"></div><div class="gpick" hidden></div></div>`;
     };
     main.innerHTML = `
-      <div class="sec"><h2>Gestão</h2><div class="muted">Só o gestor vê e muda isto; o servidor confirma cada pedido. Cada família tem uma <b>âncora</b> (com o cônjuge, o casal raiz) e um nome (o título da árvore); os utilizadores herdam-nos. Toque num nome para o mudar. O link e o código ficam aqui sempre à vista (só para o gestor); mande-os em mensagens separadas. 5 códigos errados bloqueiam a conta e o IP durante 1 hora.</div></div>
+      <div class="sec"><h2>Gestão</h2><div class="muted">Só o gestor vê e muda isto; o servidor confirma cada pedido. Cada família tem uma <b>âncora</b> (com o cônjuge, o casal raiz) e um nome (o título da árvore); os utilizadores herdam-nos. Toque num nome para o mudar. Cada família tem um endereço permanente; quem o abre entra com Google e pede validação, ou escreve o código da família (sempre à vista aqui, só para o gestor; 5 códigos errados bloqueiam a conta e o IP durante 1 hora). Ninguém entra na árvore sem escolher a sua pessoa.</div></div>
       ${por.length ? `<details class="sec" open><summary><h3>Associações por confirmar (${por.length})</h3></summary><div class="body gq">
         ${por.map(m => `<div class="gi"><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.familia || 'sem família')}</span> · escolheu ${m.pessoa_id ? esc(ARV.nome(m.pessoa_id)) + ' (' + esc(m._rel) + ')' : '<span class="muted">ainda ninguém</span>'} · <button class="linkbtn" data-ir="${esc(m.email)}">ver</button></div>`).join('')}
       </div></details>` : ''}
       <details class="sec" open><summary><h3>Famílias e utilizadores (${G.familias.length} · ${G.membros.length})</h3></summary><div class="body gq">
-        ${grupos.map(g => `<div class="fam">${g.f ? cabecalho(g.f) : '<div class="famh"><h3>Sem família</h3></div>'}<div class="ulist">${g.L.map(cartao).join('') || '<div class="muted">Ainda sem utilizadores.</div>'}</div></div>`).join('')}
+        ${grupos.map(g => `<div class="fam">${g.f ? cabecalho(g.f) : '<div class="famh"><h3>Sem família</h3></div>'}<div class="ulist">${g.f ? G.pedidos.filter(p => p.familia_id === g.f.id).map(pedidoCartao).join('') : ''}${g.L.map(cartao).join('') || '<div class="muted">Ainda sem utilizadores.</div>'}</div></div>`).join('')}
         <div class="gbtns"><button class="linkbtn" id="fam-nova">+ nova família</button></div><div id="fam-nova-ed" class="gi" hidden></div>
       </div></details>
       <details class="sec" id="g-contrib"${C.some(c => c.estado === 'pendente' || c.estado === 'bloqueada_revisao') ? ' open' : ''}><summary><h3>Contribuições (${C.length})</h3></summary><div class="body gq">
@@ -458,8 +472,8 @@
           <div class="muted">${esc(c.email)} · ${quando(c.created_at)}</div><div>${estadoC(c)}</div>
           ${c.estado !== 'revertida' ? '<div class="gbtns"><button class="linkbtn" data-rev="1">reverter</button><span class="msg muted"></span></div>' : ''}</div>`).join('') || '<div class="muted">Ainda não há contribuições.</div>'}
       </div></details>
-      ${G.pedidos.length ? `<details class="sec" open><summary><h3>Pedidos de acesso sem link (${G.pedidos.length})</h3></summary><div class="body gq">
-        ${G.pedidos.map(p => `<div class="gi" data-id="${esc(p.id)}"><div><b>${esc(p.nome || '(sem nome)')}</b> <span class="muted">${esc(p.email)} · ${quando(p.created_at)}</span></div>
+      ${G.pedidos.some(p => !G.familias.some(f => f.id === p.familia_id)) ? `<details class="sec" open><summary><h3>Pedidos de acesso sem família (${G.pedidos.filter(p => !G.familias.some(f => f.id === p.familia_id)).length})</h3></summary><div class="body gq">
+        ${G.pedidos.filter(p => !G.familias.some(f => f.id === p.familia_id)).map(p => `<div class="gi" data-id="${esc(p.id)}"><div><b>${esc(p.nome || '(sem nome)')}</b> <span class="muted">${esc(p.email)} · ${quando(p.created_at)}</span></div>
           <div class="gpick"></div><div class="gbtns"><select class="pfam">${G.familias.map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('')}</select><button class="dbtn d-aprovado" data-a="ok" disabled>Aprovar</button><button class="dbtn d-rejeitado" data-a="no">Bloquear</button><span class="msg muted"></span></div></div>`).join('')}
       </div></details>` : ''}`;
     const msgDe = row => row.querySelector(':scope > .gbtns .msg') || row.querySelector(':scope > .msg') || row.querySelector('.msg');
@@ -538,8 +552,14 @@
       };
       const cpu = row.querySelector('[data-cpu]'); if (cpu) cpu.onclick = () => copiar(urlDe(f), 'Link');
       const cpc = row.querySelector('[data-cpc]'); if (cpc) cpc.onclick = () => copiar(f.codigo, 'Código');
-      row.querySelector('[data-url]').onclick = async () => { if (f.tem_url && !confirm('Gerar um link novo? O link atual deixa de servir.')) return; try { await rpc('familia_url', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
-      const off = row.querySelector('[data-off]'); if (off) off.onclick = async () => { if (!confirm('Desativar o link? Ninguém mais entra por ele (quem já entrou continua).')) return; try { await rpc('familia_desativar', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
+      row.querySelector('[data-fslug]').onclick = () => {
+        const box = abre(row, `<div class="ged"><label>Endereço da família</label><div class="invout"><span class="muted">${esc(URL_BASE)}</span><input class="eslug" type="text" value="${esc(f.slug)}"></div>
+          <div class="muted" style="grid-column:1/-1">Só letras minúsculas, números e hífen. O endereço antigo continua a levar a esta família.</div>
+          <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">Guardar</button><button class="linkbtn" data-cx="1">cancelar</button></div></div>`);
+        const i = box.querySelector('.eslug'); i.focus(); i.select();
+        box.querySelector('[data-cx]').onclick = () => fecha(box);
+        box.querySelector('[data-sv]').onclick = () => { const v = i.value.trim().toLowerCase(); if (v && v !== f.slug) familia(row, f.id, { slug: v }); else fecha(box); };
+      };
       row.querySelector('[data-cod]').onclick = async () => { if (f.tem_codigo && !confirm('Gerar um código novo? O código atual deixa de servir.')) return; try { await rpc('familia_codigo', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
     });
     $('#fam-nova').onclick = () => { const ed = $('#fam-nova-ed'); ed.hidden = false; ed.innerHTML = '<div class="gpick"></div>';
@@ -547,6 +567,12 @@
     main.querySelectorAll('.gi[data-cid]').forEach(row => {
       const b = row.querySelector('[data-rev]'); if (!b) return;
       b.onclick = async () => { const r = prompt('Reverter esta contribuição? Razão (opcional):', ''); if (r === null) return; try { await rpc('reverter_contribuicao', { p_id: row.dataset.cid, p_razao: r || null }); again(); } catch (e) { falha(row, e); } };
+    });
+    main.querySelectorAll('.gi[data-ped]').forEach(row => {
+      const p = G.pedidos.find(x => String(x.id) === row.dataset.ped);
+      const pk = picker(row.querySelector('.ppk'), null, () => {}, { ph: 'escolher já a pessoa (opcional)' });
+      row.querySelector('[data-pv]').onclick = async () => { busy(row, 'A validar…'); try { await rpc('aprovar_pedido', { p_id: p.id, p_pessoa: pk.get() || null, p_familia: p.familia_id }); again(); } catch (e) { falha(row, e); } };
+      row.querySelector('[data-pr]').onclick = async () => { if (!confirm(`Recusar o pedido de ${p.nome || p.email}?`)) return; try { await rpc('recusar_pedido', { p_id: p.id }); again(); } catch (e) { falha(row, e); } };
     });
     main.querySelectorAll('.gi[data-id]').forEach(row => {
       const p = G.pedidos.find(x => String(x.id) === row.dataset.id), ok = row.querySelector('[data-a="ok"]');
@@ -568,20 +594,44 @@
     } catch (e) {}
   }
 
-  // ---------- código da família (depois de entrar com Google pelo link)
-  function pedirCodigo(email, msg) {
-    gate(msg || 'Escreva o código da família (recebeu-o numa mensagem à parte do link).', false,
-      `<form id="fcod" class="fcod"><input id="cod" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12" required aria-label="Código da família"> <button class="dbtn d-aprovado">Entrar</button></form>
+  // ---------- utilizador novo, depois do login (Tiago 13/12 ~22:00): (a) aguardar validação · (b) tenho um código
+  function escolherEntrada(email, msg) {
+    gate(msg || 'Ainda não tem acesso a esta árvore. Pode pedir ao gestor que o valide, ou entrar já com o código da família.', false,
+      `<div class="gbtns entr"><button class="dbtn d-aprovado" id="e-pedir">Aguardar validação</button><button class="dbtn" id="e-cod">Tenho um código</button></div>
        <p class="gate-note">Com a conta ${esc(email)} · <button type="button" class="linkbtn" id="outra">usar outra conta</button></p>`);
     $('#outra').onclick = () => sair();
+    $('#e-cod').onclick = () => pedirCodigo(email);
+    $('#e-pedir').onclick = async () => {
+      let r; try { r = await rpc('pedir_validacao', { p_slug: linkFamilia() }); } catch (e) { return escolherEntrada(email, 'Erro: ' + esc(e.message || e)); }
+      if (r.estado === 'membro') return entrar();
+      if (r.estado === 'bloqueado') return gate(`A conta ${esc(email)} não tem acesso.`);
+      if (r.notificar) await notificar();
+      aEspera(email);
+    };
+  }
+  function aEspera(email) {
+    gate('O seu pedido está à espera de validação. O gestor foi avisado; quando o validar, volte a abrir este endereço.', false,
+      `<div class="gbtns entr"><button class="dbtn" id="e-ver">Ver se já foi validado</button><button class="linkbtn" id="e-cod">Tenho um código</button></div>
+       <p class="gate-note">Com a conta ${esc(email)} · <button type="button" class="linkbtn" id="outra">usar outra conta</button></p>`);
+    $('#outra').onclick = () => sair();
+    $('#e-ver').onclick = () => entrar();
+    $('#e-cod').onclick = () => pedirCodigo(email);
+  }
+  function pedirCodigo(email, msg) {
+    gate(msg || 'Escreva o código da família.', false,
+      `<form id="fcod" class="fcod"><input id="cod" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12" required aria-label="Código da família"> <button class="dbtn d-aprovado">Entrar</button></form>
+       <p class="gate-note">Com a conta ${esc(email)} · <button type="button" class="linkbtn" id="voltar">voltar</button> · <button type="button" class="linkbtn" id="outra">usar outra conta</button></p>`);
+    $('#outra').onclick = () => sair();
+    $('#voltar').onclick = () => escolherEntrada(email);
     $('#fcod').onsubmit = async ev => {
       ev.preventDefault();
       const b = $('#fcod button'); b.disabled = true;
       let r;
-      try { r = await rpc('entrar_familia', { p_token: linkFamilia(), p_codigo: $('#cod').value }); }
+      try { r = await rpc('entrar_codigo', { p_slug: linkFamilia(), p_codigo: $('#cod').value }); }
       catch (e) { return pedirCodigo(email, 'Erro: ' + esc(e.message || e)); }
-      if (r.estado === 'membro') { esqueceLink(); return entrar(); }
-      if (r.estado === 'link_invalido') { esqueceLink(); try { await sb.auth.signOut(); } catch (e) {} return gate('Este link da família já não serve — pede um novo link à família.'); }
+      if (r.estado === 'membro') return entrar();
+      if (r.estado === 'sem_acesso') return gate(`A conta ${esc(email)} não tem acesso.`);
+      if (r.estado === 'familia_invalida') { esqueceLink(); return gate('Este endereço não corresponde a nenhuma família. Peça o endereço certo à família.'); }
       if (r.estado === 'bloqueado') return pedirCodigo(email, `Demasiadas tentativas erradas. Tente de novo depois das ${new Date(r.ate).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}.`);
       return pedirCodigo(email, `Código errado${r.restam ? ` (restam ${r.restam} tentativa${r.restam === 1 ? '' : 's'})` : ''}. Confirme o código que lhe mandaram.`);
     };
@@ -622,9 +672,9 @@
     try {
       const camada = ME.papel === 'gestor' ? 'gestor' : 'familia';
       titulo(ME.familia_nome);
+      if (!ME.pessoa_id && ME.papel !== 'gestor') return associar(null);   // ninguém entra na árvore sem pessoa escolhida
       gate('A carregar a árvore…', false);
       const d = await carregarDados(camada);
-      if (!ME.pessoa_id) return associar(d);
       $('#view-login').hidden = true; $('#view-app').hidden = false;
       conta();
       ARV.start(d, { gestor: ME.papel === 'gestor', pessoa: ME.pessoa_id, ancora: ME.ancora, titulo: ME.familia_nome, porConfirmar: ME.associacao === 'por_confirmar', email: ME.email });
@@ -646,7 +696,13 @@
     try { acesso = await rpc('meu_acesso'); } catch (e) { return gate('Sem ligação ao servidor. Tente de novo.'); }
     if (acesso && acesso.papel) { esqueceLink(); CONVITE_ANTIGO = false; ME = acesso; return arrancar(); }
     const email = esc(session.user.email);
-    if (linkFamilia()) return pedirCodigo(session.user.email);
+    await FAMILIA_PRONTA;
+    if (linkFamilia()) {
+      let p = null; try { p = await rpc('meu_pedido'); } catch (e) {}
+      if (p && p.estado === 'bloqueado') return gate(`A conta ${email} não tem acesso.`);
+      if (p && p.estado === 'pendente') return aEspera(session.user.email);
+      return escolherEntrada(session.user.email, p && p.estado === 'recusado' ? 'O seu pedido anterior foi recusado. Pode pedir de novo ou entrar com o código da família.' : '');
+    }
     if (CONVITE_ANTIGO) { try { await sb.auth.signOut(); } catch (e) {} return gate(EXPIRADO); }
     // sem acesso e sem link: fica registado o pedido e o gestor é avisado por email
     let r = null;
@@ -654,7 +710,7 @@
     if (r && r.notificar) await notificar();
     try { await sb.auth.signOut(); } catch (e) {}
     if (r && r.estado === 'bloqueado') return gate(`A conta ${email} não tem acesso.`);
-    gate(`A conta ${email} ainda não tem acesso. Para entrar, abra o link da família que lhe mandaram (e tenha o código à mão). O Tiago foi avisado deste pedido.`);
+    gate(`A conta ${email} ainda não tem acesso. Para entrar, abra o endereço da família que lhe mandaram. O gestor foi avisado deste pedido.`);
   }
   // acessos (Tiago 13/12): voltar à app depois de ≥ 30 min conta como novo acesso (o servidor não conta dois em 30 min)
   let escondidaEm = 0;

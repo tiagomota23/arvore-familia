@@ -64,3 +64,8 @@ body.vgestao .wrap{grid-template-columns:minmax(0,1fr)!important}
 .tagpc{display:inline-block;padding:1px 7px;border-radius:9px;background:var(--ask,#e0a000);color:#fff;font-size:.78rem;font-weight:700}
 .ucard .rel{font-style:italic}
 .ucard.flash{outline:3px solid var(--accent)}
+
+/* entrada pelo endereço da família (13/12) */
+.entr{justify-content:center;gap:10px;margin:12px 0}
+.ucard.pedido{border-left-color:var(--accent)}
+.eslug{min-width:12em}
