@@ -409,6 +409,13 @@
     const grupos = G.familias.map(f => ({ f, L: ordena(G.membros.filter(m => m.familia_id === f.id)) }));
     const sem = ordena(G.membros.filter(m => !m.familia_id || !G.familias.some(f => f.id === m.familia_id)));
     if (sem.length) grupos.push({ f: null, L: sem });
+    // contribuições do utilizador (Tiago 13/12): total e estados; tocar abre a lista filtrada
+    const EST_PL = { aceite: ['aceite', 'aceites'], pendente: ['pendente', 'pendentes'], bloqueada_revisao: ['em revisão', 'em revisão'], rejeitada: ['rejeitada', 'rejeitadas'], revertida: ['revertida', 'revertidas'] };
+    const contribTxt = email => {
+      const L = C.filter(c => c.email === email); if (!L.length) return 'Contribuições: 0';
+      const n = k => L.filter(c => c.estado === k).length;
+      return `Contribuições: ${tap('cver', email, String(L.length))} — ${Object.keys(EST_PL).filter(k => n(k)).map(k => `${n(k)} ${EST_PL[k][n(k) === 1 ? 0 : 1]}`).join(' · ')}`;
+    };
     const cartao = m => {
       const pc = porConf(m);
       const rel = m.pessoa_id ? `${esc(m._rel)}${pc ? ' (por confirmar)' : ''}` : 'sem pessoa';
@@ -416,7 +423,7 @@
         <div><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.email)}${m.papel === 'gestor' ? ' · gestor' : ''}</span>${pc ? ' <span class="tagpc">por confirmar</span>' : ''}</div>
         <div>Pessoa associada: ${tap('pes', m.pessoa_id, m.pessoa_id ? esc(ARV.nome(m.pessoa_id)) : '<span class="muted">sem pessoa — escolher…</span>')} · <span class="rel">${rel}</span></div>
         <div>Família: ${tap('mfam', m.familia_id, m.familia ? esc(m.familia) : '<span class="muted">sem família — escolher…</span>')}</div>
-        <div class="muted">Último acesso: ${ultimoTxt(m.ultimo)} · Acessos: ${m.n_total || 0} no total, ${m.n_30 || 0} nos últimos 30 dias</div>
+        <div class="muted">Último acesso: ${ultimoTxt(m.ultimo)} · Acessos: ${m.n_total || 0} no total, ${m.n_30 || 0} nos últimos 30 dias · ${contribTxt(m.email)}</div>
         <div class="gbtns">${pc ? `${m.pessoa_id ? '<button class="dbtn d-aprovado" data-ok="1">Confirmar</button>' : ''}<button class="linkbtn" data-tp="1">Trocar pessoa</button>${m.pessoa_id ? ' · <button class="linkbtn" data-rc="1">Recusar</button>' : ''} · ` : ''}${m.papel === 'gestor' ? '' : '<button class="linkbtn" data-rm="1">Retirar acesso</button>'}<span class="msg muted"></span></div>
         <div class="gpick" hidden></div></div>`;
     };
@@ -441,8 +448,9 @@
         ${grupos.map(g => `<div class="fam">${g.f ? cabecalho(g.f) : '<div class="famh"><h3>Sem família</h3></div>'}<div class="ulist">${g.L.map(cartao).join('') || '<div class="muted">Ainda sem utilizadores.</div>'}</div></div>`).join('')}
         <div class="gbtns"><button class="linkbtn" id="fam-nova">+ nova família</button></div><div id="fam-nova-ed" class="gi" hidden></div>
       </div></details>
-      <details class="sec"${C.some(c => c.estado === 'pendente' || c.estado === 'bloqueada_revisao') ? ' open' : ''}><summary><h3>Contribuições (${C.length})</h3></summary><div class="body gq">
-        ${C.map(c => `<div class="gi" data-cid="${esc(c.id)}"><div>${esc(OPS[c.op] || c.op)} sobre ${pessoaLink(c.pessoa_id)}: ${esc(resumoC(c))}${c.nota ? ` <span class="muted">(«${esc(c.nota)}»)</span>` : ''}</div>
+      <details class="sec" id="g-contrib"${C.some(c => c.estado === 'pendente' || c.estado === 'bloqueada_revisao') ? ' open' : ''}><summary><h3>Contribuições (${C.length})</h3></summary><div class="body gq">
+        <div class="cfiltro muted" hidden></div>
+        ${C.map(c => `<div class="gi" data-cid="${esc(c.id)}" data-cemail="${esc(c.email)}"><div>${esc(OPS[c.op] || c.op)} sobre ${pessoaLink(c.pessoa_id)}: ${esc(resumoC(c))}${c.nota ? ` <span class="muted">(«${esc(c.nota)}»)</span>` : ''}</div>
           <div class="muted">${esc(c.email)} · ${quando(c.created_at)}</div><div>${estadoC(c)}</div>
           ${c.estado !== 'revertida' ? '<div class="gbtns"><button class="linkbtn" data-rev="1">reverter</button><span class="msg muted"></span></div>' : ''}</div>`).join('') || '<div class="muted">Ainda não há contribuições.</div>'}
       </div></details>
@@ -483,6 +491,14 @@
           if (confirm(`Passar ${m.nome || m.email} para «${f.nome}»? Muda o título e a âncora dele.`)) membro(row, { familia_id: f.id });
         };
       };
+    });
+    main.querySelectorAll('[data-cver]').forEach(b => b.onclick = () => {
+      const sec = $('#g-contrib'), fl = sec.querySelector('.cfiltro'), email = b.dataset.cver, m = G.membros.find(x => x.email === email);
+      sec.open = true;
+      sec.querySelectorAll('.gi[data-cid]').forEach(r => { r.hidden = r.dataset.cemail !== email; });
+      fl.hidden = false; fl.innerHTML = `Só as de ${esc(m ? m.nome || m.email : email)} · <button class="linkbtn">mostrar todas</button>`;
+      fl.querySelector('button').onclick = () => { sec.querySelectorAll('.gi[data-cid]').forEach(r => { r.hidden = false; }); fl.hidden = true; };
+      sec.scrollIntoView({ block: 'start' });
     });
     main.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { const r = main.querySelector(`.ucard[data-email="${CSS.escape(b.dataset.ir)}"]`); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1500); } });
     // famílias: tocar no nome, na âncora ou no cônjuge
