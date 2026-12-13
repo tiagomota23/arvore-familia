@@ -1041,7 +1041,7 @@ function outrasFontes(p){
   const loc=[],visto=new Set();for(const r of p.flp||[]){const k=[r.c,r.ca,r.d,r.t,r.pg].join('|');if(!visto.has(k)&&!foraS31(r.t||'')){visto.add(k);loc.push(r)}}
   const lk=(p.lk||[]).filter(l=>!ja(l.u)&&!src.some(x=>x.includes(l.u)));
   const n=src.length+loc.length+lk.length;if(!n)return '';
-  return `<details class="sec outras"><summary><span class="tab">Outras fontes (${n})</span></summary><div class="body">${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}</div></details>`;
+  return sec('outras',`Outras fontes (${n})`,`${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}`,true);
 }
 // ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
 let FXP=null;
@@ -1061,7 +1061,7 @@ const semListada=(f,s)=>{const m=s.match(/\s*Fontes?:\s*((?:(?!Fontes?:)[\s\S])*
 const corpo=(f,t)=>{if(!((f.fx||[]).some(x=>!naoFonte(x))||citadas(f).length))return semRecados(t).trim();
   let s=semClausula(t);if((f.fx||[]).some(x=>!naoFonte(x)&&/Rui Manuel/.test(x.titulo||'')))s=s.replace(/^\s*Fonte: Rui Manuel[^\n]*?\(numeração do Rui Manuel de Almeida Mota\)[\s·.]*/,'');return semListada(f,s).trim()};
 const textoFacto=(f,t)=>corpo(f,t)||semRecados(t);
-const comLigas=t=>esc(t).replace(/https?:\/\/[^\s<>"&)\]»«,;]+[^\s<>"&)\]»«,;.:']/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const comLigas=t=>esc(t).replace(/https?:\/\/(?:&amp;|[^\s<>"&)\]»«,;])*[^\s<>"&)\]»«,;.:']/g,u=>`<a href="${u}" target="_blank" rel="noopener">${/^https?:\/\/(www\.)?myheritage\./i.test(u)?'ver no MyHeritage':u}</a>`);
 /* a mesma origem (mesmo endereço) só aparece uma vez num facto */
 const semRepetidas=L=>{const R=[],M={};for(const x of L){const u=x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ja=u&&M[u];
   if(!ja||(ja.img&&x.img&&ja.img!==x.img)){const y={...x,ref:x.ref==='texto'?'':x.ref};if(u&&!ja)M[u]=y;R.push(y);continue}
