@@ -994,7 +994,6 @@ function show(p){
    <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
-  if(p.flp&&p.flp.length)H.push(sec('fontes-locais',`Fontes locais da pessoa (${p.flp.length})`,`<div class="muted">Afirmações das pastas Mota e Albuquerque que não correspondem a um facto da árvore (ou que são sobre a pessoa).</div><div class="items">${p.flp.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${esc(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`));
   if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${escOrig(q.o)}</span></div></div>`).join('')}</div>`));
   if(p.nt.length)H.push(sec('notas',`Notas (${p.nt.length})`,`<div class="items">${p.nt.map(n=>`<div class="item">${pill(n.s)}<details><summary>${esc(n.k||'nota')} <span class="mono muted">${escOrig(n.o)}</span></summary><div class="box">${esc(n.t)}</div></details></div>`).join('')}</div>`));
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
@@ -1016,12 +1015,7 @@ function show(p){
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`}).join('')}</div>`))}
-  const ext=[];
-  if(p.src.length)ext.push(`<div class="kv"><b>Fontes do perfil (${p.src.length}):</b></div><ul>${p.src.map(s=>`<li>${esc(s)}${capBtn(s)}</li>`).join('')}</ul>`);   // lista à vista, sem <details> (Tiago 08/12)
-  if(p.lk.length)ext.push(`<div class="kv"><b>Ligações:</b> ${p.lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`);
-  if(p.fi.length)ext.push(`<div class="kv"><b>Fichas biográficas:</b> <span class="mono">${esc(p.fi.join(', '))}</span></div>`);
-  if(p.gd.length||p.ge)ext.push(`<div class="kv"><b>Geni:</b> ${p.ge?'âncora WFT ('+esc(p.ge)+') ':''}<span class="mono">${esc(p.gd.join(', '))}</span></div>`);
-  if(ext.length)H.push(sec('fontes','Fontes e referências',ext.join('')));
+  {const h=outrasFontes(p);if(h)H.push(h)}   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
   $('#main').innerHTML=H.join('');
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
@@ -1032,6 +1026,22 @@ function show(p){
   if(window.innerWidth<=820)$('#main').scrollIntoView({block:'start'});
 }
 
+/* «Outras fontes» (Tiago 13/12): fontes do perfil, fontes locais e ligações; §31 e sem repetir o que os factos já mostram */
+const semDec=s=>String(s||'').replace(/\s*\(decisão D\d[^()]*(?:\([^()]*\))*[^()]*\)\s*$/,'').replace(/\s*\((?:imagens? em assentos\/|imagem em )[^()]*\)/gi,'').trim();
+const foraS31=s=>/^\s*(GEDCOM\b|biografias?\b|dedução|correção\b|nome próprio \(|leitura do perfil)|staging|auditoria|pelo Operador|do Operador|busca às cegas|sessão local_|pedido do Tiago|artifact|arvore\/|work\/|\.(py|jsonl)\b|tagphoto|Web Site — Tiago Mota\b|mota-family-tree|árvore (MH |MyHeritage )?do Tiago/i.test(s);
+/* a mesma cota + imagem já citada num facto conta como repetida */
+const cotasDe=t=>String(t||'').match(/PT\/[A-Z]+(?:\/[A-Z0-9-]+)+|\b[A-Z]{3,}\d{2}\/\d{3}\/\d{4,5}\b|\bm\d{4}\b|ALB-IMG-\d+/g)||[];
+function outrasFontes(p){
+  const facts=[...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])];
+  const blob=facts.map(f=>[f.valor,f.desc,...(f.fx||[]).filter(x=>!naoFonte(x)).map(x=>[x.titulo,x.ref,x.link,x.copia].join(' '))].join(' ')).join(' ');
+  const chave=u=>u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),J=new Set(urls(blob).map(chave)),nb=nrm(blob).replace(/[^a-z0-9]+/g,'');
+  const ja=t=>{const u=urls(t);if(u.length)return u.every(x=>J.has(chave(x)));const c=cotasDe(t);if(c.length&&c.every(k=>blob.includes(k)))return true;const n=nrm(t).replace(/[^a-z0-9]+/g,'');return n.length>11&&nb.includes(n)};
+  const src=[...new Set((p.src||[]).filter(x=>!foraS31(x)).map(semDec))].filter(x=>x&&!ja(x));
+  const loc=[],visto=new Set();for(const r of p.flp||[]){const k=[r.c,r.ca,r.d,r.t,r.pg].join('|');if(!visto.has(k)&&!foraS31(r.t||'')){visto.add(k);loc.push(r)}}
+  const lk=(p.lk||[]).filter(l=>!ja(l.u)&&!src.some(x=>x.includes(l.u)));
+  const n=src.length+loc.length+lk.length;if(!n)return '';
+  return `<details class="sec outras"><summary><span class="tab">Outras fontes (${n})</span></summary><div class="body">${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}</div></details>`;
+}
 // ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
 let FXP=null;
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
