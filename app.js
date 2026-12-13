@@ -692,7 +692,7 @@
         if (!confirm(`Confirma que é ${p.n} (${p.datas || 'sem datas'})?`)) return;
         try { await rpc('associar_me', { p_pessoa: String(p.id), p_nome: p.n }); }
         catch (e) { return associar(d, 'Erro: ' + esc(e.message || e)); }
-        notificar();
+        await notificar();   // (b) entrada com código + pessoa escolhida → email ao gestor (um por pedido)
         ME = await rpc('meu_acesso');
         arrancar();
       });
