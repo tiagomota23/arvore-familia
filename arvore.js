@@ -1070,7 +1070,7 @@ function limpa(t){
     .replace(/(fonte local )?\bMOTA-HIST\b/g,'Histórico dos Ascendentes (Rui Mota)').replace(/(fonte local )?\bMOTA-LISTA\b/g,'Lista de Ascendentes (Rui Mota)')
     .replace(/[,;]?\s*enviad[oa]s? pelo Tiago[^;.]*/gi,'').replace(/\s*Imagens e números NÃO guardados[^.]*(\.|$)/gi,'')
     .replace(/[,;]?\s*((re)?(vist|transcrit|lid|verificad|conferid)[oa]s?|releitura|complemento conferido)\b[^;.()«»]{0,60}?\b(pelo|do) (Arquiteto|Decidor|Operador)\b[^;.()«»]*/gi,'')
-    .replace(/(confirmação\s*)?\(?(c[óo]pias? em |imagem em |ficheiro |procurad[oa] em |procurei em )?(\.\.\/)?\b((arvore|work|biografias|assentos|staging)\/[^\s)»,;]*|[\w-]+\.(jsonl|md|py|ged)(:\d+)?\b)\)?/gi,'')
+    .replace(/(confirmação\s*)?\(?(c[óo]pias? em |[;,]?\s*image(m|ns) (em )?|ficheiro |procurad[oa] em |procurei em )?(\.\.\/)?\b((arvore|work|biografias|assentos|staging)\/[^\s)»,;]*|[\w-]+\.(jsonl|md|py|ged)(:\d+)?\b)\)?/gi,'')
     .replace(/(?:\s*[—–])?\s*(?:\b(?:ref\.?:?|ver|cf\.|decis(?:ão|ões)|nota)\s+)?\bD\d{4}\b(?:\s*(?:[,;\/+→-]|e)\s*D\d{4}\b)*(?:\s*«[^»]*»)?:?/gi,'')
     .replace(/\bLote \d+\s*[—–-]\s*/g,'').replace(/(?:\b(?:Com|No|Nos|Ver) )?(?:\b(?:o|os) )?\blotes? ?\d+(?:\s*[–—-]\s*\d+)?,?/gi,'')
     .replace(/[^.\n;»]*\b(do|pelo|ao) (Arquiteto|Operador)\b[^.\n;«]*\.?/g,'')
@@ -1109,7 +1109,7 @@ function provaDe(p,pa){
       for(const x of f.fx||[]){
         if(!/^(assento|documento oficial)$/.test(x.tipo)||naoFonte(x))continue;
         const e=x.ig!=null&&p.ig?p.ig[x.ig]:null,img=x.img||(e&&e.f),tr=(e&&e.trans)||'';
-        if(e&&/—\s*(pai|m[ãa]e|av[ôó]|bisav[ôó]|padrinho|madrinha|testemunha|irm[ãa]o?|ti[oa]|sogr[oa]|declarante)\b/i.test(String(e.w||'')))continue;   /* assento de terceiro */
+        if(e&&/—\s*(pai|m[ãa]e|av[ôó]|bisav[ôó]|padrinho|madrinha|testemunha|irm[ãa]o?|ti[oa]|sogr[oa]|declarante)\b/i.test(String(e.what||e.w||'')))continue;   /* assento de terceiro */
         if(!img&&!x.excerto)continue;
         const sc=(doRef?8:0)+(RE_FILH.test(x.excerto||'')?4:0)+(RE_FILH.test(tr)?2:0)+(img?1:0)+(okBox(x.box||(e&&e.box))?1:0);
         cand.push({x,img});if(!best||sc>best.sc)best={x,e,sc};
