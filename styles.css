@@ -27,6 +27,9 @@ header{display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-bo
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .whoami{background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
 .whoami label{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:600}
+.whoami .wl{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:600}
+.whoami .wn{font-weight:600}
+.whoami .home[disabled]{opacity:.5;cursor:default}
 .egobox{position:relative;min-width:0;flex:1 1 220px}
 .egobox input{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:4px 8px;font-weight:500}
 .egosug{position:absolute;z-index:20;top:calc(100% + 2px);left:0;right:0;min-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:320px;overflow:auto}

@@ -27,3 +27,18 @@ body:not(.gestor) .g-only{display:none!important}
 .tb.root.hasft{width:auto;min-width:238px}
 .tb .tft{flex:0 0 32px;width:32px;height:40px;object-fit:cover;object-position:50% 20%;border-radius:4px;display:block;background:var(--bg)}
 .tb .tbt{display:flex;flex-direction:column;gap:2px;min-width:0}
+
+/* Gestão: editores e código da família; entrada com código; associação (13/12) */
+.ged{display:grid;grid-template-columns:minmax(140px,max-content) minmax(0,1fr);gap:6px 12px;align-items:center;max-width:640px}
+.ged>label{font-size:.8rem;color:var(--muted)}
+.ged input[type=text],.ged select,.gbtns select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);max-width:420px;width:100%}
+@media (max-width:700px){.ged{grid-template-columns:1fr}}
+.codigo input{font-weight:700;letter-spacing:.12em;font-size:1rem}
+.fcod{display:flex;gap:8px;justify-content:center;margin:10px 0}
+.fcod input{font-family:var(--f-mono);font-size:1.1rem;letter-spacing:.12em;text-transform:uppercase;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:12em;text-align:center}
+.assoc{text-align:left;max-width:520px;margin:8px auto}
+.assoc input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:1rem}
+.alist{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:50vh;overflow:auto}
+.arow{display:block;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+.arow:hover,.arow:focus-visible{background:var(--accent-soft)}
+.arow small{display:block;color:var(--muted);font-size:.78rem}

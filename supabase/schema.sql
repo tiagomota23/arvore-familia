@@ -1,4 +1,6 @@
 -- Árvore da Família — schema do projeto Supabase PRÓPRIO (independente de qualquer outro projeto).
+-- ATENÇÃO (13/12/2026): este ficheiro é o esquema inicial. Por cima dele correu supabase/migracoes/20261213_familias.sql
+-- (famílias, Pessoa associada, casal raiz, âncora, link + código da família; saíram os convites de uso único e mudar_ancora).
 -- Correr uma vez no SQL Editor do projeto. Depois, à parte: inserir o gestor (ver fim do ficheiro).
 --
 -- Regras:
