@@ -25,8 +25,15 @@ FACTO_OK = ('tipo', 'data', 'local', 'valor', 'morada', 'padrinhos', 'celebrante
 FACTO_FORA = {'por_validar', 'por_decidir', 'rejeitado', 'substituida'}  # ainda não aceites ou já anulados
 
 def factos(L):
-    return [{k: f[k] for k in FACTO_OK if f.get(k) not in (None, '', [])} for f in L or []
+    # oficial: a mesma regra que dá o verde no build (f.ok_assento, «Confirmado por assento»); serve o bloqueio das contribuições (Tiago 13/12)
+    return [{**{k: f[k] for k in FACTO_OK if f.get(k) not in (None, '', [])}, **({'oficial': True} if f.get('ok_assento') else {})} for f in L or []
             if f.get('estado_mh') not in FACTO_FORA and not f.get('apagar')]
+
+def relacoes(fam):
+    """arvore_rel no Supabase: pais, cônjuges, filhos e irmãos de cada pessoa — o servidor calcula o âmbito das contribuições a partir daqui"""
+    S = lambda L: [str(x) for x in L or []]
+    return [{'pessoa_id': str(p['id']), 'pa': S(p.get('pa')), 'cj': sorted(set(S(p.get('cj')) + [str(m['c']) for m in p.get('fm') or [] if m.get('c')])),
+             'fl': S(p.get('fl')), 'ir': S(p.get('ir'))} for p in fam['pessoas']]
 
 def familia(d):
     vivos = {p['id'] for p in d['pessoas'] if not p.get('del')}
@@ -126,6 +133,12 @@ def enviar(camadas, img_dir, paths):
         linha = json.dumps({'camada': nome, 'versao': ver, 'gerado': dados['resumo'].get('gerado'), 'dados': gz}, separators=(',', ':')).encode()
         pedido('POST', f'{sb}/rest/v1/arvore_export?on_conflict=camada', k, linha, extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
         print(f'camada {nome}: {len(corpo)/1e6:.1f} MB ({len(gz)/1e6:.1f} MB comprimida), versão {ver}')
+    # relações (âmbito das contribuições): upsert com a versão desta exportação e apaga as pessoas que já não existem
+    R = relacoes(camadas['familia']); rv = hashlib.sha256(json.dumps(R, sort_keys=True).encode()).hexdigest()[:16]
+    for i in range(0, len(R), 1000):
+        pedido('POST', f'{sb}/rest/v1/arvore_rel?on_conflict=pessoa_id', k, json.dumps([{**r, 'versao': rv} for r in R[i:i + 1000]]).encode(), extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
+    pedido('DELETE', f'{sb}/rest/v1/arvore_rel?versao=neq.{rv}', k, extra={'Prefer': 'return=minimal'})
+    print(f'arvore_rel: {len(R)} pessoas (versão {rv})')
     # imagens: envia só as que faltam (lista do bucket por pasta)
     existe = set()
     for pasta in sorted({p.rsplit('/', 1)[0] for p in paths}):

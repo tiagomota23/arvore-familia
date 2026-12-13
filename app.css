@@ -42,3 +42,11 @@ body:not(.gestor) .g-only{display:none!important}
 .arow{display:block;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
 .arow:hover,.arow:focus-visible{background:var(--accent-soft)}
 .arow small{display:block;color:var(--muted);font-size:.78rem}
+
+/* contribuições (13/12) */
+.cbtns{font-size:.8rem;margin-top:2px}
+.cform{margin:8px 0;padding:10px;border:1px dashed var(--accent);border-radius:8px;background:var(--panel)}
+.cdl{display:flex;gap:6px}.cdl input{flex:1 1 0;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:6px}
+.cform input[type=text]{padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:100%}
+.aviso{color:var(--diff);font-weight:600}
+.pill.cst-pendente{background:var(--ask-bg,#fff4d6)} .pill.cst-bloqueada_revisao,.pill.cst-rejeitada{background:var(--diff-bg,#fde2e2)} .pill.cst-aceite{background:var(--ok-bg,#e2f5e8)} .pill.cst-revertida{background:var(--line)}

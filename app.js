@@ -203,6 +203,163 @@
   const pessoaLink = id => id ? `<a href="#p${esc(ARV.hk(id))}">${esc(ARV.nome(id))}</a>` : '<span class="muted">—</span>';
   const quando = d => d ? new Date(d).toLocaleDateString('pt-PT') : '';
 
+  // ---------- contribuições dos utilizadores (Tiago 13/12; spec work/contribuicoes_utilizadores_spec.md)
+  // A webapp NÃO escreve na árvore: grava em «contribuicoes» (RPC contribuir, que confirma o âmbito no servidor); o importador leva-as ao Decidor.
+  const TIPOS_F = ['Nascimento', 'Batizado', 'Casamento', 'Morte', 'Sepultamento', 'Profissão', 'Residência', 'Educação', 'Estado civil', 'Nome alternativo', 'Nota'];
+  const CANON = { Batismo: 'Batizado', MARR: 'Casamento', 'Ocupação': 'Profissão', 'Óbito': 'Morte', 'Nome alternativo ?': 'Nome alternativo' };
+  const canon = t => CANON[String(t || '').trim()] || String(t || '').trim();
+  const COM_DATA = new Set(['Nascimento', 'Batizado', 'Casamento', 'Morte', 'Sepultamento']);
+  const ESTADO_C = { pendente: 'pendente', bloqueada_revisao: 'bloqueada — enviada para revisão', aceite: 'aceite', rejeitada: 'rejeitada', revertida: 'revertida' };
+  const OPS = { novo: 'facto novo', editar: 'edição', remover: 'pedido de remoção', nova_pessoa: 'pessoa nova' };
+  const REL = { conjuge: 'cônjuge', filho: 'filho/a', pai: 'pai', mae: 'mãe', irmao: 'irmão/ã' };
+  let MINHAS = null;
+  async function minhas(forcar) { if (!MINHAS || forcar) { try { MINHAS = (await rpc('minhas_contribuicoes')) || []; } catch (e) { MINHAS = []; } } return MINHAS; }
+  function ambito() {
+    const S = new Set(); const e = ME && ME.pessoa_id && ARV.by(ME.pessoa_id); if (!e) return S;
+    const add = L => (L || []).forEach(i => S.add(String(i)));
+    S.add(String(e.id)); add(e.pa); add(e.cj); add((e.fm || []).map(m => m.c).filter(Boolean)); add(e.fl); add(e.ir);
+    for (const pa of e.pa || []) add((ARV.by(pa) || {}).fl);   // meios-irmãos
+    return S;
+  }
+  function podeContribuir(pid) {
+    if (!ME || DEMO && !ME) return false;
+    if (ME.papel === 'gestor') return true;
+    return ME.associacao === 'confirmada' && ambito().has(String(pid));
+  }
+  // datas: «12/03/1901», «1901», «c. 1900», «Antes de 1901», «03/1901»
+  function dataP(t) {
+    const s = String(t || '').trim(); if (!s) return null;
+    const q = /^\s*(c\.|cerca|aprox)/i.test(s) ? 'c' : /^\s*antes/i.test(s) ? 'antes' : /^\s*depois/i.test(s) ? 'depois' : null;
+    let m = s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (m) return { y: +m[3], m: +m[2], d: +m[1], q };
+    m = s.match(/(\d{1,2})[\/.-](\d{4})/); if (m) return { y: +m[2], m: +m[1], q };
+    m = s.match(/\b(\d{4})\b/); return m ? { y: +m[1], q } : null;
+  }
+  function datasCompativeis(of, nv) {
+    const a = dataP(of), b = dataP(nv); if (!a || !b) return true;
+    const n = x => x.y * 10000 + (x.m || 0) * 100 + (x.d || 0);
+    if (a.q === 'c') return Math.abs(a.y - b.y) <= 2;
+    if (a.q === 'antes') return n(b) <= n(a);
+    if (a.q === 'depois') return n(b) >= n(a);
+    if (b.q === 'c') return Math.abs(a.y - b.y) <= 2;
+    return a.y === b.y && (!a.m || !b.m || a.m === b.m) && (!a.d || !b.d || a.d === b.d);
+  }
+  function locaisCompativeis(of, nv) {
+    const a = nrmTxt(of).replace(/[^a-z0-9 ,]/g, ' ').trim(), b = nrmTxt(nv).replace(/[^a-z0-9 ,]/g, ' ').trim();
+    if (!a || !b) return true;
+    if (a.includes(b) || b.includes(a)) return true;
+    const pa = a.split(',').map(x => x.trim()).filter(Boolean), pb = b.split(',').map(x => x.trim()).filter(Boolean);
+    return pa.some(x => pb.includes(x));
+  }
+  // aviso imediato no cliente: contradiz um facto OFICIAL (mesmo tipo; o verde do build = f.oficial)? — quem decide é o importador/Decidor
+  function avisoOficial(p, facto, item, op) {
+    const fs = [...(p.f || []), ...(p.fm || []).flatMap(m => m.f || [])].filter(f => f.oficial);
+    const fonte = f => { const x = (f.fx || []).find(x => /assento|documento/.test(x.tipo || '') && x.titulo); return x ? x.titulo : String(f.ok_assento || 'fonte oficial'); };
+    const resumo = f => [f.data, f.local].filter(Boolean).join(', ');
+    if (op === 'remover') { const f = fs.find(f => f.item_id === item); return f ? `Bloqueado: ${f.tipo} confirmado por fonte oficial (${fonte(f)}${resumo(f) ? ': ' + resumo(f) : ''}).` : ''; }
+    const t = canon(facto.tipo); if (!COM_DATA.has(t)) return '';
+    for (const f of fs.filter(f => canon(f.tipo) === t)) {
+      if (facto.data && f.data && !datasCompativeis(f.data, facto.data)) return `Bloqueado: ${fonte(f)} diz ${f.tipo.toLowerCase()} em ${f.data}${f.local ? ', ' + f.local : ''}.`;
+      if (facto.local && f.local && !locaisCompativeis(f.local, facto.local)) return `Bloqueado: ${fonte(f)} diz ${f.tipo.toLowerCase()} em ${f.local}${f.data ? ' (' + f.data + ')' : ''}.`;
+    }
+    return '';
+  }
+  function avisoNovaPessoa(p, np) {
+    if (np.relacao !== 'pai' && np.relacao !== 'mae') return '';
+    const sx = np.relacao === 'pai' ? 'M' : 'F';
+    const pa = (p.pa || []).find(i => (ARV.by(i) || {}).s === sx);
+    if (pa && p.ok_pais && p.ok_pais[String(pa)]) return `Bloqueado: a filiação de ${p.n} (${np.relacao === 'pai' ? 'pai' : 'mãe'}: ${ARV.nome(pa)}) está provada por ${String(p.ok_pais[String(pa)]).replace(/^[^:]+:\s*/, '')}.`;
+    return '';
+  }
+  const resumoC = c => {
+    if (c.op === 'nova_pessoa') { const n = c.nova_pessoa || {}; return `${REL[n.relacao] || n.relacao}: ${n.nome || ''}`; }
+    const f = c.facto || c.antes || {}; return [f.tipo, f.data, f.local, f.valor].filter(Boolean).join(' · ');
+  };
+  const estadoC = c => `<span class="pill cst-${esc(c.estado)}">${esc(ESTADO_C[c.estado] || c.estado)}</span>${c.razao ? ` <span class="muted">— ${esc(c.razao)}</span>` : c.estado === 'bloqueada_revisao' && c.aviso ? ` <span class="muted">— ${esc(c.aviso)}</span>` : ''}`;
+  function formFacto(box, p, f, op, feito) {
+    const tipos = TIPOS_F.includes(canon(f && f.tipo)) || !f ? TIPOS_F : [f.tipo, ...TIPOS_F];
+    box.innerHTML = `<div class="ged cform">
+      ${op === 'remover' ? `<div style="grid-column:1/-1">Pedir a remoção de <b>${esc(resumoC({ facto: f }))}</b>. Quem decide é o Decidor; nada se apaga sozinho.</div>` : `
+      <label>Tipo</label><select class="ct">${tipos.map(t => `<option${canon(f && f.tipo) === canon(t) ? ' selected' : ''}>${esc(t)}</option>`).join('')}<option value="">outro…</option></select>
+      <label class="ctol" hidden>Qual?</label><input class="cto" type="text" hidden>
+      <label>Data</label><input class="cd" type="text" placeholder="ex.: 12/03/1901, c. 1900" value="${esc(f && f.data || '')}">
+      <label>Local</label><input class="cl" type="text" placeholder="ex.: Loriga, Seia" value="${esc(f && f.local || '')}">
+      <label>Texto</label><input class="cv" type="text" placeholder="ex.: professor; nome; descrição" value="${esc(f && (f.valor || '') || '')}">`}
+      <label>Nota</label><input class="cn" type="text" placeholder="como sabe (opcional)">
+      <div class="muted" style="grid-column:1/-1">Fonte: o seu testemunho («Testemunho de ${esc(ARV.nome(ME.pessoa_id) || ME.nome || ME.email)}»). O que contradiga uma fonte oficial fica «bloqueada — enviada para revisão».</div>
+      <div class="caviso" style="grid-column:1/-1"></div>
+      <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-env="1">Enviar</button><button class="linkbtn" data-cx="1">cancelar</button><span class="msg muted"></span></div></div>`;
+    const $b = q => box.querySelector(q);
+    const ct = $b('.ct'); if (ct) ct.onchange = () => { const o = !ct.value; $b('.cto').hidden = !o; $b('.ctol').hidden = !o; };
+    const ler = () => op === 'remover' ? null : { tipo: ($b('.ct').value || $b('.cto').value || '').trim(), data: $b('.cd').value.trim(), local: $b('.cl').value.trim(), valor: $b('.cv').value.trim() };
+    const verAviso = () => { const fx = ler(); const a = avisoOficial(p, fx || {}, f && f.item_id, op); $b('.caviso').innerHTML = a ? `<div class="kv aviso">${esc(a)}</div>` : ''; return a; };
+    box.querySelectorAll('input,select').forEach(i => i.addEventListener('change', verAviso));
+    verAviso();
+    $b('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = ''; };
+    $b('[data-env]').onclick = async () => {
+      const fx = ler(); if (fx) { for (const k in fx) if (!fx[k]) delete fx[k]; if (!fx.tipo) { $b('.msg').textContent = 'Falta o tipo.'; return; } if (!fx.data && !fx.local && !fx.valor) { $b('.msg').textContent = 'Falta a data, o local ou o texto.'; return; } }
+      const aviso = verAviso();
+      if (aviso && !confirm(aviso + '\n\nA contribuição fica «bloqueada — enviada para revisão»: o oficial mantém-se e o Tiago decide. Enviar?')) return;
+      $b('.msg').textContent = 'A enviar…';
+      try {
+        await rpc('contribuir', { p_op: op, p_pessoa: String(p.id), p_item: f && f.item_id || null, p_facto: fx, p_antes: f ? { tipo: f.tipo, data: f.data, local: f.local, valor: f.valor, oficial: !!f.oficial } : null, p_nova: null, p_nota: $b('.cn').value.trim() || null, p_aviso: aviso || null });
+        await minhas(true); feito();
+      } catch (e) { $b('.msg').textContent = 'Erro: ' + (e.message || e); }
+    };
+  }
+  function formPessoa(box, p, feito) {
+    box.innerHTML = `<div class="ged cform">
+      <label>Relação com ${esc(p.n)}</label><select class="cr">${Object.entries(REL).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <label>Nome completo</label><input class="cnm" type="text">
+      <label>Sexo</label><select class="csx"><option value="">—</option><option value="M">masculino</option><option value="F">feminino</option></select>
+      <label>Nascimento</label><div class="cdl"><input class="cnd" type="text" placeholder="data"><input class="cnl" type="text" placeholder="local"></div>
+      <label>Óbito</label><div class="cdl"><input class="cod" type="text" placeholder="data (vazio se vivo)"><input class="col" type="text" placeholder="local"></div>
+      <label>Nota</label><input class="cn" type="text" placeholder="como sabe (opcional)">
+      <div class="muted" style="grid-column:1/-1">Fica por decidir pelo Decidor, com a fonte «Testemunho de ${esc(ARV.nome(ME.pessoa_id) || ME.email)}».</div>
+      <div class="caviso" style="grid-column:1/-1"></div>
+      <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-env="1">Enviar</button><button class="linkbtn" data-cx="1">cancelar</button><span class="msg muted"></span></div></div>`;
+    const $b = q => box.querySelector(q);
+    const ler = () => { const o = { relacao: $b('.cr').value, nome: $b('.cnm').value.trim(), sexo: $b('.csx').value || null,
+      nascimento: { data: $b('.cnd').value.trim() || null, local: $b('.cnl').value.trim() || null }, obito: { data: $b('.cod').value.trim() || null, local: $b('.col').value.trim() || null } };
+      if ($b('.cr').value === 'pai') o.sexo = 'M'; if ($b('.cr').value === 'mae') o.sexo = 'F'; return o; };
+    const verAviso = () => { const a = avisoNovaPessoa(p, ler()); $b('.caviso').innerHTML = a ? `<div class="kv aviso">${esc(a)}</div>` : ''; return a; };
+    box.querySelectorAll('input,select').forEach(i => i.addEventListener('change', verAviso));
+    $b('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = ''; };
+    $b('[data-env]').onclick = async () => {
+      const np = ler(); if (!np.nome) { $b('.msg').textContent = 'Falta o nome.'; return; }
+      const aviso = verAviso();
+      if (aviso && !confirm(aviso + '\n\nA contribuição fica «bloqueada — enviada para revisão». Enviar?')) return;
+      $b('.msg').textContent = 'A enviar…';
+      try { await rpc('contribuir', { p_op: 'nova_pessoa', p_pessoa: String(p.id), p_item: null, p_facto: null, p_antes: null, p_nova: np, p_nota: $b('.cn').value.trim() || null, p_aviso: aviso || null }); await minhas(true); feito(); }
+      catch (e) { $b('.msg').textContent = 'Erro: ' + (e.message || e); }
+    };
+  }
+  // na ficha: botões por facto, «Adicionar facto», «Acrescentar familiar» e as minhas contribuições sobre esta pessoa
+  async function contribFicha(main, p) {
+    const sec = main.querySelector('.contrib[data-pid]'); if (!sec || DEMO) return;
+    const ego = ME.papel === 'gestor' || String(p.id) === String(ME.pessoa_id);
+    const desenha = async () => {
+      const L = (await minhas()).filter(c => String(c.pessoa_id) === String(p.id));
+      sec.innerHTML = `<div class="gbtns"><button class="dbtn" data-add="1">+ Adicionar facto</button>${ego ? '<button class="dbtn" data-fam="1">+ Acrescentar familiar</button>' : ''}</div><div class="cbox" hidden></div>
+        <div class="muted">Pode acrescentar e corrigir factos sobre si e os seus familiares diretos; a fonte é o seu testemunho. As contribuições passam pelo Decidor antes de entrarem na árvore.</div>
+        ${L.length ? `<div class="kv"><b>As minhas contribuições sobre ${esc(p.n)}</b></div><div class="items">${L.map(c => `<div class="item"><div>${esc(OPS[c.op] || c.op)}: ${esc(resumoC(c))} <span class="muted">(${quando(c.created_at)})</span> ${estadoC(c)}</div></div>`).join('')}</div>` : ''}`;
+      const box = sec.querySelector('.cbox');
+      sec.querySelector('[data-add]').onclick = () => { box.hidden = false; formFacto(box, p, null, 'novo', desenha); box.scrollIntoView({ block: 'nearest' }); };
+      const fb = sec.querySelector('[data-fam]'); if (fb) fb.onclick = () => { box.hidden = false; formPessoa(box, p, desenha); box.scrollIntoView({ block: 'nearest' }); };
+      return box;
+    };
+    const box = await desenha();
+    const fs = [...(p.f || []), ...(p.fm || []).flatMap(m => m.f || [])];
+    main.querySelectorAll('.fact[data-iid]').forEach(el => {
+      const f = fs.find(x => x.item_id === el.dataset.iid); if (!f || el.querySelector('.cbtns')) return;
+      const d = document.createElement('div'); d.className = 'cbtns';
+      d.innerHTML = '<button class="linkbtn" data-e="1">editar</button> · <button class="linkbtn" data-r="1">pedir remoção</button>';
+      el.querySelector('.fd').appendChild(d);
+      const abre = op => { const b = sec.querySelector('.cbox'); b.hidden = false; formFacto(b, p, f, op, desenha); b.scrollIntoView({ block: 'center' }); };
+      d.querySelector('[data-e]').onclick = () => abre('editar');
+      d.querySelector('[data-r]').onclick = () => abre('remover');
+    });
+  }
+
   // ---------- página «Gestão» (só gestor; o servidor confirma em cada RPC — Tiago 13/12)
   const nome1 = id => String(ARV.nome(id) || '').replace(/^D\.\s+/, '').replace(/\(.*?\)/g, '').trim().split(/\s+/);
   const conjuge = id => { const p = ARV.by(id); return p && p.fm && p.fm[0] && p.fm[0].c ? String(p.fm[0].c) : null; };
@@ -219,8 +376,9 @@
   }
   async function gestao(main) {
     main.innerHTML = '<div class="empty">A carregar…</div>';
-    let G;
+    let G, C = [];
     try { G = await rpc('gestao_listar'); } catch (e) { main.innerHTML = `<div class="empty">Não foi possível ler a gestão (${esc(e.message || e)}).</div>`; return; }
+    try { C = (await rpc('gestao_contribuicoes')) || []; } catch (e) {}
     const base = location.origin + location.pathname;
     const urlDe = f => base + '?familia=' + f.url_token;
     const por = G.membros.filter(m => m.associacao === 'por_confirmar' || !m.pessoa_id);
@@ -252,6 +410,11 @@
             <div>Família: ${esc(m.familia || '—')} · Casal raiz: ${pessoaLink(m.casal_a)} × ${m.casal_b ? pessoaLink(m.casal_b) : '<span class="muted">—</span>'}${m.subst && (m.subst.casal_a || m.subst.casal_b) ? ' <span class="muted">(próprio)</span>' : ''}</div>
             <div>Nome da família: <b>${esc(m.familia_nome || '—')}</b>${m.subst && m.subst.familia_nome ? ' <span class="muted">(próprio)</span>' : ''} · Âncora: ${ancTxt(m.ancora, m.ancora_omissao)}</div></div>
           <div class="gbtns"><button class="linkbtn" data-ed="1">Editar</button>${m.papel === 'gestor' ? '' : ' · <button class="linkbtn" data-rm="1">Retirar acesso</button>'}<span class="msg muted"></span></div><div class="gpick" hidden></div></div>`).join('')}
+      </div></details>
+      <details class="sec"${C.some(c => c.estado === 'pendente' || c.estado === 'bloqueada_revisao') ? ' open' : ''}><summary><h3>Contribuições (${C.length})</h3></summary><div class="body gq">
+        ${C.map(c => `<div class="gi" data-cid="${esc(c.id)}"><div>${esc(OPS[c.op] || c.op)} sobre ${pessoaLink(c.pessoa_id)}: ${esc(resumoC(c))}${c.nota ? ` <span class="muted">(«${esc(c.nota)}»)</span>` : ''}</div>
+          <div class="muted">${esc(c.email)} · ${quando(c.created_at)}</div><div>${estadoC(c)}</div>
+          ${c.estado !== 'revertida' ? '<div class="gbtns"><button class="linkbtn" data-rev="1">reverter</button><span class="msg muted"></span></div>' : ''}</div>`).join('') || '<div class="muted">Ainda não há contribuições.</div>'}
       </div></details>
       ${G.pedidos.length ? `<details class="sec" open><summary><h3>Pedidos de acesso sem link (${G.pedidos.length})</h3></summary><div class="body gq">
         ${G.pedidos.map(p => `<div class="gi" data-id="${esc(p.id)}"><div><b>${esc(p.nome || '(sem nome)')}</b> <span class="muted">${esc(p.email)} · ${quando(p.created_at)}</span></div>
@@ -350,6 +513,10 @@
       row.querySelector('[data-fed]').onclick = () => editarFamilia(row.querySelector('.gpick'), f, row);
     });
     $('#fam-nova').onclick = () => editarFamilia($('#fam-nova-ed'), null);
+    main.querySelectorAll('.gi[data-cid]').forEach(row => {
+      const b = row.querySelector('[data-rev]'); if (!b) return;
+      b.onclick = async () => { const r = prompt('Reverter esta contribuição? Razão (opcional):', ''); if (r === null) return; try { await rpc('reverter_contribuicao', { p_id: row.dataset.cid, p_razao: r || null }); again(); } catch (e) { falha(row, e); } };
+    });
     main.querySelectorAll('.gi[data-id]').forEach(row => {
       const p = G.pedidos.find(x => String(x.id) === row.dataset.id), ok = row.querySelector('[data-a="ok"]');
       const pk = picker(row.querySelector('.gpick'), p.pessoa_id, id => { ok.disabled = !id; });
@@ -359,7 +526,7 @@
     window.APP.media(main);
   }
 
-  window.APP = { media, url, gestao };
+  window.APP = { media, url, gestao, podeContribuir, contribFicha };
 
   // ---------- avisar o gestor por email (função notify, pedido pendente)
   async function notificar() {

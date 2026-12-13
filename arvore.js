@@ -136,7 +136,7 @@ function fbox(f,sub){
   k.push(fxList(f));
   if(det.length)k.push(`<details><summary>Descrição, fontes e anotações</summary><div class="items">${det.join('')}</div></details>`);
   const lab=sub===undefined?f.tipo:sub;
-  return `<div class="fact${lab?'':' nt'}">${lab?`<div class="ft${f.ok_assento?' ok':''}"${f.ok_assento?` title="${esc('Confirmado por assento — '+f.ok_assento)}"`:''}>${esc(lab)}</div>`:''}<div class="fd">${k.join('')}</div><div>${pill(f.estado_mh)}</div></div>`;
+  return `<div class="fact${lab?'':' nt'}"${f.item_id?` data-iid="${esc(f.item_id)}"`:''}>${lab?`<div class="ft${f.ok_assento?' ok':''}"${f.ok_assento?` title="${esc('Confirmado por assento — '+f.ok_assento)}"`:''}>${esc(lab)}</div>`:''}<div class="fd">${k.join('')}</div><div>${pill(f.estado_mh)}</div></div>`;
 }
 function fgroups(fs){
   if(!fs.length)return '<span class="muted">Sem factos.</span>';
@@ -978,6 +978,7 @@ function show(p){
    <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
+  if(window.APP&&APP.podeContribuir&&APP.podeContribuir(p.id))H.push(sec('contrib','Contribuir',`<div class="contrib" data-pid="${esc(p.id)}"></div>`));   /* contribuições dos utilizadores (Tiago 13/12) */
   if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${escOrig(q.o)}</span></div></div>`).join('')}</div>`));
   if(p.nt.length)H.push(sec('notas',`Notas (${p.nt.length})`,`<div class="items">${p.nt.map(n=>`<div class="item">${pill(n.s)}<details><summary>${esc(n.k||'nota')} <span class="mono muted">${escOrig(n.o)}</span></summary><div class="box">${esc(n.t)}</div></details></div>`).join('')}</div>`));
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
@@ -1004,7 +1005,7 @@ function show(p){
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
   $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
-  bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));
+  bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));if(window.APP.contribFicha)window.APP.contribFicha($('#main'),p);
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
   $('#main').querySelectorAll('[data-arv]').forEach(b=>b.onclick=()=>{const q=BY[b.dataset.arv];if(q)CUR=q.id;location.hash='arvore'});   /* «Árvore» ao lado do ⚓: abre a árvore centrada nesta pessoa (artifact v320) */
   if(window.innerWidth<=820)$('#main').scrollIntoView({block:'start'});
