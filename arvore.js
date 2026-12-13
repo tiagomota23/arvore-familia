@@ -896,9 +896,11 @@ function linha(p,ln){
   for(let k=n-1;k>=0;k--){
     const q=BY[ln[k][0]];let lab;
     // Tiago 13/12: cada caixa diz o que a pessoa é em relação à caixa SEGUINTE, a caminho da âncora («pai de»); a âncora fecha a linha, sem relação
-    if(k===0)lab=n===1?`${esc(LB.nm)} (eu)`:'&nbsp;';
+    if(k===0)lab='';
     else{const t=LTYP[ln[k][1]],pair=LFWD[t]||['',''],rel=q?.s==='F'?pair[1]:q?.s==='M'?pair[0]:ln[k][1];
-      lab=`${k===n-1?'esta pessoa · ':''}${rel} de`}   // sem o nome: está na caixa seguinte (Tiago 13/12)
+      lab=`${rel} de`}   // sem o nome: está na caixa seguinte (Tiago 13/12)
+    // por cima só «esta pessoa» (1.ª caixa); a relação vem por baixo da caixa que descreve, antes da seta e da seguinte (Tiago 14/12)
+    const topo=k===n-1?(n===1?`${esc(LB.nm)} (eu)`:'esta pessoa'):'';
     let arr='';
     if(k<n-1){const e=k+1, can=['ir','sob','prim','tio','tioavo','sobneto'].includes(LTYP[ln[e][1]])&&expandLn(ln,e);
       // verde = ligação pai/mãe → filho confirmada por assento (a mesma regra das linhas da árvore: id do progenitor em filho.ok_pais) (Tiago 30/11)
@@ -907,7 +909,7 @@ function linha(p,ln){
       const tt=okl?'Confirmado por assento — '+okl:nobl?'Nobiliário publicado — '+nobl:'';
       arr=can?`<button class="arr arr-x${okl?' ok':nobl?' nob':''}" data-e="${e}" title="${esc((tt?tt+' · ':'')+'Mostrar o caminho completo desta ligação')}">→</button>`:`<span class="arr${okl?' ok':nobl?' nob':''}"${tt?` title="${esc(tt)}"`:' aria-hidden="true"'}>→</span>`}
     const anc=q&&q.id===ancA(),lk=q&&q.ok_assento?` lk-${q.ok_assento}`:q&&q.nob_ref?' lk-nob':'',lkt=q&&q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:q&&q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'';
-    steps.push(`<div class="step">${arr}<div><div class="rk sx-${esc(q?.s||'')}">${lab}</div>${q?`<button class="pl${anc?' lk-anc':''}${lk}" data-id="${esc(q.id)}"${lkt}><span title="${esc(q.n)}">${esc(nomeCurto(q))}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}</div></div>`);
+    steps.push(`<div class="step">${arr}<div>${topo?`<div class="rk sx-${esc(q?.s||'')}">${topo}</div>`:''}${q?`<button class="pl${anc?' lk-anc':''}${lk}" data-id="${esc(q.id)}"${lkt}><span title="${esc(q.n)}">${esc(nomeCurto(q))}</span><small>${q.nb?'n. '+esc(q.nb):'n. ?'}${q.nm?' · † '+esc(q.nm):''}</small></button>`:''}${lab?`<div class="rk sx-${esc(q?.s||'')}">${lab}</div>`:''}</div></div>`);
   }
   const ab=ln.some((x,e)=>e>0&&['ir','sob','prim','tio','tioavo','sobneto'].includes(LTYP[x[1]])&&expandLn(ln,e));
   return `<div class="muted">${n-1} passo(s) até ${esc(LB.nm)} · ${esc(LB.pr)}${ab?' · as setas sublinhadas abrem a ligação':''}${ln!==LB.ln?' · <button class="linkbtn" data-reset="1">voltar à linha curta</button>':''}</div><div class="linha">${steps.join('')}</div>`;
