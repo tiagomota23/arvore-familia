@@ -417,6 +417,11 @@
     const dia = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), dd = (dia(h) - dia(t)) / 864e5;
     return dd === 0 ? 'hoje ' + hh : dd === 1 ? 'ontem ' + hh : t.toLocaleDateString('pt-PT');
   }
+  // Gestão: famílias, grupos e utilizadores recolhíveis, fechados por omissão (Tiago 14/12); o que o gestor abre fica aberto ao redesenhar
+  const G_ABERTAS = new Set();
+  const aberta = k => G_ABERTAS.has(k) ? ' open' : '';
+  const resumoFam = (L, np) => { const n = L.length, pc = L.filter(m => m.papel !== 'gestor' && (m.associacao === 'por_confirmar' || !m.pessoa_id)).length;
+    return `· ${n} utilizador${n === 1 ? '' : 'es'} · ${pc} por confirmar${np.length ? ` · ${np.length} pedido${np.length === 1 ? '' : 's'}` : ''}`; };
   async function gestao(main) {
     main.innerHTML = '<div class="empty">A carregar…</div>';
     let G, C = [];
@@ -473,9 +478,15 @@
       ${por.length ? `<details class="sec" open><summary><h3>Associações por confirmar (${por.length})</h3></summary><div class="body gq">
         ${por.map(m => `<div class="gi"><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.familia || 'sem família')}</span> · escolheu ${m.pessoa_id ? esc(ARV.nome(m.pessoa_id)) + ' (' + esc(m._rel) + ')' : '<span class="muted">ainda ninguém</span>'} · <button class="linkbtn" data-ir="${esc(m.email)}">ver</button></div>`).join('')}
       </div></details>` : ''}
-      <details class="sec" open><summary><h3>Famílias e utilizadores (${G.familias.length} · ${G.membros.length})</h3></summary><div class="body gq">
-        ${grupos.map(g => `<div class="fam">${g.f ? cabecalho(g.f) : '<div class="famh"><h3>Sem família</h3></div>'}<div class="ulist">${g.f ? G.pedidos.filter(p => p.familia_id === g.f.id).map(pedidoCartao).join('') : ''}${g.L.map(cartao).join('') || '<div class="muted">Ainda sem utilizadores.</div>'}</div></div>`).join('')}
+      <details class="sec gk" data-gk="familias"${aberta('familias')}><summary><h3>Famílias (${G.familias.length})</h3></summary><div class="body gq">
+        ${G.familias.map(f => { const L = grupos.find(g => g.f === f).L, np = G.pedidos.filter(p => p.familia_id === f.id);
+          return `<details class="sec gk fam" data-gk="f:${esc(f.id)}"${aberta('f:' + f.id)}><summary><h3>${esc(f.nome)}</h3> <span class="muted">${resumoFam(L, np)}</span></summary><div class="body">${cabecalho(f)}${np.length ? `<div class="ulist">${np.map(pedidoCartao).join('')}</div>` : ''}</div></details>`; }).join('')}
         <div class="gbtns"><button class="linkbtn" id="fam-nova">+ nova família</button></div><div id="fam-nova-ed" class="gi" hidden></div>
+      </div></details>
+      <details class="sec gk" data-gk="utilizadores"${aberta('utilizadores')}><summary><h3>Utilizadores (${G.membros.length})</h3></summary><div class="body gq">
+        ${grupos.map(g => { const k = 'u:' + (g.f ? g.f.id : 'sem');
+          return `<details class="sec gk fam" data-gk="${esc(k)}"${aberta(k)}><summary><h3>${g.f ? esc(g.f.nome) : 'Sem família'}</h3> <span class="muted">${resumoFam(g.L, [])}</span></summary><div class="body ulist">${g.L.map(m => `<details class="sec gk usr" data-gk="m:${esc(m.email)}"${aberta('m:' + m.email)}><summary><h3>${esc(m.nome || m.email)}</h3> <span class="muted">· ${m.pessoa_id ? esc(m._rel || 'sem relação') : 'sem pessoa'}${porConf(m) ? ' (por confirmar)' : ''} · ${ultimoTxt(m.ultimo)}</span></summary><div class="body">${cartao(m)}</div></details>`).join('') || '<div class="muted">Ainda sem utilizadores.</div>'}</div></details>`; }).join('')}
+      </div></details>
       </div></details>
       <details class="sec" id="g-contrib"${C.some(c => c.estado === 'pendente' || c.estado === 'bloqueada_revisao') ? ' open' : ''}><summary><h3>Contribuições (${C.length})</h3></summary><div class="body gq">
         <div class="cfiltro muted" hidden></div>
@@ -529,7 +540,8 @@
       fl.querySelector('button').onclick = () => { sec.querySelectorAll('.gi[data-cid]').forEach(r => { r.hidden = false; }); fl.hidden = true; };
       sec.scrollIntoView({ block: 'start' });
     });
-    main.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { const r = main.querySelector(`.ucard[data-email="${CSS.escape(b.dataset.ir)}"]`); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1500); } });
+    main.querySelectorAll('details.gk').forEach(d => d.addEventListener('toggle', () => { if (d.open) G_ABERTAS.add(d.dataset.gk); else G_ABERTAS.delete(d.dataset.gk); }));
+    main.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { const r = main.querySelector(`.ucard[data-email="${CSS.escape(b.dataset.ir)}"]`); for (let d = r && r.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1500); } });
     // famílias: tocar no nome, na âncora ou no cônjuge
     const familia = async (row, id, p) => { busy(row, 'A guardar…'); try { await rpc('gestao_familia', { p_id: id, p }); again(); } catch (e) { falha(row, e); } };
     // depois de escolher a âncora: casal (cônjuge mais recente, com troca) e nome proposto

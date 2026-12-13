@@ -69,3 +69,8 @@ body.vgestao .wrap{grid-template-columns:minmax(0,1fr)!important}
 .entr{justify-content:center;gap:10px;margin:12px 0}
 .ucard.pedido{border-left-color:var(--accent)}
 .eslug{min-width:12em}
+/* Gestão recolhível (14/12) */
+details.gk > summary h3{display:inline}
+details.gk.fam{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--panel)}
+details.gk.usr{border-top:1px solid var(--line);padding:6px 0}
+details.gk.usr > .body{margin-top:4px}
