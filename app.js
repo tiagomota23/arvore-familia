@@ -400,6 +400,7 @@
     try { G = await rpc('gestao_listar'); } catch (e) { main.innerHTML = `<div class="empty">Não foi possível ler a gestão (${esc(e.message || e)}).</div>`; return; }
     try { C = (await rpc('gestao_contribuicoes')) || []; } catch (e) {}
     const base = location.origin + location.pathname;
+    const urlDe = f => base + '?familia=' + f.url_token;
     const porConf = m => m.papel !== 'gestor' && (m.associacao === 'por_confirmar' || !m.pessoa_id);
     const por = G.membros.filter(porConf);
     const tap = (k, id, txt) => `<button type="button" class="tap" data-${k}="${esc(id || '')}">${txt}</button>`;
@@ -434,13 +435,16 @@
         <div>Âncora: ${tap('fanc', f.ancora, pnome(f.ancora))}${f.casal_b ? ` × ${tap('fcj', f.casal_b, pnome(f.casal_b))}` : cjs.length ? ` <span class="muted">× ${tap('fcj', '', 'sem cônjuge no casal — escolher…')}</span>` : ''}
           ${cjs.length > 1 ? '<span class="muted"> (vários casamentos: toque no cônjuge para trocar)</span>' : ''}</div>
         <div class="kv"><b>Link:</b> ${f.tem_url ? (f.url_ativo ? `ativo${f.url_em ? ' desde ' + quando(f.url_em) : ''}` : '<span class="muted">desativado</span>') : '<span class="muted">ainda não gerado</span>'}
-          <span class="muted">(mostra-se só ao gerar)</span> · <button class="linkbtn" data-url="1">${f.tem_url ? 'gerar link novo' : 'gerar link'}</button>${f.url_ativo ? ' · <button class="linkbtn" data-off="1">desativar</button>' : ''}<div class="urlout"></div></div>
-        <div class="kv"><b>Código:</b> ${f.tem_codigo ? `definido${f.codigo_em ? ' a ' + quando(f.codigo_em) : ''}` : '<span class="muted">ainda não gerado</span>'} <span class="muted">(mostra-se só ao gerar)</span> · <button class="linkbtn" data-cod="1">${f.tem_codigo ? 'gerar código novo' : 'gerar código'}</button><div class="codout"></div></div>
+          ${f.url_token ? `<div class="invout"><input readonly value="${esc(urlDe(f))}"> <button class="linkbtn" data-cpu="1">copiar link</button></div>` : f.tem_url ? '<div class="muted">Guardado só em hash: gerar de novo para poder ver (o atual deixa de servir).</div>' : ''}
+          <div class="gbtns"><button class="linkbtn" data-url="1">${f.tem_url ? 'gerar link novo' : 'gerar link'}</button>${f.url_ativo ? ' · <button class="linkbtn" data-off="1">desativar</button>' : ''}</div></div>
+        <div class="kv"><b>Código:</b> ${f.tem_codigo ? `definido${f.codigo_em ? ' a ' + quando(f.codigo_em) : ''}` : '<span class="muted">ainda não gerado</span>'}
+          ${f.codigo ? `<div class="invout codigo"><input readonly value="${esc(f.codigo)}"> <button class="linkbtn" data-cpc="1">copiar código</button></div>` : f.tem_codigo ? '<div class="muted">Guardado só em hash: gerar de novo para poder ver (o atual deixa de servir).</div>' : ''}
+          <div class="gbtns"><button class="linkbtn" data-cod="1">${f.tem_codigo ? 'gerar código novo' : 'gerar código'}</button></div></div>
         ${f.pelo_url.length ? `<div class="muted">Entraram pelo link atual: ${f.pelo_url.map(x => esc(x.nome || x.email)).join(' · ')}</div>` : ''}
         <div class="msg muted"></div><div class="gpick" hidden></div></div>`;
     };
     main.innerHTML = `
-      <div class="sec"><h2>Gestão</h2><div class="muted">Só o gestor vê e muda isto; o servidor confirma cada pedido. Cada família tem uma <b>âncora</b> (com o cônjuge, o casal raiz) e um nome (o título da árvore); os utilizadores herdam-nos. Toque num nome para o mudar. O link e o código mostram-se uma só vez, ao gerá-los; mande-os em mensagens separadas. 5 códigos errados bloqueiam a conta e o IP durante 1 hora.</div></div>
+      <div class="sec"><h2>Gestão</h2><div class="muted">Só o gestor vê e muda isto; o servidor confirma cada pedido. Cada família tem uma <b>âncora</b> (com o cônjuge, o casal raiz) e um nome (o título da árvore); os utilizadores herdam-nos. Toque num nome para o mudar. O link e o código ficam aqui sempre à vista (só para o gestor); mande-os em mensagens separadas. 5 códigos errados bloqueiam a conta e o IP durante 1 hora.</div></div>
       ${por.length ? `<details class="sec" open><summary><h3>Associações por confirmar (${por.length})</h3></summary><div class="body gq">
         ${por.map(m => `<div class="gi"><b>${esc(m.nome || m.email)}</b> <span class="muted">${esc(m.familia || 'sem família')}</span> · escolheu ${m.pessoa_id ? esc(ARV.nome(m.pessoa_id)) + ' (' + esc(m._rel) + ')' : '<span class="muted">ainda ninguém</span>'} · <button class="linkbtn" data-ir="${esc(m.email)}">ver</button></div>`).join('')}
       </div></details>` : ''}
@@ -532,19 +536,11 @@
         box.querySelector('[data-cx]').onclick = () => fecha(box);
         box.querySelector('[data-sv]').onclick = () => familia(row, f.id, { casal_b: box.querySelector('.ecj').value });
       };
-      row.querySelector('[data-url]').onclick = async () => {
-        if (f.tem_url && !confirm('Gerar um link novo? O link atual deixa de servir.')) return;
-        try { const t = await rpc('familia_url', { p_id: f.id }); const u = base + '?familia=' + t;
-          row.querySelector('.urlout').innerHTML = `<div class="invout"><span>Link (mostrado só agora):</span> <input readonly value="${esc(u)}"> <button class="linkbtn">copiar o link</button></div>`;
-          row.querySelector('.urlout button').onclick = () => copiar(u, 'Link'); } catch (e) { falha(row, e); }
-      };
+      const cpu = row.querySelector('[data-cpu]'); if (cpu) cpu.onclick = () => copiar(urlDe(f), 'Link');
+      const cpc = row.querySelector('[data-cpc]'); if (cpc) cpc.onclick = () => copiar(f.codigo, 'Código');
+      row.querySelector('[data-url]').onclick = async () => { if (f.tem_url && !confirm('Gerar um link novo? O link atual deixa de servir.')) return; try { await rpc('familia_url', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
       const off = row.querySelector('[data-off]'); if (off) off.onclick = async () => { if (!confirm('Desativar o link? Ninguém mais entra por ele (quem já entrou continua).')) return; try { await rpc('familia_desativar', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
-      row.querySelector('[data-cod]').onclick = async () => {
-        if (f.tem_codigo && !confirm('Gerar um código novo? O código atual deixa de servir.')) return;
-        try { const c = await rpc('familia_codigo', { p_id: f.id });
-          row.querySelector('.codout').innerHTML = `<div class="invout codigo"><span>Código (mostrado só agora):</span> <input readonly value="${esc(c)}"> <button class="linkbtn">copiar o código</button></div>`;
-          row.querySelector('.codout button').onclick = () => copiar(c, 'Código'); } catch (e) { falha(row, e); }
-      };
+      row.querySelector('[data-cod]').onclick = async () => { if (f.tem_codigo && !confirm('Gerar um código novo? O código atual deixa de servir.')) return; try { await rpc('familia_codigo', { p_id: f.id }); again(); } catch (e) { falha(row, e); } };
     });
     $('#fam-nova').onclick = () => { const ed = $('#fam-nova-ed'); ed.hidden = false; ed.innerHTML = '<div class="gpick"></div>';
       escolhePessoa(ed, 'Âncora da nova família', (id, box) => casalENome(box, id, null, ed)); };
