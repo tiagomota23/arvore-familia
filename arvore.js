@@ -989,7 +989,7 @@ function show(p){
   H.push(sec('linha','Linha de parentesco',linha(p)));
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
   H.push(sec('familia','Família',`<div class="rels">
-   <div><h3>Pais</h3>${p.pa.map(i=>plk(i,'',ligPa(p.id,i))).join('')||'<span class="muted">—</span>'}</div>
+   <div><h3>Pais</h3>${p.pa.map(i=>plk(i,'',ligPa(p.id,i))).join('')||'<span class="muted">—</span>'}${provaPais(p)}</div>
    <div><h3>Cônjuges</h3>${fam||'<span class="muted">—</span>'}</div>
    <div><h3>Filhos (${p.fl.length})</h3>${p.fl.map(i=>plk(i,'',ligPa(i,p.id))).join('')||'<span class="muted">—</span>'}</div>
    <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
@@ -1042,6 +1042,61 @@ function outrasFontes(p){
   const lk=(p.lk||[]).filter(l=>!ja(l.u)&&!src.some(x=>x.includes(l.u)));
   const n=src.length+loc.length+lk.length;if(!n)return '';
   return sec('outras',`Outras fontes (${n})`,`${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}`,true);
+}
+// ---- prova da filiação, junto dos pais (Tiago 13/12): o assento/documento que os nomeia; sem prova → «filiação sem fonte», a cinzento e sem ligação (§31)
+const RE_FILH=/filh[oa]s?\b[^;»]{0,170}/i;
+const trechoFilh=t=>{const m=RE_FILH.exec(t||'');if(!m)return '';let x=m[0].split(/\.\s+(?=[A-ZÀ-Ú«])/)[0];if(x.length>=170)x=x.replace(/\s\S*$/,'');return x.trim()};
+function provaDe(p,pa){
+  const dir=p.prova_pais&&p.prova_pais[String(pa)];   /* campo próprio do build, quando existir */
+  const ref=(p.ok_pais||{})[String(pa)];
+  const factos=[...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])];
+  let best=null;const cand=[];
+  if(dir)best={x:dir,e:null,sc:99};
+  else if(ref){
+    for(const f of factos){
+      const doRef=!!f.ok_assento&&ref.startsWith(f.tipo+': '+f.ok_assento);
+      if(!doRef&&!/^(Batizado|Batismo|Nascimento)$/.test(f.tipo))continue;
+      for(const x of f.fx||[]){
+        if(!/^(assento|documento oficial)$/.test(x.tipo)||naoFonte(x))continue;
+        const e=x.ig!=null&&p.ig?p.ig[x.ig]:null,img=x.img||(e&&e.f),tr=(e&&e.trans)||'';
+        if(e&&/—\s*(pai|m[ãa]e|av[ôó]|bisav[ôó]|padrinho|madrinha|testemunha|irm[ãa]o?|ti[oa]|sogr[oa]|declarante)\b/i.test(String(e.w||'')))continue;   /* assento de terceiro */
+        if(!img&&!x.excerto)continue;
+        const sc=(doRef?8:0)+(RE_FILH.test(x.excerto||'')?4:0)+(RE_FILH.test(tr)?2:0)+(img?1:0)+(okBox(x.box||(e&&e.box))?1:0);
+        cand.push({x,img});if(!best||sc>best.sc)best={x,e,sc};
+      }
+    }
+  }
+  if(best){
+    const x=best.x,e=best.e||(x.ig!=null&&p.ig?p.ig[x.ig]:null),tr=x.trans||(e&&e.trans)||'',m=trechoFilh(tr),tem=RE_FILH.test(x.excerto||'');
+    /* título da mesma imagem que não aponte para outra (ex.: título m0409 numa imagem m0010) */
+    const img=x.img||(e&&e.f),bate=z=>{const n=String(z.titulo||'').match(/m\d{4}/g);return !n||n.includes((String(img).match(/m\d{4}/)||[])[0])};
+    const t=bate(x)?x:((cand.find(c=>c.img===img&&bate(c.x))||{}).x||{titulo:String(img||'')});
+    return {nivel:x.tipo||'assento',titulo:String(t.titulo||'').replace(/\.jpg$/i,''),ref:t.ref&&t.ref!==t.titulo&&t.ref!=='texto'?t.ref:'',link:x.link,img:x.img||(e&&e.f),box:x.box||(e&&e.box),boxes:x.boxes,
+      excerto:dir||tem||!m?x.excerto:m,trecho:dir?x.trecho:(tem?x.trecho:!!m),trans:tr,e};
+  }
+  if(ref){const t=ref.replace(/\s*\(sem verificação de nome\)$/,'').replace(/^[^:]+:\s*/,'');
+    return {nivel:/^Documento de identificação/.test(ref)?'documento oficial':'assento',titulo:/^Documento de identificação/.test(ref)?ref:(t==='texto'?ref.split(':')[0]+' (assento)':t)}}
+  const d=(p.dc||[]).find(d=>d.campo==='Pais (confirmação)'&&d.decisao==='aprovado'&&!d.substituida_por&&!d.anulada_por&&!/GEDCOM|dedu/i.test(String(d.valor_novo))&&(!/\(\d{7}\)/.test(d.valor_novo)||String(d.valor_novo).includes(String(pa))));
+  if(d)return {nivel:'documento',titulo:semDec(d.valor_novo).replace(/\s*\(\d{7}\)/g,'')};
+  const nob=(p.nob_pais||{})[String(pa)];
+  if(nob)return {nivel:'nobiliário',titulo:nob};
+  return null;
+}
+function provaPais(p){
+  if(!p.pa||!p.pa.length)return '';
+  const G=new Map(),sem=[];
+  for(const pa of p.pa){const r=provaDe(p,pa);if(!r){sem.push(pa);continue}
+    const k=[r.nivel,r.titulo,r.img,r.excerto].join('|');if(!G.has(k))G.set(k,{r,q:[]});G.get(k).q.push(pa)}
+  const nome=i=>{const q=BY[i];return q?(q.s==='F'?'mãe':q.s==='M'?'pai':'')+' — '+nomeCurto(q):String(i)};
+  const quem=L=>p.pa.length>1&&L.length<p.pa.length?`<div class="muted">${L.map(i=>esc(nome(i))).join(' · ')}</div>`:'';
+  const blocos=[...G.values()].map(({r,q})=>{
+    const bold=t=>r.e&&r.e.neg?boldNeg('\n'+t,r.e.neg,r.e.nx).replace(/^\n/,''):boldPessoa(t,p,true,''),cap=r.titulo+(r.ref?' · '+r.ref:'');
+    let img=r.img,aviso='';if(img&&r.e&&r.e.noimg){aviso='<div class="muted">Imagem não publicada (sem autorização do arquivo).</div>';img=null}
+    const zona=okBox(r.box)||okBoxes(r.boxes).length;
+    const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
+    return `<div class="fxi fx-${esc(r.nivel.replace(/\s+/g,'-'))}">${quem(q)}<span class="fxt">${esc(r.nivel)}</span>${r.link?ligar(r.link,r.titulo||r.link):comLigas(r.titulo)}${r.ref?` <span class="mono muted">${esc(r.ref)}</span>`:''}${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box:r.box,boxes:r.boxes,cap,excerto:r.excerto,trecho:r.trecho,trans:r.trans||undefined,bold})}</div>`}).join('');
+  const semH=sem.length?`<div>${quem(sem)}<span class="pill semf">filiação sem fonte</span></div>`:'';
+  return `<div class="fxl provapais">${blocos?'<div class="kv"><b>Prova da filiação</b></div>':''}${blocos}${semH}</div>`;
 }
 // ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
 let FXP=null;

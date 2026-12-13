@@ -35,7 +35,7 @@ def familia(d):
     for p in d['pessoas']:
         if p['id'] not in vivos:
             continue
-        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'wc', 'ok_assento', 'ok_ref', 'ok_pais', 'nob_ref', 'nob_pais')}
+        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'wc', 'ok_assento', 'ok_ref', 'ok_pais', 'prova_pais', 'nob_ref', 'nob_pais')}
         q['cf'] = [{k: c.get(k) for k in ('f', 'p', 'a', 'b', 'g')} for c in p.get('cf') or []]   # «Confirmado por N assentos» (Arquiteto 26/11)
         q.update(e='', o='', cnt={}, cr={}, cri=[], q=[], ex=[], h=[], ni=[], fi=[], gd=[], ge='', im=[], del_=None, sl=0, nc=p.get('nc', False), cd=False, pc=False)
         q['del'] = q.pop('del_')
@@ -52,7 +52,8 @@ def familia(d):
         # só as decisões que mudam o que se mostra: «notável» e prefixo do nome (aprovadas)
         q['dc'] = [{'campo': x.get('campo'), 'decisao': 'aprovado', 'valor_novo': x.get('valor_novo'), 'estado_mh': 'no_mh'}
                    for x in p.get('dc') or [] if x.get('decisao') == 'aprovado' and x.get('estado_mh') != 'substituida'
-                   and re.match(r'(?i)^\s*(not[aá]vel|prefixo)', str(x.get('campo') or ''))]
+                   and not x.get('substituida_por') and not x.get('anulada_por')
+                   and re.match(r'(?i)^\s*(not[aá]vel|prefixo|pais \(confirma)', str(x.get('campo') or ''))]   # + «Pais (confirmação)» para a prova da filiação (13/12)
         q['nt'] = [{'k': x.get('k'), 't': x.get('t')} for x in p.get('nt') or [] if x.get('s') not in FACTO_FORA]
         # D0663: imagens do AUC sem autorização — «noimg» + «cit». Até o arvore.js saber mostrar a transcrição sem imagem, ficam de fora (MOSTRA_SEM_IMG).
         q['ig'] = [{k: x[k] for k in ('f', 'what', 'titulo', 'trans', 'box', 'boxes', 'fact', 'facto', 'excerto', 'trecho', 'neg', 'nx', 'noimg', 'cit', 'papel', 'auto') if k in x} for x in p.get('ig') or []
