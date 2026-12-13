@@ -73,12 +73,73 @@ async function onPedido(req: Request) {
   return json({ sent: true });
 }
 
+// email por contribuição (Tiago 14/12): acrescentar/corrigir facto, pedir remoção, acrescentar familiar. Agrupa as de uma
+// pessoa até ficar 10 min sem contribuir (no máximo 30 min); nunca as do gestor. Chamado pelo pg_cron (tipo contrib_lote).
+const OPS: Record<string, string> = { novo: 'acrescentar facto', editar: 'corrigir facto', remover: 'pedir a remoção', nova_pessoa: 'acrescentar familiar' };
+type Contrib = { id: string; email: string; autor_pessoa?: string; pessoa_id?: string; op: string; facto?: Record<string, unknown> | null;
+  antes?: Record<string, unknown> | null; nova_pessoa?: Record<string, any> | null; nota?: string | null; aviso?: string | null; estado: string; created_at: string };
+const fFacto = (f?: Record<string, unknown> | null) => f ? ['tipo', 'data', 'local', 'valor', 'desc'].map(k => f[k]).filter(Boolean).join(' · ') : '';
+const fNova = (n?: Record<string, any> | null) => n ? `${n.relacao || 'familiar'}: ${n.nome || '?'}${n.nascimento?.data || n.nascimento?.local ? `, n. ${[n.nascimento.data, n.nascimento.local].filter(Boolean).join(', ')}` : ''}${n.obito?.data || n.obito?.local ? `, † ${[n.obito.data, n.obito.local].filter(Boolean).join(', ')}` : ''}` : '';
+async function nomes(ids: string[]) {
+  const L = [...new Set(ids.filter(Boolean))]; if (!L.length) return {} as Record<string, string>;
+  const R = await rest(`arvore_rel?pessoa_id=in.(${L.map(encodeURIComponent).join(',')})&select=pessoa_id,nome`);
+  return Object.fromEntries(R.map((r: { pessoa_id: string; nome: string }) => [r.pessoa_id, r.nome])) as Record<string, string>;
+}
+async function montarContrib(L: Contrib[], autor: { nome?: string; familia_id?: string } = {}) {
+  const N = await nomes(L.flatMap(c => [c.pessoa_id || '', c.autor_pessoa || '']));
+  let slug = '';
+  if (autor.familia_id) { const [f] = await rest(`familias?id=eq.${autor.familia_id}&select=slug`); slug = f?.slug || ''; }
+  const base = APP ? APP.replace(/[?#].*$/, '').replace(/\/?$/, '/') + slug : '';
+  const quem = autor.nome || L[0].email;
+  const pes = [...new Set(L.map(c => N[c.pessoa_id || ''] || c.pessoa_id || '?'))];
+  const subject = `Árvore: ${quem} contribuiu — ${pes[0]}${pes.length > 1 ? ` e mais ${pes.length - 1}` : L.length > 1 ? ` (${L.length} contribuições)` : ''}`;
+  const linha = (k: string, v: string) => v ? `<tr><td style="color:#5d6b65;padding:2px 10px 2px 0;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:2px 0">${v}</td></tr>` : '';
+  const blocos = L.map(c => {
+    const proposto = c.op === 'nova_pessoa' ? fNova(c.nova_pessoa) : c.op === 'remover' ? '(remover)' : fFacto(c.facto);
+    const estado = c.estado === 'bloqueada_revisao' ? `<b style="color:#a15c00">bloqueada — revisão</b>${c.aviso ? ': ' + esc(c.aviso) : ''}` : c.estado === 'pendente' ? 'aceite para revisão' : esc(c.estado);
+    const link = base ? `${base}#gestao-c-${c.id}` : '';
+    return `<div style="border-top:1px solid #d8dfdb;padding:10px 0"><table style="font-size:14px;border-collapse:collapse">
+      ${linha('Sobre', `<b>${esc(N[c.pessoa_id || ''] || c.pessoa_id || '?')}</b>`)}${linha('Operação', esc(OPS[c.op] || c.op))}
+      ${linha('Proposto', esc(proposto))}${linha('Atual', esc(fFacto(c.antes)))}${linha('Nota', esc(c.nota || ''))}${linha('Estado', estado)}
+      ${linha('', link ? `<a href="${link}" style="color:#23614a">Ver na Gestão</a>` : '')}</table></div>`;
+  }).join('');
+  const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #d8dfdb;border-radius:12px;overflow:hidden">
+    <div style="background:#23614a;color:#fff;padding:16px 22px;font-size:20px">Árvore da Família</div>
+    <div style="padding:18px 22px;color:#1d2622;font-size:15px;line-height:1.5"><h2 style="margin:0 0 10px;font-size:18px;color:#23614a">${L.length === 1 ? 'Nova contribuição' : L.length + ' contribuições'}</h2>
+    <p style="margin:0 0 6px"><b>${esc(quem)}</b> · ${esc(L[0].email)}<br>Pessoa associada: ${esc(N[L[0].autor_pessoa || ''] || L[0].autor_pessoa || 'nenhuma')}</p>${blocos}
+    <p style="color:#5d6b65;font-size:13px">As contribuições são revistas antes de entrar na árvore.</p></div></div>`;
+  return { subject, html };
+}
+async function contribLote() {
+  const L: Contrib[] = await rest('contribuicoes?notificado_em=is.null&select=*&order=created_at');
+  if (!L.length) return json({ nada: true });
+  const gestores = (await rest('membros?papel=eq.gestor&select=email')).map((x: { email: string }) => x.email);
+  const doGestor = L.filter(c => gestores.includes(c.email));
+  if (doGestor.length) await rest(`contribuicoes?id=in.(${doGestor.map(c => c.id).join(',')})`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ notificado_em: new Date().toISOString() }) });
+  const por: Record<string, Contrib[]> = {};
+  for (const c of L) if (!gestores.includes(c.email)) (por[c.email] ||= []).push(c);
+  const agora = Date.now(), res: unknown[] = [];
+  for (const [email, G] of Object.entries(por)) {
+    const ultima = Date.parse(G[G.length - 1].created_at), primeira = Date.parse(G[0].created_at);
+    if (agora - ultima < 10 * 60e3 && agora - primeira < 30 * 60e3) { res.push({ email: '…', espera: true }); continue; }
+    const marc: Contrib[] = await rest(`contribuicoes?id=in.(${G.map(c => c.id).join(',')})&notificado_em=is.null`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ notificado_em: new Date().toISOString() }) });
+    if (!marc.length) continue;
+    const [m] = await rest(`membros?email=eq.${encodeURIComponent(email)}&select=nome,familia_id`);
+    const { subject, html } = await montarContrib(marc.sort((x, y) => x.created_at.localeCompare(y.created_at)), m || {});
+    const r = await enviar(subject, html);
+    if (!r.ok) await rest(`contribuicoes?id=in.(${marc.map(c => c.id).join(',')})`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ notificado_em: null }) });
+    res.push({ n: marc.length, ok: r.ok });
+  }
+  return json({ res });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   let b: { type?: string } = {};
   try { b = await req.json(); } catch (_) { /* sem corpo */ }
   try {
     if (b.type === 'pedido') return await onPedido(req);
+    if (b.type === 'contrib_lote') return await contribLote();
     // teste do envio, só com a chave service_role (tools/ ou o Tiago): devolve a resposta do Resend
     // teste do envio, só com a chave service_role: o email real de «à espera de validação», com o assunto «[TESTE] …»
     if (b.type === 'teste') {
@@ -86,6 +147,16 @@ Deno.serve(async (req) => {
       const chk = await fetch(`${SB}/rest/v1/membros?select=email&limit=1`, { headers: { apikey: auth.replace(/^Bearer /, ''), Authorization: auth } });
       if (!chk.ok) return json({ error: 'só service_role' }, 403);  // só a chave de serviço lê membros diretamente
       const [f] = await rest('familias?select=id&order=created_at&limit=1');
+      if ((b as { qual?: string }).qual === 'contrib') {   // um exemplo de cada tipo, num só email agrupado
+        const t = new Date().toISOString(), ex = { email: 'exemplo.teste@gmail.com', autor_pessoa: '1000010', created_at: t };
+        const L: Contrib[] = [
+          { ...ex, id: 'teste-1', pessoa_id: '1000010', op: 'novo', facto: { tipo: 'Profissão', data: '2024', valor: 'estudante' }, estado: 'pendente', nota: 'exemplo' },
+          { ...ex, id: 'teste-2', pessoa_id: '1000003', op: 'editar', facto: { tipo: 'Nascimento', data: '03/04/1975', local: 'Lisboa' }, antes: { tipo: 'Nascimento', data: '02/04/1975', local: 'Lisboa' }, estado: 'bloqueada_revisao', aviso: 'Há fonte oficial para este facto: Nascimento 02/04/1975' },
+          { ...ex, id: 'teste-3', pessoa_id: '1000003', op: 'remover', antes: { tipo: 'Residência', data: '1999', local: 'Porto' }, estado: 'pendente' },
+          { ...ex, id: 'teste-4', pessoa_id: '1000010', op: 'nova_pessoa', nova_pessoa: { relacao: 'filho', nome: 'Exemplo Teste Mota', nascimento: { data: '2025', local: 'Lisboa' } }, estado: 'pendente' }];
+        const { subject, html } = await montarContrib(L, { nome: 'Utilizador de teste', familia_id: f?.id });
+        return json(await enviar('[TESTE] ' + subject, html));
+      }
       const { subject, html } = await montar({ email: 'exemplo.teste@gmail.com', nome: 'Utilizador de teste', familia_id: f?.id, pessoa_nome: 'Pessoa de exemplo (teste)' });
       const r = await enviar('[TESTE] ' + subject, html);
       return json({ ...r, chave: { comprimento: (RESEND || '').length, re_: (RESEND || '').startsWith('re_') } });

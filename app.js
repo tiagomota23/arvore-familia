@@ -20,6 +20,9 @@
   // O slug guarda-se no dispositivo até a pessoa entrar. Links antigos com token (?familia=TOKEN) redirecionam para o URL da família.
   // Os convites antigos de uso único (?convite=TOKEN) foram retirados: quem abrir um vê «Convite expirado».
   const FAM_KEY = 'arvore.familia';
+  // link do email de contribuição: …#gestao-c-‹id› abre a Gestão com essa contribuição destacada (Tiago 14/12)
+  let CONTRIB_FOCO = null;
+  if (/^#gestao-c-[0-9a-f-]{36}$/.test(location.hash)) { CONTRIB_FOCO = location.hash.slice(10); history.replaceState(null, '', location.pathname + location.search + '#gestao'); }
   // endereços antigos (tiago-mota…) e links com token (?familia=) foram descartados a 14/12 (Tiago): endereço desconhecido → «Endereço não encontrado»
   let CONVITE_ANTIGO = false, ENDERECO_INVALIDO = false;
   try {
@@ -540,6 +543,10 @@
       fl.querySelector('button').onclick = () => { sec.querySelectorAll('.gi[data-cid]').forEach(r => { r.hidden = false; }); fl.hidden = true; };
       sec.scrollIntoView({ block: 'start' });
     });
+    if (CONTRIB_FOCO) {
+      const r = main.querySelector(`.gi[data-cid="${CSS.escape(CONTRIB_FOCO)}"]`); CONTRIB_FOCO = null;
+      if (r) { $('#g-contrib').open = true; setTimeout(() => { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 2500); }, 50); }
+    }
     main.querySelectorAll('details.gk').forEach(d => d.addEventListener('toggle', () => { if (d.open) G_ABERTAS.add(d.dataset.gk); else G_ABERTAS.delete(d.dataset.gk); }));
     main.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { const r = main.querySelector(`.ucard[data-email="${CSS.escape(b.dataset.ir)}"]`); for (let d = r && r.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1500); } });
     // famílias: tocar no nome, na âncora ou no cônjuge
