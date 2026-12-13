@@ -122,7 +122,8 @@ function plk(id,extra,lig){const p=BY[id];if(!p)return '';
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
 function fbox(f,sub){
   const k=[];
-  if(f.valor)k.push(`<div>${comLigas(textoFacto(f,f.valor))}</div>`);
+  const txt=f.valor||(/aprovado pelo Tiago|^Correção proposta/.test(f.desc||'')?'':f.desc);   /* sem valor, a descrição é o texto do facto (Tiago 13/12) */
+  if(txt)k.push(`<div>${comLigas(textoFacto(f,txt))}</div>`);
   k.push(`<div class="when">${esc(f.data||'sem data')}${f.local?' · '+esc(f.local):''}${f.morada?' · '+esc(f.morada):''}</div>`);
   for(const [a,b] of [['padrinhos','Padrinhos'],['celebrante','Celebrante'],['testemunhas','Testemunhas'],['causa','Causa']]) if(f[a])k.push(`<div class="kv"><b>${b}:</b> ${esc(f[a])}</div>`);
   if(f.cotas)k.push(`<div class="kv"><b>Cota:</b> <span class="mono">${esc(f.cotas.join(', '))}</span>${f.imagens_assento?` <span class="mono">img. ${esc(f.imagens_assento.join(', '))}</span>`:''}</div>`);
@@ -131,7 +132,7 @@ function fbox(f,sub){
   if(f.fl)for(const r of f.fl)k.push(`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}${r.ged?' <span class="muted">(citação no MyHeritage)</span>':''}${r.t?`<div class="muted">${esc(r.t)}</div>`:''}</div>`);
   if(f.cit)k.push(`<div class="kv"><b>${esc(f.cit)}</b></div>`);
   const det=[];
-  if(f.desc&&!mesmoTexto(f.desc,f.valor)&&corpo(f,f.desc))det.push(`<div class="box">${comLigas(textoFacto(f,f.desc))}</div>`);
+  if(f.valor&&f.desc&&!mesmoTexto(f.desc,f.valor)&&corpo(f,f.desc))det.push(`<div class="box">${comLigas(textoFacto(f,f.desc))}</div>`);
   if(f.anot)for(const a of f.anot) if(!mesmoTexto(a.t,f.desc)&&!mesmoTexto(a.t,f.valor)) det.push(`<div class="item">${pill(a.s)}<div>${esc(a.t)} <span class="mono muted">${escOrig(a.o)}</span></div></div>`);
   const ff=(f.fontes||[]).filter(t=>!naoFonte({titulo:t}));
   if(ff.length)det.push(`<div class="kv"><b>Fontes:</b><ul>${ff.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`);
