@@ -86,6 +86,8 @@ function reloadData(d){D0=d;clearTimeout(RELOAD_T);(function go(){if(reloadBusy(
   rs();requestAnimationFrame(rs);setTimeout(rs,200)})()}
 // notáveis que aparecem na árvore da pessoa âncora segundo as regras de âmbito, calculadas só a partir dela (Tiago 05/12)
 let NOTSC=null;const notScope=()=>{const a=ancA();if(!NOTSC||NOTSC.a!==a||NOTSC.d!==D)NOTSC={a,d:D,why:anchorCalc(a,true).why};return NOTSC.why};
+/* datas na lista (Tiago 13/12): nascimento – morte; só uma → «n. …» ou «† …» */
+const datasCurtas=p=>p.nb&&p.nm?`${p.nb} – ${p.nm}`:p.nb?`n. ${p.nb}`:p.nm?`† ${p.nm}`:'sem datas';
 function list(){
   const q=nrm($('#q').value.trim()), nt=$('#fnot').checked, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
   try{localStorage.setItem('arv-filtros',JSON.stringify({fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
@@ -98,7 +100,7 @@ function list(){
     L=L.map(p=>[sc(p),p]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
   }
   $('#count').textContent=`${L.length} pessoas${L.length>300?' (a mostrar 300)':''}`;
-  $('#list').innerHTML=L.slice(0,300).map(p=>`<button class="row" role="listitem" data-id="${esc(p.id)}" ${CUR===p.id?'aria-current="true"':''}><span class="nm">${p.del?`<s class="del">${esc(p.n)}</s>`:esc(p.n)}<span class="rl">${esc(nt?notavelTxt(p):p.pr)} · ${esc(p.id)}</span></span><span class="dots">${PEND.filter(k=>p.cnt[k]).map(k=>`<i class="dot d-${k}" title="${p.cnt[k]} ${LBL[k]}"></i>`).join('')}</span></button>`).join('');
+  $('#list').innerHTML=L.slice(0,300).map(p=>`<button class="row" role="listitem" data-id="${esc(p.id)}" ${CUR===p.id?'aria-current="true"':''}><span class="nm">${p.del?`<s class="del">${esc(p.n)}</s>`:esc(p.n)}<span class="rl">${esc(datasCurtas(p))}</span><span class="rl">${esc(nt?notavelTxt(p):p.pr)} · ${esc(p.id)}</span></span><span class="dots">${PEND.filter(k=>p.cnt[k]).map(k=>`<i class="dot d-${k}" title="${p.cnt[k]} ${LBL[k]}"></i>`).join('')}</span></button>`).join('');
   $('#list').querySelectorAll('.row').forEach(b=>b.onclick=()=>go(b.dataset.id));
 }
 function go(id){location.hash='p'+hk(id)}
