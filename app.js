@@ -257,7 +257,7 @@
     const q = /^\s*(c\.|cerca|aprox)/i.test(s) ? 'c' : /^\s*antes/i.test(s) ? 'antes' : /^\s*depois/i.test(s) ? 'depois' : null;
     let m = s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (m) return { y: +m[3], m: +m[2], d: +m[1], q };
     m = s.match(/(\d{1,2})[\/.-](\d{4})/); if (m) return { y: +m[2], m: +m[1], q };
-    m = s.match(/\b(\d{4})\b/); return m ? { y: +m[1], q } : null;
+    m = s.match(/\b(\d{4})\b/) || s.match(/(?:^|[^\w\/.])(\d{1,3})(?![\w\/ºª]|\.\S)/); return m ? { y: +m[1], q } : null;   // datas medievais (Base v2, 17/12)
   }
   function datasCompativeis(of, nv) {
     const a = dataP(of), b = dataP(nv); if (!a || !b) return true;

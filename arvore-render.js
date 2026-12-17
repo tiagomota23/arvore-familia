@@ -491,7 +491,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   const q=BY[id],bx=tin.querySelector(`[data-tk="${tk}"]`),bt=tin.querySelector(`.tm-${kind}[data-tk="${tk}"]`);if(!q||!bx||!bt)return;
   const rightSide=bt.dataset.side==='r';
   // ordem do mais velho para o mais novo, com dia e mês quando a árvore os tem (nascimento; senão batismo; senão o ano mostrado)
-  const yr=x=>{const z=BY[x]||{},F=z.f||[];for(const tp of [['Nascimento'],['Batizado','Batismo']]){const f=F.find(g=>tp.includes(g.tipo)&&/\d{4}/.test(g.data||''));if(f){const m=/(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{1,2})\/(\d{4})|(\d{4})/.exec(f.data);return m[3]?+m[3]*10000+m[2]*100+ +m[1]:m[5]?+m[5]*10000+m[4]*100:+m[6]*10000}}const m=/\d{4}/.exec(z.nb||'');return m?+m[0]*10000:99999999};
+  const yr=x=>{const z=BY[x]||{},F=z.f||[];for(const tp of [['Nascimento'],['Batizado','Batismo']]){const f=F.find(g=>tp.includes(g.tipo)&&/\d{4}/.test(g.data||''));if(f){const m=/(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{1,2})\/(\d{4})|(\d{4})/.exec(f.data);return m[3]?+m[3]*10000+m[2]*100+ +m[1]:m[5]?+m[5]*10000+m[4]*100:+m[6]*10000}}const m=/\d{1,4}/.exec(z.nb||'');return m?+m[0]*10000:99999999};   /* datas medievais (Base v2, 17/12): nb «990» */
   const L=kind==='ro'?[...((tin._rol||{})[tk]||[])]:kind==='cj'?[...((tin._cjl||{})[tk]||[])]:kind==='as'?[...((tin._asl||{})[tk]||[])]:kind==='ds'?[...((tin._dsl||{})[tk]||[])].sort((a,b)=>yr(a)-yr(b)):[...((tin._sbl||{})[tk]||(q.ir||[]).filter(kOk))].sort((a,b)=>yr(a)-yr(b));
   const old=tin.querySelector('.sibrow'),again=old&&old.dataset.tk===tk&&old.dataset.kind===kind;
   tin.querySelectorAll('.sibrow').forEach(e=>e.remove());tin.querySelectorAll('.sibsel').forEach(e=>e.classList.remove('sibsel'));tin.querySelectorAll('.tmbtn.on').forEach(e=>e.classList.remove('on'));if(tin.style.paddingLeft||tin.style.paddingRight||tin.style.paddingTop||tin.style.paddingBottom){tin.style.paddingLeft=tin._padL?tin._padL+'px':'';tin.style.paddingRight='';tin.style.paddingTop='';tin.style.paddingBottom='';tin._draw&&tin._draw()}
@@ -569,7 +569,7 @@ function renderTree(){
   const tkOf=new Map([[A,'r']]);rows.forEach((r,k)=>r.forEach((x,j)=>{if(x!==null)tkOf.set(x,`a${k}_${j}`)}));sps.forEach((x,i)=>tkOf.set(x,`s${i}`));
   fl.forEach((c,i)=>{tkOf.set(c,`c${i}`);kCj(c).forEach((x,j)=>tkOf.set(x,`c${i}s${j}`));kFl(c).forEach((g,j)=>tkOf.set(g,`g${i}_${j}`))});
   const lvX=new Map(),lvOf=tk=>tk.startsWith('x_')?lvX.get(tk):/^a\d+_/.test(tk)?'a'+/^a(\d+)_/.exec(tk)[1]:(tk==='r'||/^s\d+$/.test(tk))?'anc':tk[0]==='c'?'fil':'net';
-  const bands=new Map(),xkind=new Map(),nbY=y=>{const m=/\d{4}/.exec(BY[y]?.nb||'');return m?+m[0]:9999};
+  const bands=new Map(),xkind=new Map(),nbY=y=>{const m=/\d{1,4}/.exec(BY[y]?.nb||'');return m?+m[0]:9999};   /* datas medievais (Base v2, 17/12) */
   // descendentes (Tiago 30/11): cada pessoa com os cônjuges que são o outro progenitor; os filhos de cada casal descem da junção; calculado de baixo para cima (layDesc)
   const DN={},DSP=[];
   {const mk=(id,tk,d)=>{const n={id,tk,d,sp:[],gr:[]};DN[tk]=n;
@@ -718,7 +718,9 @@ function renderTree(){
 // (meio entre a caixa do pai e a da mãe), por isso as linhas pais→filho são só verticais; caixas que se tocariam alargam a árvore entre o pai e a mãe do descendente comum
 // rótulos das gerações numa coluna própria, fixa à esquerda ao deslizar (Tiago 30/11); a árvore começa à direita da coluna
 // intervalo de anos de uma linha de gerações: nascimento (ou batismo) mais antigo → morte mais recente; «hoje» se alguém está vivo (Tiago 30/11)
-const yrOf=(x,T)=>{const F=(BY[x]||{}).f||[];for(const t of T){const f=F.find(g=>g.tipo===t&&/\d{4}/.test(g.data||''));if(f)return +/\d{4}/.exec(f.data)[0]}return null};
+/* ano de uma data: 4 algarismos mandam; sem eles, número isolado de 1–3 (datas medievais «c. 990», Base v2 17/12; sem lookbehind por causa do Safari) */
+const anoDe=s=>{s=String(s||'');const m=/\d{4}/.exec(s)||/(?:^|[^\w\/.])(\d{1,3})(?![\w\/ºª]|\.\S)/.exec(s);return m?+(m[1]||m[0]):null};
+const yrOf=(x,T)=>{const F=(BY[x]||{}).f||[];for(const t of T){const f=F.find(g=>g.tipo===t&&anoDe(g.data)!=null);if(f)return anoDe(f.data)}return null};
 let YRG={};
 function anosLinha(ids,g){YRG[g]=ids;return `<span class="tyr" data-yg="${g}"></span>`}
 function anosRaw(ids){const now=new Date().getFullYear();let a=null,b=null,viv=false;
