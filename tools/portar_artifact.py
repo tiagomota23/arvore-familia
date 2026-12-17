@@ -1,3 +1,4 @@
+# OBSOLETO desde 17/12: a webapp e o artifact usam o mesmo módulo arvore-render.js; já não se porta código do artifact.
 # Copia a árvore do artifact (site/index.html, v320+) para a webapp (arvore.js), com as adaptações da webapp.
 # Substitui o bloco «tbox … treeLines» (de `function tbox(` até antes de `function setEgo(`) pelo bloco do artifact
 # (de `let NPX=` até antes de `function setEgo(`) e aplica as adaptações:

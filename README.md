@@ -74,7 +74,8 @@ python3 -m http.server 8765 --bind 127.0.0.1
 - `http://localhost:8765/?demo&semconta` — ecrã de entrada
 
 ## Ficheiros
-- `index.html`, `styles.css` (do artifact), `app.css`, `arvore.js` (desenho da árvore, vindo do artifact), `app.js` (sessão, acesso, gestão, dados, imagens)
+- `index.html`, `arvore-render.css` + `arvore-render.js` (**código comum**: desenho da árvore e das fichas, o MESMO que o artifact usa — desde 17/12), `arvore-web.js` (arranque da vista na webapp), `app.css`, `app.js` (sessão, acesso, gestão, dados, imagens)
+- O módulo comum serve as duas páginas: `window.PG={interno,centro}` antes de o incluir (webapp: valores por omissão; artifact: `{interno:true,centro:'ancora'}`). Qualquer mudança em `arvore-render.*` tem de ser publicada também no artifact (sessão Páginas).
 - `sw.js` (só a «casca» da app em cache; os dados ficam em IndexedDB, apagado ao sair), `manifest.json`, `icons/`, `privacidade.html`
 - `supabase/schema.sql`, `supabase/functions/notify/` (email do pedido de acesso)
 - `tools/exportar.py`

@@ -21,12 +21,6 @@ body:not(.gestor) .g-only{display:none!important}
 .invout{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .invout input{flex:1 1 260px;font-family:var(--f-mono);font-size:.78rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 .gt{margin-top:10px}
-/* fotos de perfil nas caixas da vista Árvore (igual ao artifact v76): 32×40 à esquerda, centrada; caixa 38px mais larga para o nome não partir */
-/* foto na caixa: como o artifact v320 (texto num .tbt ao lado da miniatura) */
-.tb.hasft{flex-direction:row;align-items:center;gap:6px;width:188px}
-.tb.root.hasft{width:auto;min-width:238px}
-.tb .tft{flex:0 0 32px;width:32px;height:40px;object-fit:cover;object-position:50% 20%;border-radius:4px;display:block;background:var(--bg)}
-.tb .tbt{display:flex;flex-direction:column;gap:2px;min-width:0}
 
 /* Gestão: editores e código da família; entrada com código; associação (13/12) */
 .ged{display:grid;grid-template-columns:minmax(140px,max-content) minmax(0,1fr);gap:6px 12px;align-items:center;max-width:640px}

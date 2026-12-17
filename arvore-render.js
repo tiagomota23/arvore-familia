@@ -1,3 +1,13 @@
+/* arvore-render.js — vista COMUM da árvore e das fichas, usada pela webapp e pelo artifact (sessão Páginas, Tiago 17/12).
+   Uma só fonte: ~/Projects/arvore-familia/arvore-render.js (+ arvore-render.css). O artifact publica uma cópia deste ficheiro.
+   Cada página define window.PG antes de o carregar:
+     PG.interno=true  → artifact (vista interna): estados do MH e decisões, filtros de pendentes, det.json/trans.json/web.json a pedido,
+                        escolha da pessoa associada no browser; as funções só do artifact (applyLive, initDb, queue, decisoes…) vêm no index.html dele.
+     PG.interno=false → webapp: login/famílias/gestão/contribuições em app.js + arvore-web.js.
+     PG.centro='perfil' (webapp: a árvore centra-se no perfil ativo) | 'ancora' (artifact: a árvore centra-se na âncora).
+   Imagens: sempre data-m (img) / data-mh (link) + APP.media(raiz) e APP.url(caminho); a webapp assina URLs, o artifact usa U() (assets.json). */
+const PG=Object.assign({interno:false,centro:'perfil'},window.PG||{}),INT=!!PG.interno,CPERFIL=PG.centro!=='ancora';
+let GESTOR=INT,CTX={};   // GESTOR: a webapp liga-o no arranque (gestor da família); no artifact é sempre o Tiago
 const LBL={no_mh:'no MyHeritage',por_gravar:'por gravar',por_decidir:'à espera do Tiago',por_validar:'por validar',diferente_mh:'diferente do MH',rejeitado:'rejeitado',substituida:'substituída',info:'info'};
 const PEND=['por_gravar','por_decidir','por_validar','diferente_mh'];
 const ACAO={newperson:'criar pessoa',relink:'religar',setname:'nome',setbirth:'nascimento',setdate:'corrigir data',famdate:'data/local do casamento (casal)',delfact:'apagar facto',addfact:'acrescentar facto',annotfact:'anotar facto',addnote:'nota do perfil',tag:'marcar imagem',extract:'extração (caminho antigo)',manual:'manual'};
@@ -5,7 +15,7 @@ let D=null,BY={},CUR=null,EGO=1000003,ANCORA=null,ANC0=null;const ROOT0=1000003;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nrm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const pill=s=>'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
+const pill=s=>INT?`<span class="pill s-${s||'info'}">${LBL[s]||esc(s)}</span>`:'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
 const pend=p=>PEND.reduce((a,k)=>a+(p.cnt[k]||0),0);
 const genLbl=g=>g===null||g===undefined?'—':(g>0?`+${g} (acima)`:g<0?`${g} (abaixo)`:`0 (${ancNome()})`);
 const hk=id=>String(id).replace(/[^A-Za-z0-9-]/g,'-');
@@ -20,16 +30,10 @@ const capCap=c=>`${c.titulo||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')}$
 function capBtn(t){return capsOf(t,(typeof FXP!=='undefined'&&FXP)||null).map(c=>` <button class="linkbtn" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}">ver captura${c.tipo==='pdf'?' (p. '+c.pag+')':''}</button>`).join('')}   // captura da pessoa aberta (Tiago 06/12)
 
 // arranque: app.js chama ARV.start(dados, contexto) depois do login (ou em modo de demonstração)
-let GESTOR=false, CTX={};
-window.ARV={start(d,ctx){CTX=ctx||{};GESTOR=!!CTX.gestor;document.body.classList.toggle('gestor',GESTOR);D0=d;D=structuredClone(d);
-  try{init()}catch(e1){   // estado guardado (ego, âncora, filtros, hash) pode rebentar o arranque: limpa e tenta uma vez sem ele
-    try{['arv-ego','arv-ancora','arv-filtros'].forEach(k=>localStorage.removeItem(k))}catch(_){}
-    EGO=ROOT0;ANCORA=null;D=structuredClone(d);try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
-    try{init()}catch(e2){const m=document.querySelector('#main');if(m)m.innerHTML='<div class="empty">Erro ao abrir a árvore: '+String(e2&&e2.message||e2).replace(/</g,'&lt;')+'</div>';console.error(e2)}
-  }},reload:d=>reloadData(d),rerender:()=>route(),pessoas:()=>D?D.pessoas:[],by:id=>BY[id],nome:id=>BY[id]?BY[id].n:String(id),hk:id=>hk(id)};
 
 let D0=null;
 function prep(){
+  if(INT){applyLive();hidrataWeb()}   /* artifact: sobreposição ao vivo das decisões e capturas (web.json → p.wc) */
   // prefixo de tratamento (D.) só por decisão aprovada; passa a fazer parte do nome mostrado em todo o lado
   for(const p of D.pessoas){let v='';for(const d of p.dc||[])if(/^prefixo/i.test(String(d.campo||'').trim())&&d.decisao==='aprovado'&&d.estado_mh!=='substituida')v=String(d.valor_novo||'').trim();p.np=v}
   const PFX=D.pessoas.filter(p=>p.np);
@@ -42,53 +46,61 @@ function prep(){
 }
 function renderHead(){
   const r=D.resumo;
+  if(INT){const d=r.dados, tot=r.dados_total||1;
+  $('#gen').innerHTML=`Gerado ${esc(r.gerado)} · ${r.pessoas} pessoas, ${r.familias} famílias · base: ${esc(r.base||'GEDCOM')} + gravações e decisões registadas depois<br>${liveTxt()}`;
+  const w=k=>((d[k]||0)/tot*100).toFixed(2)+'%';
+  $('#stats').innerHTML=`
+   <div class="stat"><b>${r.pct_no_mh}%</b><span>dados no MyHeritage</span><div class="bar">${['no_mh','por_gravar','por_validar','por_decidir','diferente_mh'].map(k=>`<i class="d-${k}" style="width:${w(k)}"></i>`).join('')}</div></div>
+   <div class="stat"><b>${d.por_gravar||0}</b><span>por gravar</span></div>
+   <div class="stat"><b id="st-tiago">${D.filas.por_decidir.length}</b><span id="st-tiago-l">à espera do Tiago</span></div>
+   <div class="stat"><b>${d.por_validar||0}</b><span>por validar</span></div>
+   <div class="stat"><b>${r.pessoas}</b><span>pessoas (${r.pessoas_por_criar} por criar)</span></div>
+   <div class="stat"><b>${r.correspondencias.por_gravar||0}</b><span>correspond. por aplicar</span></div>`;
+  $('#tabs').innerHTML=[['','Pessoas',r.pessoas],['tiago','À espera do Tiago',D.filas.por_decidir.length],['validar','Por validar',D.filas.por_validar.length],['operador','Para o Operador',D.npend],['decisoes','Decisões','']]
+    .map(([h,t,n])=>`<button class="tab" data-h="${h}">${t}${n===''?'':` <b>${n}</b>`}</button>`).join('');}
+  else{
   $('#gen').innerHTML=`${r.pessoas} pessoas · atualizada em ${esc(r.gerado)}`;
-  $('#tabs').innerHTML=[['','Pessoas'],...(GESTOR?[['gestao','Gestão']]:[])].map(([h,t])=>`<button class="tab" data-h="${h}">${t}</button>`).join('');
+  $('#tabs').innerHTML=[['','Pessoas'],...(GESTOR?[['gestao','Gestão']]:[])].map(([h,t])=>`<button class="tab" data-h="${h}">${t}</button>`).join('');}
   $('#tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{location.hash=b.dataset.h?b.dataset.h:('p'+hk(CUR||EGO))});
   const h=location.hash.slice(1);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));
 }
 function init(){
   prep();renderHead();
+  if(INT){   // artifact: pessoa associada e âncora escolhidas no browser
+  try{const e=JSON.parse(localStorage.getItem('arv-ego'));if(e!==null&&BY[e])EGO=e}catch(e){}
+  try{const a=JSON.parse(localStorage.getItem('arv-ancora'));if(a!==null&&BY[a])ANCORA=a}catch(e){}
+  {const h=location.hash.slice(1);if(h.startsWith('ancora-')&&BY[h.slice(7)])ANCORA=BY[h.slice(7)].id}
+  applyEgo();initEgo();}
+  else{
   // Pessoa associada e âncora do utilizador (membros/familias no Supabase, definidas na Gestão; Tiago 13/12): já não há escolhas guardadas no browser
   try{['arv-ego','arv-ancora'].forEach(k=>localStorage.removeItem(k))}catch(e){}
   {const a=BY[CTX.pessoa];if(a)EGO=a.id}
   ANC0=BY[CTX.ancora]?BY[CTX.ancora].id:null;ANCORA=ANC0!==null&&ANC0!==EGO?ANC0:null;
   if(GESTOR){const h=location.hash.slice(1);if(h.startsWith('ancora-')&&BY[h.slice(7)])ANCORA=BY[h.slice(7)].id}
   if(!location.hash)history.replaceState(null,'','#arvore');
-  applyEgo();
-  CUR=ancA();   // abre centrada na âncora guardada, como o artifact (30/11)
+  applyEgo();CUR=ancA();}   // webapp: abre centrada na âncora guardada, como o artifact (30/11)
   try{const s=JSON.parse(localStorage.getItem('arv-filtros')||'{}');for(const k in s){const el=$('#'+k);if(el){el.type==='checkbox'?el.checked=s[k]:el.value=s[k]}}}catch(e){}
-  for(const id of ['q','fnot','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
+  for(const id of INT?['q','fnot','fsl','fpend','fest','fcat','framo','fgen']:['q','fnot','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
   window.addEventListener('hashchange',route);
-  list();route();
+  list();route();if(INT)initDb();
 }
 let RELIVE=null;
 function relive(){clearTimeout(RELIVE);RELIVE=setTimeout(()=>{
-  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();
+  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();if(INT)refreshTabs();
 },60)}
-// dados novos no servidor (o app.js vê arvore_export.versao de 10 em 10 s, BD fase 4, 07/12): recarrega só os dados,
-// sem perder separador, pessoa aberta, filtros nem scroll; espera enquanto alguém está a escrever num campo
-let RELOAD_T=null;
-function reloadBusy(){const a=document.activeElement;
-  if(a&&a.matches&&a.matches('textarea,input:not([type=checkbox]):not([type=radio]),select')&&a.closest('#main,.pmodal,#spmodal'))return true;   // a escrever
-  return false}
-function reloadData(d){D0=d;clearTimeout(RELOAD_T);(function go(){if(reloadBusy()){RELOAD_T=setTimeout(go,3000);return}
-  const tr=document.querySelector('.tree'),st={y:scrollY,tl:tr?tr.scrollLeft:null,tt:tr?tr.scrollTop:null,ls:$('#list')?$('#list').scrollTop:null};
-  GIVEN=null;_NCF=null;LNA={a:null};
-  D=structuredClone(D0);prep();if(!BY[EGO])EGO=ROOT0;if(ANCORA!==null&&!BY[ANCORA])ANCORA=null;applyEgo();renderHead();list();route();
-  const rs=()=>{scrollTo(0,st.y);const t=document.querySelector('.tree');if(t&&st.tl!==null){t.scrollLeft=st.tl;t.scrollTop=st.tt}const l=$('#list');if(l&&st.ls!==null)l.scrollTop=st.ls};
-  rs();requestAnimationFrame(rs);setTimeout(rs,200)})()}
 // notáveis que aparecem na árvore da pessoa âncora segundo as regras de âmbito, calculadas só a partir dela (Tiago 05/12)
 let NOTSC=null;const notScope=()=>{const a=ancA();if(!NOTSC||NOTSC.a!==a||NOTSC.d!==D)NOTSC={a,d:D,why:anchorCalc(a,true).why};return NOTSC.why};
 /* datas na lista (Tiago 13/12): nascimento – morte; só uma → «n. …» ou «† …» */
 const datasCurtas=p=>p.nb&&p.nm?`${p.nb} – ${p.nm}`:p.nb?`n. ${p.nb}`:p.nm?`† ${p.nm}`:'sem datas';
 function list(){
   const q=nrm($('#q').value.trim()), nt=$('#fnot').checked, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
-  try{localStorage.setItem('arv-filtros',JSON.stringify({fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
+  const pe=INT&&$('#fpend').checked, sl=INT&&$('#fsl').checked, es=INT?$('#fest').value:'';
+  try{localStorage.setItem('arv-filtros',JSON.stringify(INT?{fnot:nt,fsl:sl,fpend:pe,fest:es,fcat:ca,framo:ra,fgen:ge}:{fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
   const terms=q.split(/\s+/).filter(Boolean);
-  if(!terms.length&&!nt&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
-  let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
-  if(terms.length){
+  if(!terms.length&&!nt&&!sl&&!pe&&!es&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
+  let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!sl||p.sl>0)&&(!pe||pend(p)>0)&&(!es||(p.cnt[es]||0)>0)&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
+  if(pe||es)L.sort((a,b)=>pend(b)-pend(a));
+  else if(terms.length){
     // palavras inteiras primeiro (ex.: «rei» encontra o prefixo «Rei» antes de «Ferreira»)
     const sc=p=>{const W=p._s.split(/[^a-z0-9.º]+/);return terms.reduce((n,t)=>n+(W.includes(t)?2:W.some(w=>w.startsWith(t))?1:0),0)};
     L=L.map(p=>[sc(p),p]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
@@ -103,8 +115,14 @@ function route(){
   document.body.classList.toggle('vgestao',h==='gestao');   /* na Gestão saem a pesquisa e os notáveis (Tiago 13/12) */
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',(t.dataset.h||'')===tabOf(h)));
   if(h==='arvore')return renderTree();
+  if(INT){
+  if(h==='tiago')return queue('por_decidir','À espera do Tiago','Só informativo: o Tiago decide agora na webapp (tiagomota23.github.io/arvore-familia). O Arquiteto regista a resposta com decide.py.');
+  if(h==='validar')return queue('por_validar','Por validar','Material das pesquisas (staging) que o Arquiteto ainda não validou.');
+  if(h==='operador')return operador();
+  if(h==='decisoes'||h.startsWith('decisoes-'))return decisoes(h.slice(9));}
+  else{
   if(['tiago','validar','operador'].includes(h)||(!GESTOR&&(h==='gestao'||h.startsWith('ancora-')))){location.hash='arvore';return}
-  if(h==='gestao')return window.APP.gestao($('#main'));
+  if(h==='gestao')return window.APP.gestao($('#main'));}
   if(h.startsWith('ancora-')){const a=BY[h.slice(7)];if(a&&ANCORA!==a.id)setAnchor(a.id,true);return renderTree()}
   const p=h.startsWith('p')?BY[h.slice(1)]:null;
   show(p||BY[CUR]||BY[EGO]);
@@ -137,6 +155,8 @@ function fbox(f,sub){
   k.push(fxList(f));
   if(det.length)k.push(`<details><summary>Descrição, fontes e anotações</summary><div class="items">${det.join('')}</div></details>`);
   const lab=sub===undefined?f.tipo:sub;
+  if(INT&&f.substitui)k.push(`<div class="kv"><b>Substitui no MH:</b> ${esc(f.substitui)}</div>`);
+  if(INT&&f.hist&&f.hist.length)k.push(`<div class="kv"><b>Antes (MH):</b> ${esc(f.hist.join(' → '))}</div>`);
   return `<div class="fact${lab?'':' nt'}"${f.item_id?` data-iid="${esc(f.item_id)}"`:''}>${lab?`<div class="ft${f.ok_assento?' ok':''}"${f.ok_assento?` title="${esc('Confirmado por assento — '+f.ok_assento)}"`:''}>${esc(lab)}</div>`:''}<div class="fd">${k.join('')}</div><div>${pill(f.estado_mh)}</div></div>`;
 }
 function fgroups(fs){
@@ -253,6 +273,11 @@ function applyEgo(){
   if(EGO===ROOT0){for(const p of D.pessoas){p.pr=p._pr0;p.g=p._g0;p.ln=p._ln0}}
   else{const K=egoKin(EGO),L=egoLines(EGO);for(const p of D.pessoas){const k=K.get(p.id);p.pr=k?k.pr:'sem ligação conhecida';p.g=k?k.g:null;p.ln=L.get(p.id)||[]}}
   applyAnchor();
+  if(INT){   // artifact: escolhe-se a pessoa associada aqui (initEgo/setEgo no index.html do artifact)
+  $('#home').href='#p'+hk(EGO);$('#home').title='Ir para o perfil de '+(BY[EGO]?.n||'');
+  $('#egoq').value=BY[EGO]?.n||'';
+  $('#egonote').innerHTML=EGO===ROOT0?'Parentescos, âmbito, geração e ramo em relação ao Tiago.':`Parentescos, linhas, âmbito, geração e ramo em relação a ${esc(egoNome())}. <button class="linkbtn" id="egoreset">Voltar ao Tiago</button>`;
+  const r=$('#egoreset');if(r)r.onclick=()=>setEgo(ROOT0);return}
   /* caixa «Pessoa associada» (Tiago 13/12): o nome e o botão «O meu perfil», que abre a ficha dela; muda-se só na Gestão */
   const w=$('#whoami'),tem=!!(CTX.pessoa&&BY[CTX.pessoa]);
   w.innerHTML=`<span class="wl">Pessoa associada</span>${tem?`<b class="wn">${esc(BY[EGO].n)}</b><a class="home" id="home" href="#p${esc(hk(EGO))}" title="Abrir a ficha de ${esc(BY[EGO].n)}">⌂ O meu perfil</a>${CTX.porConfirmar?'<div class="egonote">Associação por confirmar pelo gestor.</div>':''}<div class="egonote">Parentescos, geração, ramo e linha de parentesco em relação a ${esc(egoNome())}.</div>`:'<span class="muted">sem pessoa associada</span><button type="button" class="home" disabled title="sem pessoa associada">⌂ O meu perfil</button>'}`;
@@ -260,12 +285,12 @@ function applyEgo(){
 }
 
 // ---------- âncora da árvore: âmbito, geração e ramo calculados a partir de uma pessoa (porta de build.py: kinship, âmbito)
-const ancA=()=>ANCORA!==null?ANCORA:EGO;
+const ancA=()=>ANCORA!==null?ANCORA:(INT?ROOT0:EGO);   // artifact: âncora por omissão = o marido do casal raiz (Tiago 13/12); webapp: a pessoa associada
 // nomes próprios + último apelido (com o prefixo «D.» quando decidido)
 const nomeCurto=p=>{const full=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim(),w=full.split(/\s+/);const gv=(p.gv||w[0]||'').trim();const last=w.length>gv.split(/\s+/).length?w[w.length-1]:'';return (p.np?p.np+' ':'')+gv+(last?' '+last:'')};
 const pNome=p=>{const w=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w[0]||''};
 const ancNome=()=>{const p=BY[EGO];if(!p)return 'Tiago';const w=String(p.n0||p.n).replace(/\(.*?\)/g,'').trim().split(/\s+/);return (p.np?p.np+' ':'')+w[0]+(w.length>1?' '+w[w.length-1]:'')};
-function tabOf(h){return h==='arvore'||h.startsWith('ancora-')?'arvore':(h==='gestao'?h:'')}
+function tabOf(h){return h==='arvore'||h.startsWith('ancora-')?'arvore':(h==='gestao'||['tiago','validar','operador'].includes(h)?h:h.startsWith('decisoes')?'decisoes':'')}
 function anchorCalc(A,solo){
   const sp=kCj(A)[0], roots=[A].concat(!solo&&sp!==undefined?[sp]:[]);   // solo: só as regras da própria pessoa, sem a família do cônjuge (lista de notáveis, Tiago 05/12)
   const gen=new Map();for(const r of roots)for(const [x,g] of kGen(r,kPa))if(!gen.has(x)||gen.get(x)>g)gen.set(x,g);
@@ -302,20 +327,26 @@ function applyAnchor(){
   sel('framo',[...new Set(D.pessoas.flatMap(p=>p.r))].sort(),c=>c,'Todos os ramos');
   // título: o nome do casal raiz do utilizador (Gestão, Tiago 13/12); sem casal raiz, Família de <pessoa associada> (e cônjuge)
   let t='Família de Tiago e Catarina';
-  if(CTX.titulo)t=CTX.titulo;
+  if(INT)t='Família de Catarina e Tiago Mota';   // artifact: título fixo (Tiago 13/12)
+  else if(CTX.titulo)t=CTX.titulo;
   else if(A!==ROOT0){const p=BY[A],sp=kCj(A)[0];t='Família de '+(sp!==undefined?`${nomeCurto(p)} e ${nomeCurto(BY[sp])}`:nomeCurto(p))}
   $('#titulo').textContent=t;document.title=t;{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=t}
   const bar=$('#ancbar');
-  if(GESTOR&&ANCORA!==null&&ANCORA!==ANC0&&BY[ANCORA]){bar.hidden=false;bar.innerHTML=`Árvore centrada (só nesta sessão) em: <b>${esc(BY[ANCORA].n)}</b> — <button class="linkbtn" id="ancreset">repor a âncora</button>`;$('#ancreset').onclick=()=>setAnchor(null)}
+  if(INT&&ANCORA!==null&&BY[ANCORA]){bar.hidden=false;bar.innerHTML=`Árvore centrada em: <b>${esc(BY[ANCORA].n)}</b> — <button class="linkbtn" id="ancreset">repor</button>`;$('#ancreset').onclick=()=>setAnchor(null)}
+  else if(!INT&&GESTOR&&ANCORA!==null&&ANCORA!==ANC0&&BY[ANCORA]){bar.hidden=false;bar.innerHTML=`Árvore centrada (só nesta sessão) em: <b>${esc(BY[ANCORA].n)}</b> — <button class="linkbtn" id="ancreset">repor a âncora</button>`;$('#ancreset').onclick=()=>setAnchor(null)}
   else bar.hidden=true;
 }
 function setAnchor(id,fromHash){
-  if(!GESTOR)return;
-  ANCORA=id===null?(ANC0!==null&&ANC0!==EGO?ANC0:null):id;   // só nesta sessão; a âncora guardada muda-se na Gestão
+  if(INT){ANCORA=id;try{id===null?localStorage.removeItem('arv-ancora'):localStorage.setItem('arv-ancora',JSON.stringify(id))}catch(e){}}
+  else{if(!GESTOR)return;
+  ANCORA=id===null?(ANC0!==null&&ANC0!==EGO?ANC0:null):id;}   // webapp: só nesta sessão; a âncora guardada muda-se na Gestão
   applyEgo();list();
   if(fromHash)return;
   if(location.hash.startsWith('#ancora-'))location.hash='arvore';else route();
 }
+// artifact: «O meu perfil» também reancora a árvore em quem sou eu; se já se está na árvore, fica-se nela (Tiago, 22/11)
+if(INT)document.addEventListener('click',e=>{const h=e.target.closest('#home');if(!h)return;
+  if(location.hash==='#arvore'){e.preventDefault();setAnchor(null)}else if(ANCORA!==null)setAnchor(null,true)});
 // só fonte local: quando a fonte local é a imagem do próprio assento, é fonte primária
 const slImg=fl=>(fl||[]).some(x=>/—\s*\**Assento\b/.test(x.ti||''));
 const slPill=fl=>`<span class="pill s-local">só fonte local${slImg(fl)?' · imagem do assento':''}</span>`;
@@ -376,7 +407,9 @@ function boldPessoa(txt,p,main,what){
   let out='',pos=0;for(const [i,j] of spans){out+=esc(txt.slice(pos,i))+'<b>'+esc(txt.slice(i,j))+'</b>';pos=j}
   return out+esc(txt.slice(pos));
 }
-let NPX={},_NCF=null;   // webapp: os nomes curtos vêm nos dados (q.npx, exportar.py)
+const ANCL=CPERFIL?['Âncora atual','Ancorar aqui']:['Centro atual','Centrar aqui'];   // vocabulário: no artifact «centrar», nunca «ancorar»
+let NPX={},_NCF=null;   // webapp: os nomes curtos vêm nos dados (q.npx, exportar.py); artifact: nomes_proprios.json
+if(INT)try{fetch('nomes_proprios.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(j=>{NPX=j||{};_NCF=null;if(location.hash==='#arvore'&&D&&$('#tin'))renderTree()}).catch(()=>{})}catch(e){}
 function nomeCx(q){const nz=w=>String(w).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z']/g,'');
   if(!_NCF){const SN={},GV={};for(const p of D.pessoas){for(const w of String(p.sn||'').split(/\s+/))if(w)SN[nz(w)]=(SN[nz(w)]||0)+1;const g=String(p.gv||'').trim().split(/\s+/).filter(Boolean);for(const w of g)GV[nz(w)]=(GV[nz(w)]||0)+1;
     const ws=String(p.n||'').trim().split(/\s+/);if(g.length&&g.every((w,i)=>ws[i]&&nz(ws[i])===nz(w)))for(const w of ws.slice(g.length))if(!['de','da','do','dos','das','e'].includes(nz(w)))SN[nz(w)]=(SN[nz(w)]||0)+1}_NCF={SN,GV,c:new Map()}}
@@ -418,10 +451,10 @@ function tbox(id,cls,tk){
   const k=tk?` data-tk="${tk}"`:'';
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ancorar aqui</button>`}`;
+  const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ${CPERFIL?'ancorar':'centrar'} aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}</span>`;
-  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?'<span class="tba cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
+  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 let tin0=null;
@@ -481,8 +514,8 @@ let CJL_A=[];const cjInn=i=>{for(let j=i-1;j>=0;j--)if(CJL_A[j]===CJL_A[i])retur
 function renderTree(){
   YRG={};
   // centro: o perfil ativo (a ficha aberta); a âncora só define o título, o âmbito e os parentescos
-  if(!BY[CUR]||BY[CUR].del)CUR=ancA();
-  const A=BY[CUR]?BY[CUR].id:ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
+  if(!CPERFIL||!BY[CUR]||BY[CUR].del)CUR=CPERFIL?ancA():CUR;
+  const A=CPERFIL&&BY[CUR]?BY[CUR].id:ancA(),a=BY[A];if(!a){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
   try{TREE_KIN=egoKin(ancA())}catch(e){TREE_KIN=null}
   const pais=i=>{const L=kPa(i).map(x=>BY[x]).filter(Boolean);const f=L.find(x=>x.s==='M'),m=L.find(x=>x.s==='F');const r=[f,m];for(const x of L)if(x!==f&&x!==m)r[r.indexOf(undefined)]=x;return r.map(x=>x?x.id:null)};
   const rows=[];let lvl=[A];
@@ -557,20 +590,20 @@ function renderTree(){
   const descHtml=fl.length?`${descBands}<div class="tdesc" id="tdesc">${Object.values(DN).map(n=>tbox(n.id,'',n.tk)+n.sp.map(z=>tbox(z.id,'',z.tk)).join('')).join('')}${Object.keys(dcount).map(d=>`<div class="tlab tdlab" data-dl="${d}">${DLBL[d]||`${d}.ª geração`}${anosLinha(dids[d],+d)}</div>`).join('')}</div>`:`<div class="tgrp"><div class="tlab">Filhos</div><span class="muted">—</span></div>`;
   const gl=[];
   const nXf=rdB('fil').length,nXn=rdB('net').length,kids=gl.map((L,ri)=>{const r=ri+1;return L==='fil'?rdB('fil').map((h,k)=>`<div class="tunit" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>{const Sx=kCj(c).map((s,j)=>tbox(s,'',`c${i}s${j}`)),lf=lsp(c);return `<div class="tunit" style="grid-row:${r};grid-column:${i+1}">${lf?Sx[0]:''}${tbox(c,'',`c${i}`)}${Sx.slice(lf?1:0).join('')}</div>`}).join(''):L==='LBL'?`<div class="tlab" style="grid-row:${r}">Netos (${ng})</div>`:L==='net'?rdB('net').map((h,k)=>`<div class="tgk" style="grid-row:${r};grid-column:${fl.length+k+1}">${h}</div>`).join('')+fl.map((c,i)=>`<div class="tgk" style="grid-row:${r};grid-column:${i+1}">${kFl(c).map((g,j)=>tbox(g,'',`g${i}_${j}`)).join('')}</div>`).join(''):bandH(L,`grid-row:${r};grid-column:1/-1`)}).join('');
-  $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="tvsw"><label class="tsw" title="Caixas pequenas só com o 1.º nome; clicar numa pessoa abre a caixa dela"><input type="checkbox" role="switch" id="tvcomp"${TREE_COMPACT?' checked':''}><span class="tsl" aria-hidden="true"></span><span>Compact</span></label></div><div class="muted">Antepassados para cima, descendentes para baixo. Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==ancA()?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a âncora no centro da árvore">⚓ centrar na âncora (${esc(nomeCurto(BY[ancA()]))})</button> `:` Âncora: ${esc(nomeCurto(BY[ancA()]))}.`} A âncora é só o centro onde a árvore abre; o âmbito, a geração e o ramo vêm da pessoa associada (${esc(egoNome())}).</div></div>
+  $('#main').innerHTML=`<div class="sec"><h2>Árvore de ${esc(a.n)}</h2><div class="tvsw"><label class="tsw" title="Caixas pequenas só com o 1.º nome; clicar numa pessoa abre a caixa dela"><input type="checkbox" role="switch" id="tvcomp"${TREE_COMPACT?' checked':''}><span class="tsl" aria-hidden="true"></span><span>Compact</span></label></div><div class="muted">Antepassados para cima, descendentes para baixo. ${!CPERFIL?(A!==ROOT0?`<button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a centrar a árvore na âncora">⚓ centrar na âncora (${esc(raizNome())})</button> `:`Centro: a âncora (${esc(raizNome())}).`)+` O centro escolhido vale só para esta árvore; o âmbito, a geração e o ramo vêm da pessoa associada (${esc(egoNome())}).`:`Toque num nome para o pôr no centro (passa a ser o perfil ativo); toque na pessoa do centro para abrir a ficha.${A!==ancA()?` <button type="button" class="tmbtn tm-base" id="ancreset2" title="Voltar a pôr a âncora no centro da árvore">⚓ centrar na âncora (${esc(nomeCurto(BY[ancA()]))})</button> `:` Âncora: ${esc(nomeCurto(BY[ancA()]))}.`} A âncora é só o centro onde a árvore abre; o âmbito, a geração e o ramo vêm da pessoa associada (${esc(egoNome())}).`}</div></div>
    <div class="oklg" aria-label="Legenda"><span><i class="lp"></i>confirmado por assento (facto vital)</span><span><i class="lc"></i>citado num assento</span><span><i class="ll"></i>ligação confirmada por assento</span><span><i class="lnb"></i><i class="ln"></i>nobiliário publicado (NFP, Raízes da Beira…)</span><span class="muted">— passe o rato para ver a referência</span></div>
    <div class="tree"><div class="tin${upMore.length?' mup':''}${dnMore.length?' mdn':''}" id="tin"><svg id="tsvg" aria-hidden="true"></svg>${up}${ancPre}
-   <div class="tgrp"><div class="tlab">Perfil ativo${anosLinha([A,...sps],0)}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>cjL(i)?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>cjL(i)?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
+   <div class="tgrp"><div class="tlab">${CPERFIL?'Perfil ativo':'Centro'}${anosLinha([A,...sps],0)}</div><div class="tcenter">${rdB('anc','l').join('')}${sps.map((s,i)=>cjL(i)?tbox(s,'',`s${i}`):'').reverse().join('')}${tbox(A,'root','r')}${sps.map((s,i)=>cjL(i)?'':tbox(s,'',`s${i}`)).join('')}${rdB('anc','r').join('')}</div></div>${ancPost}
    ${descHtml}</div></div>`;
   fillYrs($('#main'));
   // clicar num nome muda o perfil ativo e recentra a árvore; clicar no centro abre a ficha
-  const pick=id=>{if(id===undefined)return;if(id===A)go(id);else recentra(id)};
+  const pick=id=>{if(id===undefined)return;if(id===A||!CPERFIL)go(id);else recentra(id)};
   const recentra=id=>{CUR=id;document.querySelectorAll('.row').forEach(r=>r.setAttribute('aria-current',r.dataset.id==String(id)));renderTree()};
-  $('#main').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const p=BY[b.dataset.go];if(!p)return;if(p.id===A){go(p.id);return}recentra(p.id)});
+  $('#main').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const p=BY[b.dataset.go];if(!p)return;if(p.id===A||!CPERFIL){go(p.id);return}recentra(p.id)});
   // mudar a âncora aqui não sai da vista árvore: o endereço fica sempre em #arvore
   const stay=id=>{if(BY[id])CUR=id;if(location.hash==='#arvore')setAnchor(id);else{setAnchor(id,true);location.hash='arvore'}};
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>stay(BY[b.dataset.anc].id));
-  const r2=$('#ancreset2');if(r2)r2.onclick=()=>{CUR=ancA();renderTree()};
+  const r2=$('#ancreset2');if(r2)r2.onclick=CPERFIL?()=>{CUR=ancA();renderTree()}:()=>stay(null);
   // «mais ascendentes» / «mais descendentes» / «irmãos»: mudam a âncora (Tiago, 22/11)
   window.APP.media($('#main'));
   tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
@@ -587,7 +620,7 @@ function renderTree(){
     else if(act==='as'){const e=asb.find(z=>z[0]===b.dataset.tk);if(e){if(b.dataset.xp)togX('as',e[1]);else showSibs(e[1],b.dataset.tk,tin0,stay,pick,'as')}return}
     else if(act==='ro'){const e=(tin0._rob||[]).find(z=>z[0]===b.dataset.tk);if(e)showSibs(e[1],b.dataset.tk,tin0,stay,pick,'ro');return}
     else if(act==='cj'){const k=b.dataset.tk;const e=cjb.find(z=>z[0]===k);if(e)showSibs(e[1],k,tin0,stay,pick,'cj');return}
-    if(id!==null&&id!==undefined&&BY[id])recentra(id)});
+    if(id!==null&&id!==undefined&&BY[id])(CPERFIL?recentra:stay)(id)});
   // «outros cônjuges»: cônjuges de quem está na árvore que a árvore não mostra (os dos pais/avós, dos cônjuges da âncora, dos cônjuges dos filhos e dos netos)
   const cjb=[],cjl={},cjo={};
   const addcj=(tk,x,side)=>{if(x===null||x===undefined)return;const L=kCj(x).filter(y=>!shown.has(y));if(L.length){const ja=kCj(x).some(y=>shown.has(y));   // «outro(s) cônjuge(s)» só se já se mostra algum cônjuge da pessoa
@@ -885,7 +918,8 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
 let LNCUR=null;
 // a linha de parentesco vai até à Pessoa associada (Tiago 13/12; antes, desde 05/12, ia até à âncora)
 let LNA={a:null};
-function lnBase(p){const A=EGO;if(A===EGO||!BY[A])return {ln:p.ln,pr:p.pr,nm:egoNome()};
+function lnBase(p){const A=INT&&ANCORA!==null?ANCORA:EGO;   // artifact: parentescos até à âncora escolhida (05/12); webapp: até à Pessoa associada (13/12)
+  if(A===EGO||!BY[A])return {ln:p.ln,pr:p.pr,nm:egoNome()};
   if(LNA.a!==A)LNA={a:A,L:egoLines(A),K:egoKin(A)};const q=BY[A],w=String(q.n0||q.n).replace(/\(.*?\)/g,'').trim().split(/\s+/),k=LNA.K.get(p.id);
   return {ln:LNA.L.get(p.id)||[],pr:k?k.pr:'sem ligação conhecida',nm:w[0]+(w.length>1?' '+w[w.length-1]:'')}}
 function linha(p,ln){
@@ -923,7 +957,7 @@ const NOTAVEL=new Set(['Profissão','Ocupação','Educação','Graduação','Deg
 function fotoBox(p){
   // só quando existe imagem; sem foto não se mostra nada
   const f=p.ft; if(!f||!f.web)return '';
-  const img=`<a class="foto" data-mh="${esc(f.web)}" target="_blank" rel="noopener" title="${esc('Foto: '+(f.fonte||''))}"><img data-m="${esc(f.web)}" alt="Foto de ${esc(p.n)}"></a>`;
+  const img=`<a class="foto" data-mh="${esc(f.web)}" target="_blank" rel="noopener" title="${esc(INT?`Foto: ${f.fonte||''}${f.licenca?' · '+f.licenca:''}${f.autor?' · '+f.autor:''} · ${f.estado_mh==='no_mh'?'no MyHeritage':(LBL[f.estado_mh]||f.estado_mh)}`:'Foto: '+(f.fonte||''))}"><img data-m="${esc(f.web)}" alt="Foto de ${esc(p.n)}"></a>`;
   if(!f.licenca&&!f.autor)return img;
   const src=f.url_pagina?`<a href="${esc(f.url_pagina)}" target="_blank" rel="noopener">fonte</a>`:'';
   return `<figure class="fotof">${img}<figcaption>${f.autor?esc(f.autor)+' · ':''}${esc(f.licenca||'')}${src?' · '+src:''}<br>${pill(f.estado_mh)}${f.mh_tem_outra?' <span class="muted">(o MH tem outra foto principal)</span>':''}</figcaption></figure>`;
@@ -938,7 +972,8 @@ function notaveis(p){
 }
 // ---------- pop-up da pessoa (v397, Tiago 05/12): clicar no NOME ou na FOTO de uma caixa da árvore abre o resumo; os outros cliques ficam como estavam
 let MODAL_ID=null;
-function ensureDet(cb){cb&&cb()}   // webapp: fontes/notas (det.json) já vêm nos dados (exportar.py)
+function ensureDet(cb){if(!INT||DET||!DETload&&!(BY[MODAL_ID]&&BY[MODAL_ID].dk)){cb&&cb();return}if(!DETload){DETload=true;fetch('det.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{DET=j||{};hidrataDet();cb&&cb()})}}   // webapp: fontes/notas já vêm nos dados (exportar.py); artifact: det.json a pedido
+function ensureTrans(L,cb){if(!INT)return;if(TR){hidrataTrans();cb&&cb();return}if(L.some(e=>e&&e.tid&&!e.trans)&&!TRload){TRload=true;fetch('trans.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{TR=j||{};hidrataTrans();cb&&cb()})}}   // artifact: trans.json a pedido
 function modalHtml(p){
   const L=(f)=>[f.data,f.local].filter(Boolean).join(' · ');
   const F=(t)=>(p.f||[]).filter(f=>t.includes(f.tipo)&&(f.data||f.local)).map(f=>`<div class="mrow"><b>${esc(f.tipo==='Batizado'?'Batismo':f.tipo)}</b> ${esc(L(f))}</div>`).join('');
@@ -953,24 +988,27 @@ function modalHtml(p){
   <div class="msec"><div class="mrow"><b>Pais</b> ${lk(p.pa)}</div><div class="mrow"><b>Cônjuges</b> ${lk(p.cj)}</div><div class="mrow"><b>Filhos</b> ${lk(p.fl)}</div></div>
   ${nota?`<div class="msec mnota">${esc(String(nota).slice(0,320))}${String(nota).length>320?'…':''}</div>`:''}
   <div class="msec muted">${ns?ns+(ns>1?' assentos':' assento'):'Sem assentos'}${nsrc?' · '+nsrc+(nsrc>1?' fontes do perfil':' fonte do perfil'):''}</div>
-  <div class="mbtns"><button type="button" class="mctr" data-mctr="${esc(p.id)}">Centrar a árvore aqui</button><button type="button" class="mfull" data-mfull="${esc(p.id)}">Abrir página completa</button><button type="button" class="mclose">Fechar</button></div>`}
+  <div class="mbtns">${CPERFIL?`<button type="button" class="mctr" data-mctr="${esc(p.id)}">Centrar a árvore aqui</button>`:''}<button type="button" class="mfull" data-mfull="${esc(p.id)}">Abrir página completa</button><button type="button" class="mclose">Fechar</button></div>`}
 function modalClose(){const m=document.getElementById('pmodal');if(m)m.remove();MODAL_ID=null}
 function modalOpen(id){
   const p=BY[id];if(!p)return;MODAL_ID=p.id;
   let m=document.getElementById('pmodal');
   if(!m){m=document.createElement('div');m.id='pmodal';m.className='pmodal';m.innerHTML='<div class="pmbox" role="dialog" aria-modal="true" aria-labelledby="mtit"><button type="button" class="mx" aria-label="Fechar">✕</button><div id="pmbody"></div></div>';document.body.appendChild(m);
     m.addEventListener('click',e=>{if(e.target===m||e.target.closest('.mx,.mclose'))return modalClose();const l=e.target.closest('[data-mid]');if(l)return modalOpen(l.dataset.mid);const c=e.target.closest('[data-mctr]');if(c){const q=BY[c.dataset.mctr];modalClose();if(q){CUR=q.id;if(location.hash==='#arvore')renderTree();else location.hash='arvore'}return}const f=e.target.closest('[data-mfull]');if(f){const i=f.dataset.mfull;modalClose();go(i)}})}
-  const draw=()=>{const q=BY[MODAL_ID];if(q){const b=document.getElementById('pmbody');b.innerHTML=modalHtml(q);if(window.APP&&APP.media)APP.media(b)}};draw();ensureDet(draw);
+  const draw=()=>{const q=BY[MODAL_ID];if(q){const b=document.getElementById('pmbody');b.innerHTML=modalHtml(q);if(window.APP&&APP.media)APP.media(b)}};draw();ensureDet(draw);ensureTrans(p.ig||[],null);
   const b=m.querySelector('.mclose');b&&b.focus()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('pmodal')){e.stopPropagation();modalClose()}},true);
 document.addEventListener('click',e=>{const t=e.target.closest('#tin .tb .tn[data-go], #tin .tb img');if(!t)return;const b=t.closest('.tb'),n=b&&b.querySelector('.tn[data-go]');if(!n)return;e.preventDefault();e.stopPropagation();modalOpen(n.dataset.go)},true);
 function show(p){
+  if(INT&&p){if(!DET&&p.dk&&!DETload){DETload=true;fetch('det.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{DET=j||{};hidrataDet();if(CUR!=null&&BY[CUR])show(BY[CUR])})}
+    if(!TR)ensureTrans(p.ig||[],()=>{if(CUR!=null&&BY[CUR])show(BY[CUR])})}
   if(!p){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
   FXP=p;CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
-  H.push(`<div class="sec">${p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
-   <div class="hd">${fotoBox(p)}<div class="hdt"><h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?'<span class="ancc cur" role="img" aria-label="Âncora atual" title="Âncora atual">⚓\uFE0E</span>':!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="Ancorar aqui" title="Ancorar aqui">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore centrada nesta pessoa">Árvore</button></div></div></div>
+  H.push(`<div class="sec">${INT?`<div class="meta"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:'por criar no MyHeritage'}</span>${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>`:p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
+   <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?`<span class="ancc cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore ${CPERFIL?'centrada ':''}nesta pessoa">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
+   ${INT?`<div class="meta">${['no_mh',...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
   H.push(sec('linha','Linha de parentesco',linha(p)));
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
@@ -981,8 +1019,11 @@ function show(p){
    <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
+  if(INT&&p.sl)H.push(`<div class="kv"><span class="pill s-local">só fonte local</span> ${p.sl} facto${p.sl>1?'s':''} desta pessoa só ${p.sl>1?'têm':'tem'} como fonte um documento das pastas Mota/Albuquerque.</div>`);
+  if(INT&&p.dc.length)H.push(`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`);
   if(window.APP&&APP.podeContribuir&&APP.podeContribuir(p.id))H.push(sec('contrib','Contribuir',`<div class="contrib" data-pid="${esc(p.id)}"></div>`));   /* contribuições dos utilizadores (Tiago 13/12) */
   if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${escOrig(q.o)}</span></div></div>`).join('')}</div>`));
+  if(INT&&p.ex.length)H.push(sec('extracoes',`Extrações de correspondências (${p.ex.length})`,`<div class="items">${p.ex.map(e=>`<div class="item">${pill(e.s)}<div>j${e.j}, lote ${e.l}: ${esc(e.n)}${e.d?`<details><summary>Dados da correspondência</summary><div class="box">${esc(e.d)}</div></details>`:''} <span class="mono muted">${esc(e.o)}</span></div></div>`).join('')}</div>`,true));
   if(p.nt.length)H.push(sec('notas',`Notas (${p.nt.length})`,`<div class="items">${p.nt.map(n=>`<div class="item">${pill(n.s)}<details><summary>${esc(n.k||'nota')} <span class="mono muted">${escOrig(n.o)}</span></summary><div class="box">${esc(n.t)}</div></details></div>`).join('')}</div>`));
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
   if(p.cf&&p.cf.length){const nA=new Set(p.cf.map(c=>c.f)).size,lig=t=>esc(t).replace(/\b1\d{6}\b/g,i=>BY[+i]?esc(BY[+i].n):i);
@@ -991,7 +1032,7 @@ function show(p){
     const b=e.box?`<div class="mark" style="left:${e.box[0]*100}%;top:${e.box[1]*100}%;width:${(e.box[2]-e.box[0])*100}%;height:${(e.box[3]-e.box[1])*100}%"></div>`:'';
     const dl=(e.dec||[]).map(x=>{const d=p.dc.find(y=>y.did===x);return d?`${esc(x)} «${esc(d.campo)}»`:esc(x)}).join(', ');
     return `<figure class="asimg" data-igf="${esc(e.f)}"${e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`:fxDaImg(p,i).some(o=>okBox(o.x.box))?'':`<a class="frame" data-mh="img/${esc(e.f)}" data-lb="${esc(e.f)}" data-box="${esc(JSON.stringify(e.box||null))}" data-cap="${esc((e.titulo||'')+' · '+e.f)}" title="Abrir a imagem"><img data-m="img/${esc(e.f)}" loading="lazy" alt="${esc(e.what||e.f)}">${b}</a>`}
-      <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong></div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
+      <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong>${INT&&e.estado_mh?' '+(e.estado_mh==='no_mh'?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
       ${e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}
       ${(()=>{const btF=t=>e.neg?boldNeg(t,e.neg,e.nx):e.dec&&!e.fact?boldPessoa(t,p,false,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what),bt=t=>e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):e.dec&&!e.fact?boldPessoa(t,p,false,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what);
         const L=fxDaImg(p,i);if(!L.length)return e.trans?`<div class="trans">${btF(e.trans)}</div>`:'<div class="muted">Sem transcrição.</div>';
@@ -1003,6 +1044,7 @@ function show(p){
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`}).join('')}</div>`))}
+  if(INT&&p.cri.length)H.push(sec('corresp',`Correspondências por aplicar no site (${p.cri.length})`,`<div class="muted">${p.cri.map(x=>`${x.a==='confirm'?'confirmar':'rejeitar'} j${x.j} (lote ${x.l})`).join(' · ')}</div>`,true));
   {const h=outrasFontes(p);if(h)H.push(h)}   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
   $('#main').innerHTML=H.join('');
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
@@ -1010,7 +1052,7 @@ function show(p){
   $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));if(window.APP.contribFicha)window.APP.contribFicha($('#main'),p);
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
-  $('#main').querySelectorAll('[data-arv]').forEach(b=>b.onclick=()=>{const q=BY[b.dataset.arv];if(q)CUR=q.id;location.hash='arvore'});   /* «Árvore» ao lado do ⚓: abre a árvore centrada nesta pessoa (artifact v320) */
+  $('#main').querySelectorAll('[data-arv]').forEach(b=>b.onclick=CPERFIL?()=>{const q=BY[b.dataset.arv];if(q)CUR=q.id;location.hash='arvore'}:()=>{setAnchor(BY[b.dataset.arv].id,true);location.hash='arvore'});   /* «Árvore» ao lado do ⚓: abre a árvore centrada nesta pessoa (artifact v320) */
   if(window.innerWidth<=820)$('#main').scrollIntoView({block:'start'});
 }
 
@@ -1066,8 +1108,8 @@ function limpa(t){
 const VAZIO=/^[\s·,;:.—–()«»*-]*$/;
 let LIMPOS=0;
 function limpaDOM(raiz){
-  if(/^#gestao/.test(location.hash))return;   /* webapp: só a vista de gestão fica de fora */
-  if(raiz.nodeType!==1){if(raiz.nodeType===3&&INTERNO.test(raiz.nodeValue)){raiz.nodeValue=limpa(raiz.nodeValue);LIMPOS++}return}
+  if(/^#(gestao|decisoes|operador|validar|tiago)/.test(location.hash))return;   /* gestão (webapp) e vistas de decisões (artifact) ficam de fora */
+  if(raiz.nodeType!==1){if(raiz.nodeType===3&&!/^(SCRIPT|STYLE|TEXTAREA)$/.test(raiz.parentNode&&raiz.parentNode.nodeName)&&INTERNO.test(raiz.nodeValue)){raiz.nodeValue=limpa(raiz.nodeValue);LIMPOS++}return}
   for(const b of [raiz,...raiz.querySelectorAll('.item,.box,li')])if(b.matches('.item,.box,li')&&BLOCO_INTERNO.test(b.textContent)){b.remove();LIMPOS++}
   const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT),L=[];let n;
   while((n=w.nextNode()))if(INTERNO.test(n.nodeValue)&&!/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.nodeName))L.push(n);
@@ -1174,7 +1216,7 @@ function fxList(f){
   const cit=citadas(f).filter(c=>!reais.some(x=>(String(x.titulo)+' '+String(x.ref)+' '+String(x.link)).includes(c.u)));
   const fontes=reais.map(x0=>{
     // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
-    const x=x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box,boxes:x0.boxes}:x0;
+    const x=!INT&&x0.tipo==='documento oficial'?{tipo:x0.tipo,titulo:x0.titulo,papel:x0.papel,img:x0.img,box:x0.box,boxes:x0.boxes}:x0;
     const e=(x.ig!=null&&FXP&&FXP.ig)?FXP.ig[x.ig]:null;
     const bold=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):(FXP?boldPessoa(t,FXP,true,''):esc(t));
     const cls='fx-'+String(x.tipo).replace(/\s+/g,'-');
@@ -1273,7 +1315,8 @@ function srcPop(tit,sub,L,ext){
     m.querySelectorAll('.frame').forEach(fr=>{const k=fr.querySelector('.mark'),im=fr.querySelector('img');if(!k||!im)return;const go=()=>{if(!fr.isConnected||!im.offsetHeight)return;fr.scrollTop=Math.max(0,k.offsetTop-(fr.clientHeight-k.offsetHeight)/2)};if(window.ResizeObserver)new ResizeObserver(go).observe(im);im.addEventListener('load',()=>requestAnimationFrame(go),{once:true});requestAnimationFrame(go)});if(window.APP&&APP.media)APP.media(m)};   // abre no trecho marcado
   draw();document.body.append(m);
   m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-spx]'))m.remove()});
-}   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans)
+  ensureTrans(L.map(([q,,x])=>x.ig!=null&&q.ig?q.ig[x.ig]:null),()=>{if(m.isConnected)draw()});
+}   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans); no artifact vêm de trans.json
 function srcGo(el){const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q),(T,q2,f)=>hlProf(T,[profCurta(q),f.valor,f.desc]))}
   else if(d.sp==='n'||d.sp==='d'){const q=BY[d.a],w=d.sp;if(q)srcPop(EVT[w][2],q.n,evSrc(q,w),(T,q2,f)=>hlEvExt(T,q,f,w))}
   else if(d.sp==='mo'){const q=BY[d.a],o=d.o;if(q)srcPop('Condecoração: '+o,q.n,medOSrc(q,o),(T,q2,f)=>hlProf(T,[o]).concat(hlData(T,f.data)))}
