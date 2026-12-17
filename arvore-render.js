@@ -4,9 +4,9 @@
      PG.interno=true  → artifact (vista interna): estados do MH e decisões, filtros de pendentes, det.json/trans.json/web.json a pedido,
                         escolha da pessoa associada no browser; as funções só do artifact (applyLive, initDb, queue, decisoes…) vêm no index.html dele.
      PG.interno=false → webapp: login/famílias/gestão/contribuições em app.js + arvore-web.js.
-     PG.centro='perfil' (webapp: a árvore centra-se no perfil ativo) | 'ancora' (artifact: a árvore centra-se na âncora).
+     (17/12: o centro da árvore é sempre o perfil ativo, nas duas páginas; deixou de haver PG.centro.)
    Imagens: sempre data-m (img) / data-mh (link) + APP.media(raiz) e APP.url(caminho); a webapp assina URLs, o artifact usa U() (assets.json). */
-const PG=Object.assign({interno:false,centro:'perfil'},window.PG||{}),INT=!!PG.interno,CPERFIL=PG.centro!=='ancora';
+const PG=Object.assign({interno:false},window.PG||{}),INT=!!PG.interno,CPERFIL=true;   /* centro da árvore = perfil ativo nas DUAS páginas (Tiago 17/12); os ramos !CPERFIL ficam inertes */
 let GESTOR=INT,CTX={};   // GESTOR: a webapp liga-o no arranque (gestor da família); no artifact é sempre o Tiago
 const LBL={no_mh:'no MyHeritage',por_gravar:'por gravar',por_decidir:'à espera do Tiago',por_validar:'por validar',diferente_mh:'diferente do MH',rejeitado:'rejeitado',substituida:'substituída',info:'info'};
 const PEND=['por_gravar','por_decidir','por_validar','diferente_mh'];
@@ -431,7 +431,7 @@ const medK=t=>/\bOrdem\b/.test(t)?'':/Munic/i.test(t)?'tmun':'tmil';   // ordem 
 const medalha=q=>{const L=ordensDe(q),sx=q.s==='F'?'a':'o';return [['','com ordem honorífica'],['tmil','militar'],['tmun','com medalha municipal']].map(([k,t])=>{const M=L.filter(x=>medK(x)===k),S=M.length&&medSrc(q,k).length;return M.length?`<span class="tmed ${k}${S?' src':''}"${S?` data-sp="m" data-a="${esc(q.id)}" data-k="${k}" tabindex="0"`:''} role="${S?'button':'img'}" aria-label="Condecorad${sx} ${t}" title="${esc(M.join('\n'))}">🎖\uFE0F</span>`:''}).join('')};
 const PROF_GEN=[[/^(oficial d[ao] (ex[ée]rcito|marinha)|capit[ãa]o|coronel|general|tenente|comandante|major|alferes)/i,'Militar'],[/^(ju[ií]z|desembargador|delegado do procurador)/i,'Juiz'],[/^(padre|vig[áa]rio|c[óo]nego|abade|arcebispo|bispo|cardeal|prior|reitor da igreja)/i,'Clérigo'],[/^(negociante|vendeiro|mercador|contratador)/i,'Comerciante'],[/^toz?ador/i,'Tosador'],[/^oficial de (carpinteiro|sapateiro|alfaiate|pedreiro)/i,m=>m[1]],[/^(presidente|administrador|ceo|diretor|director)/i,'Gestor']];   // profissão generalizada (Tiago 05/12): militar, gestor, juiz, clérigo… — os ofícios ficam como estão
 const profGen=(t,q)=>{for(const [r,g] of PROF_GEN){const m=r.exec(t);if(m){let x=typeof g==='function'?g(m):g;x=x.charAt(0).toUpperCase()+x.slice(1).toLowerCase();if(q.s==='F'&&x==='Gestor')x='Gestora';return x}}return t};
-const profCurta=q=>{if(q.pp)return q.pp==='-'?'':q.pp;   /* profissão principal escolhida (arvore/prof_principal.json): a que melhor descreve a pessoa, generalizada (Tiago 05/12) */const fs=(q.f||[]).filter(f=>(f.tipo==='Profissão'||f.tipo==='Ocupação')&&(f.valor||f.desc)&&!/\bD\d{4}\b|^Complemento/.test(f.valor||f.desc));   /* sem notas internas («Complemento à D0400…») */if(!fs.length)return'';const yr=f=>{const m=/\d{4}/.exec(f.data||'');return m?+m[0]:-1},da=fs.filter(f=>yr(f)>0),f=da.length?da.reduce((a,b)=>yr(b)>yr(a)?b:a):fs[fs.length-1];
+const profCurta=q=>{if(q.pp)return q.pp==='-'?'':q.pp;   /* profissão principal escolhida (arvore/prof_principal.json): a que melhor descreve a pessoa, generalizada (Tiago 05/12) */const fs=(q.f||[]).filter(f=>(f.tipo==='Profissão'||f.tipo==='Ocupação')&&(f.valor||f.desc)&&!/\bD\d{4,}\b|^Complemento/.test(f.valor||f.desc));   /* sem notas internas («Complemento à D0400…») */if(!fs.length)return'';const yr=f=>{const m=/\d{4}/.exec(f.data||'');return m?+m[0]:-1},da=fs.filter(f=>yr(f)>0),f=da.length?da.reduce((a,b)=>yr(b)>yr(a)?b:a):fs[fs.length-1];
   let t=String(f.valor||f.desc).trim().replace(/^(Profiss[ãa]o|Ocupa[çc][ãa]o)\s*:\s*/i,'');t=t.split(/\.\s*Fonte|[;(,—]| - |\. /)[0].trim().replace(/^[ .:]+|[ .:]+$/g,'');t=profGen(t,q);return t.length>40?t.slice(0,39).trimEnd()+'…':t};   // profissão curta por baixo do nome (Tiago 05/12)
 const conhecidoPor=q=>{const nn=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''),ns=[];for(const v of q.nv||[]){if(v.t!=='anterior'&&v.t!=='alcunha')continue;const x=String(v.v||'').trim();if(v.ox||!x||/^\(nome desconhecido\)/i.test(x)||nn(x)===nn(q.n))continue;const sw=w=>w.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''),W0=new Set(String(q.n).split(/\s+/).map(sw).filter(Boolean));if(x.split(/\s+/).map(sw).filter(Boolean).every(w=>W0.has(w)))continue;   // regra B: todas as palavras já estão no nome atual → não repete
 const t=v.t==='alcunha'?'«'+x+'»':x;if(!ns.includes(t))ns.push(t)}return ns.length?'conhecid'+(q.s==='F'?'a':'o')+' por '+ns.join(' · '):''};   // nomes pelos quais era conhecida (anterior/alcunha), só na caixa (Tiago 05/12)
@@ -1065,7 +1065,7 @@ function outrasFontes(p){
   return sec('outras',`Outras fontes (${n})`,`${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}`,true);
 }
 // ---- sem referências internas na ficha (Tiago 13/12: «Nos factos, não faças referências a decisões»): filtro geral sobre o que é mostrado; a vista «Decisões» fica como está
-const INTERNO=/\bD\d{4}\b|\blotes? ?\d|por_gravar|(pelo|do|ao) (Arquiteto|Decidor|Operador)\b|\bDecidor\b|local_[0-9a-f]{6}|sessão local|\.(jsonl|md|py|ged)\b|\b(arvore|work|biografias|assentos|staging)\/|§ ?\d|pedido do Tiago|enviad[oa]s? pelo Tiago|NÃO guardados|\bMOTA-(HIST|LISTA)\b|subagente|delegad[oa] pelo Tiago/i;
+const INTERNO=/\bD\d{4,}\b|\blotes? ?\d|por_gravar|(pelo|do|ao) (Arquiteto|Decidor|Operador)\b|\bDecidor\b|local_[0-9a-f]{6}|sessão local|\.(jsonl|md|py|ged)\b|\b(arvore|work|biografias|assentos|staging)\/|§ ?\d|pedido do Tiago|enviad[oa]s? pelo Tiago|NÃO guardados|\bMOTA-(HIST|LISTA)\b|subagente|delegad[oa] pelo Tiago/i;
 const BLOCO_INTERNO=/subagente|\bVaga \d|CONCLUSÃO \(lotes|\bNOVOS\b[^]*pessoas\.jsonl/;   /* diário de pesquisa: sai o bloco inteiro */
 function limpaParenteses(t){
   let out='',i=0;
@@ -1086,12 +1086,12 @@ function limpa(t){
   let s=limpaParenteses(t)
     .replace(/(Imagem|Ficheiro):\s*`(assentos|arvore|work|biografias)\/[^`]*`\.?/g,'').replace(/\s*[;,]?\s*peço[^.;\n]*ao (Arquiteto|Decidor)\b/g,'')
     .replace(/[^.\n;»]*(OK do Arquiteto|[Ll]eitura por subagente|delegad[oa] pelo Tiago)[^.\n;«]*\.?/g,'').replace(/\b(Leitura|Correção) do (Arquiteto|Decidor)\b/g,'$1').replace(/\bDecidor\b,?\s*/g,'')
-    .replace(/Ligad[ao]s? a D\d{4}(\s*«(?:[^«»]|«[^»]*»)*»)?(\s*(,|e)\s*D\d{4}(\s*«(?:[^«»]|«[^»]*»)*»)?)*\s*(…|\.\.\.)?\.?/g,'')
+    .replace(/Ligad[ao]s? a D\d{4,}(\s*«(?:[^«»]|«[^»]*»)*»)?(\s*(,|e)\s*D\d{4,}(\s*«(?:[^«»]|«[^»]*»)*»)?)*\s*(…|\.\.\.)?\.?/g,'')
     .replace(/(fonte local )?\bMOTA-HIST\b/g,'Histórico dos Ascendentes (Rui Mota)').replace(/(fonte local )?\bMOTA-LISTA\b/g,'Lista de Ascendentes (Rui Mota)')
     .replace(/[,;]?\s*enviad[oa]s? pelo Tiago[^;.]*/gi,'').replace(/\s*Imagens e números NÃO guardados[^.]*(\.|$)/gi,'')
     .replace(/[,;]?\s*((re)?(vist|transcrit|lid|verificad|conferid)[oa]s?|releitura|complemento conferido)\b[^;.()«»]{0,60}?\b(pelo|do) (Arquiteto|Decidor|Operador)\b[^;.()«»]*/gi,'')
     .replace(/(confirmação\s*)?\(?(c[óo]pias? em |[;,]?\s*image(m|ns) (em )?|ficheiro |procurad[oa] em |procurei em )?(\.\.\/)?\b((arvore|work|biografias|assentos|staging)\/[^\s)»,;]*|[\w-]+\.(jsonl|md|py|ged)(:\d+)?\b)\)?/gi,'')
-    .replace(/(?:\s*[—–])?\s*(?:\b(?:ref\.?:?|ver|cf\.|decis(?:ão|ões)|nota)\s+)?\bD\d{4}\b(?:\s*(?:[,;\/+→-]|e)\s*D\d{4}\b)*(?:\s*«[^»]*»)?:?/gi,'')
+    .replace(/(?:\s*[—–])?\s*(?:\b(?:ref\.?:?|ver|cf\.|decis(?:ão|ões)|nota)\s+)?\bD\d{4,}\b(?:\s*(?:[,;\/+→-]|e)\s*D\d{4,}\b)*(?:\s*«[^»]*»)?:?/gi,'')
     .replace(/\bLote \d+\s*[—–-]\s*/g,'').replace(/(?:\b(?:Com|No|Nos|Ver) )?(?:\b(?:o|os) )?\blotes? ?\d+(?:\s*[–—-]\s*\d+)?,?/gi,'')
     .replace(/[^.\n;»]*\b(do|pelo|ao) (Arquiteto|Operador)\b[^.\n;«]*\.?/g,'')
     .replace(/\s*§ ?\d+/g,'').replace(/\bpedido do Tiago[^;.)»]*/gi,'').replace(/\bsessão local_?[0-9a-f]*/gi,'');
@@ -1205,7 +1205,7 @@ const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${es
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
 const escOrig=s=>/\.ged\b|GEDCOM/i.test(String(s||''))?'':esc(s||'');
 /* o texto do facto não repete a fonte que já aparece por baixo, nem mostra recados internos (Tiago 12/12) */
-const semRecados=s=>String(s||'').replace(/\s*\(\s*(?:ver\s+)?D\d{4}(?:\s*(?:[,;\/+→-]|e)\s*D\d{4})*\s*\)/g,'').replace(/^\s*Complemento à D\d{4}\s*[:.—-]?\s*/i,'').replace(/\s*\([^()]*(?:a pedir|Pesquisa de arquivos|pesquisar a cota)[^()]*\)/gi,'');
+const semRecados=s=>String(s||'').replace(/\s*\(\s*(?:ver\s+)?D\d{4,}(?:\s*(?:[,;\/+→-]|e)\s*D\d{4,})*\s*\)/g,'').replace(/^\s*Complemento à D\d{4,}\s*[:.—-]?\s*/i,'').replace(/\s*\([^()]*(?:a pedir|Pesquisa de arquivos|pesquisar a cota)[^()]*\)/gi,'');
 const semClausula=s=>{const t=semRecados(s),m=t.match(/\s*Fontes?:\s*((?:(?!Fontes?:)[\s\S])*?)consultad[oa]s? (?:em )?\d\d\/\d\d\/\d{4}\.?\s*$/);if(!m)return t.trim();const p=m[1].split(';');return p.length>1&&!p.every(x=>/https?:\/\//.test(x))?t.trim():t.slice(0,m.index).trim()};
 const mesmoTexto=(a,b)=>{const n=s=>semClausula(s).toLowerCase().replace(/[\s.,;:]+/g,'');return !!n(a)&&n(a)===n(b)};
 const codigos=x=>String(x||'').match(/\b[A-Z]{3,}\d*(?:\/\d+)*\/[A-Z]+\d+\b|\bm\d{3,5}\b|ALB-IMG-\d+|Rui Manuel|casamento n\.º \d+\/\d{4}/g)||[];
