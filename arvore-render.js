@@ -1255,10 +1255,21 @@ const citadas=f=>{const L=[];for(const t of [f.valor,f.desc])for(const k of semR
 const nivel=u=>/geneall\.net/.test(u)?'Geneall':/ordens\.presidencia|diariodarepublica|dre\.pt|digitarq|arquivos\./.test(u)?'oficial':/myheritage\./.test(u)?'outra árvore':'publicação';
 const urls=t=>[...new Set((String(t||'').match(/https?:\/\/[^\s"<>)\]»«,;]+/g)||[]).map(u=>u.replace(/[.,;:)»']+$/,'')))];
 const ligar=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+/* fontes de um facto (Tiago 17/12): a oficial (assento, documento oficial) vem primeiro; havendo oficial, não se mostram
+   os dossiers Albuquerque, o «Histórico de Ascendentes» de Rui Mota nem a árvore MyHeritage do Tiago (GEDCOM) */
+const fxTxt=x=>[x.titulo,x.ref].join(' ');
+/* oficial = assento ou documento oficial — exceto deduções e notas GEDCOM com esse tipo; e também registos oficiais guardados com outro tipo,
+   reconhecidos pela cota (PT-AD…-PRQ, ADBM/ADBGC TMC…), pela conservatória (CRC, registo civil) ou pela imagem do assento (revisão por sub-agentes 17/12) */
+const fxOficial=x=>{const t=fxTxt(x);if(/^\s*dedu[çc][ãa]o|\bGEDCOM\b|sem assento online/i.test(t))return false;
+  return /^(assento|documento oficial)$/.test(x.tipo)||/\bPT[-\/]AD[A-Z]{2,5}[-\/]PRQ\b|\bAD(BM|BGC)\s+TMC\d|\bCRC\b|registo civil|—\s*Assento:|imagem do assento|^\s*Assento n\.º|\b(batismo|casamento)s?(\s+\d{4},)?\s+n\.º\s*\d+\/\d{4}/i.test(t)};
+const fxFamilia=x=>{const t=[x.titulo,x.ref,x.link].join(' ');
+  return /dossier\s+(mestre\s+)?albuquerque/i.test(t)||/Rui\s+(Manuel\s+de\s+Almeida\s+)?Mota\b[^()]{0,40}(Hist[óo]rico|Lista)|Hist[óo]rico\s+d[eo]s?\s+ascendentes|Rui Mota_/i.test(t)
+    ||/\bGEDCOM\b|Verifica[çc][ãa]o do Operador|[áa]rvore\s+(MH|MyHeritage)\b/i.test(t)};
+const fxOrdena=L=>L.some(fxOficial)?[...L.filter(fxOficial),...L.filter(x=>!fxOficial(x)&&!fxFamilia(x))]:L;
 function fxList(f){
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'publicação','outra árvore':'outra árvore',outra:'outra'};
   const feitas=new Set(),caps=t=>capsOf(t,FXP).map(c=>capF(c,f)).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
-  const todas=f.fx||[],reais=semRepetidas(todas.filter(x=>!naoFonte(x)).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x)),txt=[f.valor,f.desc].join(' ');
+  const todas=f.fx||[],reais=semRepetidas(fxOrdena(todas.filter(x=>!naoFonte(x))).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x)),txt=[f.valor,f.desc].join(' ');
   const cit=citadas(f).filter(c=>!reais.some(x=>(String(x.titulo)+' '+String(x.ref)+' '+String(x.link)).includes(c.u)));
   const fontes=reais.map(x0=>{
     // CC, BI e passaportes: imagem só a tapada; nunca números, ref nem excerto (ordens §19, 30/11)
