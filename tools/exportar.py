@@ -146,8 +146,13 @@ def pedido(metodo, url, k, corpo=None, tipo='application/json', extra=None):
     except urllib.error.HTTPError as e:
         sys.exit(f'{metodo} {url.split("?")[0]} → {e.code}: {e.read()[:300].decode(errors="replace")}')
 
-def enviar(camadas, img_dir, paths):
+def enviar(camadas, img_dir, paths, fichas=None, R=None):
     sb, k = url_supabase(), chave()
+    # fichas ANTES da camada: quando a webapp vê a versão nova, os blocos dessa versão já lá estão
+    for p_, b_ in (fichas or {}).items():
+        pedido('POST', f'{sb}/storage/v1/object/arvore/{urllib.parse.quote(p_)}', k, b_, 'application/gzip', {'x-upsert': 'true'})
+    if fichas:
+        print(f'fichas: {len(fichas)} blocos enviados')
     for nome, dados in camadas.items():
         corpo = json.dumps(dados, ensure_ascii=False, separators=(',', ':')).encode()
         ver = hashlib.sha256(corpo).hexdigest()[:16]
@@ -157,7 +162,7 @@ def enviar(camadas, img_dir, paths):
         pedido('POST', f'{sb}/rest/v1/arvore_export?on_conflict=camada', k, linha, extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
         print(f'camada {nome}: {len(corpo)/1e6:.1f} MB ({len(gz)/1e6:.1f} MB comprimida), versão {ver}')
     # relações (âmbito das contribuições): upsert com a versão desta exportação e apaga as pessoas que já não existem
-    R = relacoes(camadas['familia']); rv = hashlib.sha256(json.dumps(R, sort_keys=True).encode()).hexdigest()[:16]
+    R = R if R is not None else relacoes(camadas['familia']); rv = hashlib.sha256(json.dumps(R, sort_keys=True).encode()).hexdigest()[:16]
     for i in range(0, len(R), 1000):
         pedido('POST', f'{sb}/rest/v1/arvore_rel?on_conflict=pessoa_id', k, json.dumps([{**r, 'versao': rv} for r in R[i:i + 1000]]).encode(), extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
     pedido('DELETE', f'{sb}/rest/v1/arvore_rel?versao=neq.{rv}', k, extra={'Prefer': 'return=minimal'})
@@ -255,13 +260,28 @@ def main():
                 p['wc'] = L; n_wc += len(L)
         print(f'web.json: {n_wc} capturas de sites')
     fam = familia(d)
+    REL = relacoes(fam)   # antes da partição: lê os factos (f)
+    paths = imagens(fam)   # antes da partição: as imagens referidas estão nas chaves da ficha
+    # partição dos dados (Tiago 17/12, R5): camada = núcleo leve; fichas em blocos no bucket «arvore», em fichas/<ver>/bNN.json
+    # (mesmas regras que Correspondências/work/paginas/partir.py, que é a especificação; a webapp junta-as em segundo plano)
+    sys.path.insert(0, str(Path.home() / 'Projects/myheritage/Correspondências/work/paginas'))
+    import partir as PT
+    blocos = PT.partir(fam, 100)
+    fichas = {}
+    for b, o in sorted(blocos.items()):   # nome com o hash do conteúdo: bloco igual = mesmo nome = não se descarrega outra vez
+        raw = json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode()
+        fichas[f'fichas/b{b:02d}-{hashlib.sha256(raw).hexdigest()[:10]}.json.gz'] = gzip.compress(raw, 6, mtime=0)
+    fam['fichas'].update({'b': list(fichas), 'gz': True})
     camadas = {'gestor': fam, 'familia': fam}
     out = RAIZ / 'export'
     out.mkdir(exist_ok=True)
     for nome, dados in camadas.items():
         (out / f'{nome}.json').write_text(json.dumps(dados, ensure_ascii=False, separators=(',', ':')))
+    shutil.rmtree(out / 'fichas', ignore_errors=True)
+    for p_, b_ in fichas.items():
+        (out / p_).parent.mkdir(parents=True, exist_ok=True); (out / p_).write_bytes(b_)
+    print(f'partição: núcleo {len(json.dumps(fam, ensure_ascii=False))/1e6:.1f} MB + {len(fichas)} blocos gzip ({sum(map(len, fichas.values()))/1e6:.1f} MB)')
     # cópia das imagens referidas (para o modo de demonstração; export/ está fora do git)
-    paths = imagens(fam)
     for p in paths:
         src, dst = site / 'img' / p[4:], out / p
         if src.is_file() and (not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime):
@@ -269,7 +289,7 @@ def main():
             shutil.copy2(src, dst)
     print(f"{d['resumo']['gerado']}: {len(d['pessoas'])} pessoas (família: {len(camadas['familia']['pessoas'])}), {len(paths)} imagens referidas")
     if a.enviar:
-        enviar(camadas, site / 'img', paths)
+        enviar(camadas, site / 'img', paths, fichas, REL)
 
 if __name__ == '__main__':
     main()

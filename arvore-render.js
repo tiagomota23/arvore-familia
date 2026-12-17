@@ -32,8 +32,31 @@ function capBtn(t){return capsOf(t,(typeof FXP!=='undefined'&&FXP)||null).map(c=
 // arranque: app.js chama ARV.start(dados, contexto) depois do login (ou em modo de demonstração)
 
 let D0=null;
+/* ===== Fichas em blocos (partição dos dados, Tiago 17/12, revisão de arquitetura R5): o núcleo (nucleo.json / camada) chega para a árvore,
+   a lista e a pesquisa; as chaves da ficha (D0.fichas.chaves) vêm em fichas/[ver/]bNN.json e juntam-se a D0 em segundo plano.
+   Depois de todos os blocos: relive() (o mesmo rebuild das decisões ao vivo) — tudo o que percorre todas as pessoas volta a ver os dados completos.
+   Antes disso, ficha, pop-up e fontes mostram «a carregar» e redesenham-se (FICHAS_CB). url(caminho) → Promise<url> (APP.url nas duas páginas). */
+let FICHAS_OK=true,FICHAS_ERR='',FICHAS_CB=[],FICHAS_N=0;
+/* junta as fichas a um núcleo d (no lugar). F.b = nomes dos blocos (webapp: fichas/bNN-<hash>.json.gz, gzip); sem F.b: fichas/[ver/]bNN.json.
+   cache = {get():Promise<{nome:bloco}>, set(obj)} opcional (webapp: IndexedDB) — bloco com o mesmo nome não se volta a descarregar */
+async function juntaFichas(d,url,cache){const F=d&&d.fichas;if(!F||!F.n||F.ok)return;
+  const nomes=F.b||Array.from({length:F.n},(_,i)=>'fichas/'+(F.ver?F.ver+'/':'')+'b'+String(i).padStart(2,'0')+'.json');
+  let velho={};if(cache)try{velho=(await cache.get())||{}}catch(e){}
+  const novo={},L=await Promise.all(nomes.map(async n=>{if(velho[n]){novo[n]=velho[n];FICHAS_N++;return velho[n]}
+    const r=await fetch(await url(n));if(!r.ok)throw new Error('HTTP '+r.status+' em '+n);
+    const o=/\.gz$/.test(n)?await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json():await r.json();FICHAS_N++;novo[n]=o;return o}));
+  if(cache)try{cache.set(novo)}catch(e){}
+  const by={};for(const p of d.pessoas)by[p.id]=p;for(const o of L)for(const k in o){const p=by[k];if(p)Object.assign(p,o[k])}F.ok=true}
+function carregaFichas(url,cache){const F=D0&&D0.fichas;if(!F||!F.n||F.ok){FICHAS_OK=true;return Promise.resolve()}
+  FICHAS_OK=false;FICHAS_ERR='';FICHAS_N=0;const alvo=D0;
+  return juntaFichas(alvo,url,cache).then(()=>{if(D0!==alvo)return;   /* chegou um núcleo novo entretanto: esse traz o seu próprio carregamento */
+      FICHAS_OK=true;const cb=FICHAS_CB;FICHAS_CB=[];relive();setTimeout(()=>cb.forEach(f=>{try{f()}catch(e){console.error(e)}}),120)},
+    e=>{if(D0!==alvo)return;FICHAS_ERR=String(e&&e.message||e);console.error(e);route()})}
+const fichaEspera=cb=>{if(FICHAS_OK)return false;if(cb)FICHAS_CB.push(cb);return true};
+const fichaMsg=()=>`<div class="empty">${FICHAS_ERR?'Não consegui ler as fichas ('+esc(FICHAS_ERR)+'). Recarregue a página.':'A carregar a ficha…'}</div>`;
 function prep(){
-  if(INT){applyLive();hidrataWeb()}   /* artifact: sobreposição ao vivo das decisões e capturas (web.json → p.wc) */
+  if(D0&&D0.fichas&&D0.fichas.n&&!D0.fichas.ok)FICHAS_OK=false;   /* núcleo sem as fichas ainda: a ficha espera (carregaFichas) */
+  if(INT){applyLive();hidrataWeb();if(FICHAS_OK&&typeof DET!=='undefined'&&DET&&typeof hidrataDet==='function')hidrataDet();if(FICHAS_OK&&typeof TR!=='undefined'&&TR&&typeof hidrataTrans==='function')hidrataTrans()}   /* det/trans voltam a aplicar-se depois de cada rebuild */   /* artifact: sobreposição ao vivo das decisões e capturas (web.json → p.wc) */
   // prefixo de tratamento (D.) só por decisão aprovada; passa a fazer parte do nome mostrado em todo o lado
   for(const p of D.pessoas){let v='';for(const d of p.dc||[])if(/^prefixo/i.test(String(d.campo||'').trim())&&d.decisao==='aprovado'&&d.estado_mh!=='substituida')v=String(d.valor_novo||'').trim();p.np=v}
   const PFX=D.pessoas.filter(p=>p.np);
@@ -995,11 +1018,12 @@ function modalOpen(id){
   let m=document.getElementById('pmodal');
   if(!m){m=document.createElement('div');m.id='pmodal';m.className='pmodal';m.innerHTML='<div class="pmbox" role="dialog" aria-modal="true" aria-labelledby="mtit"><button type="button" class="mx" aria-label="Fechar">✕</button><div id="pmbody"></div></div>';document.body.appendChild(m);
     m.addEventListener('click',e=>{if(e.target===m||e.target.closest('.mx,.mclose'))return modalClose();const l=e.target.closest('[data-mid]');if(l)return modalOpen(l.dataset.mid);const c=e.target.closest('[data-mctr]');if(c){const q=BY[c.dataset.mctr];modalClose();if(q){CUR=q.id;if(location.hash==='#arvore')renderTree();else location.hash='arvore'}return}const f=e.target.closest('[data-mfull]');if(f){const i=f.dataset.mfull;modalClose();go(i)}})}
-  const draw=()=>{const q=BY[MODAL_ID];if(q){const b=document.getElementById('pmbody');b.innerHTML=modalHtml(q);if(window.APP&&APP.media)APP.media(b)}};draw();ensureDet(draw);ensureTrans(p.ig||[],null);
+  const draw=()=>{if(fichaEspera(()=>{if(MODAL_ID!=null&&document.getElementById('pmodal'))draw()})){const b=document.getElementById('pmbody');if(b)b.innerHTML=fichaMsg();return}const q=BY[MODAL_ID];if(q){const b=document.getElementById('pmbody');b.innerHTML=modalHtml(q);if(window.APP&&APP.media)APP.media(b)}};draw();ensureDet(draw);ensureTrans(p.ig||[],null);
   const b=m.querySelector('.mclose');b&&b.focus()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('pmodal')){e.stopPropagation();modalClose()}},true);
 document.addEventListener('click',e=>{const t=e.target.closest('#tin .tb .tn[data-go], #tin .tb img');if(!t)return;const b=t.closest('.tb'),n=b&&b.querySelector('.tn[data-go]');if(!n)return;e.preventDefault();e.stopPropagation();modalOpen(n.dataset.go)},true);
 function show(p){
+  if(fichaEspera()){$('#main').innerHTML=fichaMsg();return}   /* route() volta a chamar show depois de relive() */
   if(INT&&p){if(!DET&&p.dk&&!DETload){DETload=true;fetch('det.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{DET=j||{};hidrataDet();if(CUR!=null&&BY[CUR])show(BY[CUR])})}
     if(!TR)ensureTrans(p.ig||[],()=>{if(CUR!=null&&BY[CUR])show(BY[CUR])})}
   if(!p){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
@@ -1340,7 +1364,7 @@ function srcPop(tit,sub,L,ext){
   m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-spx]'))m.remove()});
   ensureTrans(L.map(([q,,x])=>x.ig!=null&&q.ig?q.ig[x.ig]:null),()=>{if(m.isConnected)draw()});
 }   // na webapp as transcrições já vêm no export (exportar.py hidrata_trans); no artifact vêm de trans.json
-function srcGo(el){const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q),(T,q2,f)=>hlProf(T,[profCurta(q),f.valor,f.desc]))}
+function srcGo(el){if(fichaEspera(()=>{if(el.isConnected)srcGo(el)}))return;const d=el.dataset;if(d.sp==='p'){const q=BY[d.a];if(q)srcPop('Profissão: '+profCurta(q),q.n,profSrc(q),(T,q2,f)=>hlProf(T,[profCurta(q),f.valor,f.desc]))}
   else if(d.sp==='n'||d.sp==='d'){const q=BY[d.a],w=d.sp;if(q)srcPop(EVT[w][2],q.n,evSrc(q,w),(T,q2,f)=>hlEvExt(T,q,f,w))}
   else if(d.sp==='mo'){const q=BY[d.a],o=d.o;if(q)srcPop('Condecoração: '+o,q.n,medOSrc(q,o),(T,q2,f)=>hlProf(T,[o]).concat(hlData(T,f.data)))}
   else if(d.sp==='m'){const q=BY[d.a];if(q)srcPop('Condecoração',q.n,medSrc(q,d.k||''),(T,q2,f)=>hlProf(T,[ordensDe({f:[f]})[0]]).concat(hlData(T,f.data)))}

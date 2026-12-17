@@ -623,7 +623,9 @@
     window.APP.media(main);
   }
 
-  window.APP = { media, url, gestao, podeContribuir, contribFicha };
+  // fichas em blocos (partição dos dados 17/12): cópia local num só registo; só os blocos da versão atual ficam
+  const cacheFichas = { get: () => cache.get('fichas'), set: v => cache.set('fichas', v) };
+  window.APP = { media, url, gestao, podeContribuir, contribFicha, cacheFichas };
 
   // ---------- avisar o gestor por email (função notify, pedido pendente)
   async function notificar() {
