@@ -1261,7 +1261,8 @@ const fxTxt=x=>[x.titulo,x.ref].join(' ');
 /* oficial = assento ou documento oficial — exceto deduções e notas GEDCOM com esse tipo; e também registos oficiais guardados com outro tipo,
    reconhecidos pela cota (PT-AD…-PRQ, ADBM/ADBGC TMC…), pela conservatória (CRC, registo civil) ou pela imagem do assento (revisão por sub-agentes 17/12) */
 const fxOficial=x=>{const t=fxTxt(x);if(/^\s*dedu[çc][ãa]o|\bGEDCOM\b|sem assento online/i.test(t))return false;
-  return /^(assento|documento oficial)$/.test(x.tipo)||/\bPT[-\/]AD[A-Z]{2,5}[-\/]PRQ\b|\bAD(BM|BGC)\s+TMC\d|\bCRC\b|registo civil|—\s*Assento:|imagem do assento|^\s*Assento n\.º|\b(batismo|casamento)s?(\s+\d{4},)?\s+n\.º\s*\d+\/\d{4}/i.test(t)};
+  if(fxFamilia(x)&&!/^\s*Assento n\.º/i.test(x.titulo||''))return false;   /* o dossier/Histórico cita cotas, mas não é o registo */
+  return /^(assento|documento oficial)$/.test(x.tipo)||/\bPT[-\/](AD[A-Z]{2,5}|TT)[-\/]PRQ\b|\bAD(BM|BGC)\s+TMC\d|\bCRC\b|registo civil|—\s*Assento:|imagem do assento|^\s*Assento n\.º|\b(batismo|casamento)s?(\s+\d{4},)?\s+n\.º\s*\d+\/\d{4}/i.test(t)};
 const fxFamilia=x=>{const t=[x.titulo,x.ref,x.link].join(' ');
   return /dossier\s+(mestre\s+)?albuquerque/i.test(t)||/Rui\s+(Manuel\s+de\s+Almeida\s+)?Mota\b[^()]{0,40}(Hist[óo]rico|Lista)|Hist[óo]rico\s+d[eo]s?\s+ascendentes|Rui Mota_/i.test(t)
     ||/\bGEDCOM\b|Verifica[çc][ãa]o do Operador|[áa]rvore\s+(MH|MyHeritage)\b/i.test(t)};
