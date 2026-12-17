@@ -1003,7 +1003,7 @@ function show(p){
   if(INT&&p){if(!DET&&p.dk&&!DETload){DETload=true;fetch('det.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{DET=j||{};hidrataDet();if(CUR!=null&&BY[CUR])show(BY[CUR])})}
     if(!TR)ensureTrans(p.ig||[],()=>{if(CUR!=null&&BY[CUR])show(BY[CUR])})}
   if(!p){$('#main').innerHTML='<div class="empty">Pessoa não encontrada.</div>';return}
-  FXP=p;CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
+  FXP=p;DOCS=docsDe(p);CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
   H.push(`<div class="sec">${INT?`<div class="meta"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:'por criar no MyHeritage'}</span>${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>`:p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
    <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?`<span class="ancc cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore ${CPERFIL?'centrada ':''}nesta pessoa">Árvore</button></div></div></div>
@@ -1028,18 +1028,7 @@ function show(p){
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
   if(p.cf&&p.cf.length){const nA=new Set(p.cf.map(c=>c.f)).size,lig=t=>esc(t).replace(/\b1\d{6}\b/g,i=>BY[+i]?esc(BY[+i].n):i);
     H.push(sec('confirmacoes',`Confirmado por ${nA} assento${nA>1?'s':''}`,`<div class="items">${p.cf.map(c=>`<div class="item"><span class="pill s-${c.g==='confirma'?'no_mh':'por_validar'}">${c.g==='confirma'?'confirma':'confirma em parte'}</span><div>${c.p?`<b>${esc(c.p)}</b> em `:''}${esc(c.a)}${c.b?` <span class="muted">· ${lig(c.b)}</span>`:''} <button class="linkbtn" data-goigf="${esc(c.f)}">ver imagem</button></div></div>`).join('')}</div>`))}
-  if(p.ig&&p.ig.length)H.push(sec('assentos',`Imagens dos assentos (${p.ig.length})`,`<div class="gal">${p.ig.map((e,i)=>{
-    const b=e.box?`<div class="mark" style="left:${e.box[0]*100}%;top:${e.box[1]*100}%;width:${(e.box[2]-e.box[0])*100}%;height:${(e.box[3]-e.box[1])*100}%"></div>`:'';
-    const dl=(e.dec||[]).map(x=>{const d=p.dc.find(y=>y.did===x);return d?`${esc(x)} «${esc(d.campo)}»`:esc(x)}).join(', ');
-    return `<figure class="asimg" data-igf="${esc(e.f)}"${e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`:fxDaImg(p,i).some(o=>okBox(o.x.box))?'':`<a class="frame" data-mh="img/${esc(e.f)}" data-lb="${esc(e.f)}" data-box="${esc(JSON.stringify(e.box||null))}" data-cap="${esc((e.titulo||'')+' · '+e.f)}" title="Abrir a imagem"><img data-m="img/${esc(e.f)}" loading="lazy" alt="${esc(e.what||e.f)}">${b}</a>`}
-      <figcaption><div><strong>${esc(e.what||e.fact||'')}</strong>${INT&&e.estado_mh?' '+(e.estado_mh==='no_mh'?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(e.titulo||'')} · ${esc(e.f)}</div>${e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
-      ${e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}
-      ${(()=>{const btF=t=>e.neg?boldNeg(t,e.neg,e.nx):e.dec&&!e.fact?boldPessoa(t,p,false,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what),bt=t=>e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):e.dec&&!e.fact?boldPessoa(t,p,false,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e.what||''),e.what);
-        const L=fxDaImg(p,i);if(!L.length)return e.trans?`<div class="trans">${btF(e.trans)}</div>`:'<div class="muted">Sem transcrição.</div>';
-        /* imagem ligada a factos com box/trecho: um bloco por facto, enquadrado no facto (renderFonteFacto, artifact 08/12) */
-        const cap=(e.titulo||'')+' · '+e.f;
-        return L.map(({f,x})=>`<div class="fxg"><div class="kv"><b>${esc(f.tipo||'Facto')}</b>${f.data?' <span class="muted">'+esc(f.data)+'</span>':''}</div>${renderFonteFacto({img:e.f,box:x.box||e.box,boxes:x.boxes,cap,excerto:x.trecho?x.excerto:null,trecho:x.trecho,trans:null,bold:bt,noimg:e.noimg})}</div>`).join('')
-          +(e.trans?`<details><summary>ver transcrição completa</summary><div class="trans">${fxMarca(e.trans,L.filter(o=>o.x.trecho).map(o=>o.x.excerto),bt,btF)}</div></details>`:'')})()}</figure>`}).join('')}</div>`));
+  if(DOCS&&DOCS.L.length)H.push(sec('documentos',`Documentos (${DOCS.L.length})`,`<div class="muted">Cada documento aparece uma só vez; as zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`));
   {const W=p.wc||[];if(W.length)H.push(sec('capturas',`Capturas dos sites (${W.length})`,`<div class="gal">${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
@@ -1049,6 +1038,9 @@ function show(p){
   $('#main').innerHTML=H.join('');
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
+  $('#main').querySelectorAll('[data-godoc]').forEach(b=>b.onclick=()=>{const f=document.getElementById('doc-'+b.dataset.godoc);if(!f)return;const s=f.closest('details');if(s)s.open=true;
+    const Zm=b.dataset.goz?f.querySelector(`.mark[data-z="${b.dataset.goz}"]`):null,alvo=Zm||f,vai=sm=>alvo.scrollIntoView({behavior:sm?'smooth':'auto',block:'center'});vai(true);[700,1500].forEach(ms=>setTimeout(()=>vai(false),ms));   /* imagens preguiçosas acima mudam a posição: repetir */
+    const Z=b.dataset.goz?f.querySelectorAll(`[data-z="${b.dataset.goz}"]`):[];const el=Z.length?[...Z]:[f];el.forEach(x=>x.classList.add('flash'));setTimeout(()=>el.forEach(x=>x.classList.remove('flash')),1800)});
   $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));if(window.APP.contribFicha)window.APP.contribFicha($('#main'),p);
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
@@ -1180,6 +1172,34 @@ function provaPais(p){
 }
 // ---- fontes por facto (f.fx do build) e visor de imagens em sobreposição
 let FXP=null;
+/* ===== Documentos da ficha (Tiago 17/12): «um documento só aparece uma vez em cada ficha».
+   Nos factos: só o recorte da zona que sustenta o facto (como o trecho da transcrição) + ligação «doc. N · zona k».
+   Depois dos factos: secção «Documentos», cada imagem uma vez, com todas as zonas contornadas e numeradas. */
+let DOCS=null;
+function docsDe(p){const M=new Map(),L=[];
+  const doc=(img,e,cap)=>{let d=M.get(img);if(!d){d={n:L.length+1,img,e:e||null,cap:cap||'',z:[]};M.set(img,d);L.push(d)}else{if(e&&!d.e)d.e=e;if(cap&&!d.cap)d.cap=cap}return d};
+  for(const f of [...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])])for(const x of f.fx||[]){if(naoFonte(x))continue;
+    const e=x.ig!=null&&p.ig?p.ig[x.ig]:null,img=x.img||(e&&e.f);if(!img)continue;
+    const d=doc(img,e,(x.titulo||'')+(x.ref&&x.ref!==x.titulo?' · '+x.ref:'')),bs=zonaBs(x,e);if(!bs.length)continue;
+    const z=docZona(d,bs,true),lab=[f.tipo||'Facto',f.data].filter(Boolean).join(' ');if(!z.lab.includes(lab))z.lab.push(lab);if(x.trecho&&x.excerto&&!z.ex.includes(x.excerto))z.ex.push(x.excerto)}
+  for(const e of p.ig||[]){const d=doc(e.f,e,'');if(!d.z.length&&okBox(e.box)){const z=docZona(d,[e.box],true);if(e.what)z.lab.push(e.what)}}
+  return {M,L}}
+const zonaBs=(x,e)=>{const bs=okBoxes(x.boxes);if(bs.length)return bs;const b=x.box||(e&&e.box);return okBox(b)?[b]:[]};
+function docZona(d,bs,cria){const k=JSON.stringify(bs);let z=d.z.find(z=>z.k===k);if(!z&&cria){z={n:d.z.length+1,k,bs,lab:[],ex:[]};d.z.push(z)}return z||null}
+const docRef=(d,z)=>d?`<button type="button" class="linkbtn docref" data-godoc="${d.n}"${z?` data-goz="${z.n}"`:''} title="Ver o documento inteiro, na secção «Documentos»">doc. ${d.n}${z?' · zona '+z.n:''}</button>`:'';
+const markSt=b=>`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`;
+function docFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,todas=d.z.flatMap(z=>z.bs);
+  const bt0=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e&&e.what||''),e&&e.what||''),
+        btF=t=>e&&e.neg?boldNeg(t,e.neg,e.nx):bt0(t),bt=t=>e&&e.dec&&!e.fact?boldPessoa(t,p,false,''):bt0(t);
+  const dl=e?(e.dec||[]).map(x=>{const q=p.dc.find(y=>y.did===x);return q?`${esc(x)} «${esc(q.campo)}»`:esc(x)}).join(', '):'';
+  const marks=d.z.map(z=>z.bs.map((b,i)=>`<div class="mark zm" data-z="${z.n}" style="${markSt(b)}">${i?'':`<span class="zn">${z.n}</span>`}</div>`).join('')).join('');
+  const im=e&&e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`
+    :`<a class="frame" data-mh="img/${esc(d.img)}" data-lb="${esc(d.img)}" data-box="${esc(JSON.stringify(todas.length?boxUniao(todas):null))}"${todas.length>1?` data-boxes="${esc(JSON.stringify(todas))}"`:''} data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(d.img)}" loading="lazy" alt="${esc(e&&e.what||cap)}">${marks}</a>`;
+  const leg=d.z.length?`<ol class="zl">${d.z.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
+  const ex=d.z.flatMap(z=>z.ex),tr=e&&e.trans?`<details class="dtr"${ex.length?'':' open'}><summary>Transcrição</summary><div class="trans">${fxMarca(e.trans,ex,bt,btF)}</div></details>`:'';
+  return `<figure class="asimg doc" id="doc-${d.n}" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${im}
+    <figcaption><div><strong>Documento ${d.n}</strong>${e&&e.what?' — '+esc(e.what):''}${INT&&e&&e.estado_mh?' '+(e.estado_mh==='no_mh'?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(cap)}</div>${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
+    ${leg}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</figure>`}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}${capCopia(c)}</figcaption></figure>`;
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
@@ -1223,8 +1243,11 @@ function fxList(f){
     const cap=(x.titulo||'')+(x.ref?' · '+x.ref:''),box=x.box||e&&e.box;
     let img=x.img||e&&e.f,aviso='';
     if(img&&e&&e.noimg){aviso='<div class="muted">Imagem não publicada (sem autorização do arquivo).</div>';img=null}
+    const dD=DOCS&&img?DOCS.M.get(img):null,zD=dD?docZona(dD,zonaBs(x,e),false):null;
     if(img){const k=img+JSON.stringify([box||null,x.boxes||null]);if(feitas.has(k))img=null;else feitas.add(k)}
     const zona=okBox(box)||okBoxes(x.boxes).length;
+    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(x.titulo||'')}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
+      ${aviso}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:null,bold,crop:true,zn:zD&&zD.n})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`;
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
     return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(x.titulo||'')}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
       ${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`}).join('');
@@ -1244,13 +1267,13 @@ const okBox=b=>!!(b&&b.length===4&&b[2]>b[0]&&b[3]>b[1]);
 /* várias zonas no mesmo facto (ex.: data e local separados por um número tapado): fx.boxes → um contorno por zona; box = união (enquadramento e zoom) (Arquiteto 08/12) */
 const okBoxes=bs=>Array.isArray(bs)?bs.filter(okBox):[];
 const boxUniao=bs=>[Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))];
-function fxImg(img,box,cap,boxes){const bs=okBoxes(boxes);if(bs.length)box=boxUniao(bs);if(!img||!okBox(box))return '';const multi=bs.length>1;return `<a class="fxv${FXV_INTEIRA?' inteira':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box))}"${multi?` data-boxes="${esc(JSON.stringify(bs))}"`:''} data-cap="${esc(cap||'')}" title="Abrir a imagem no facto"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap||'')}">${multi?bs.map(()=>'<div class="mark"></div>').join(''):'<div class="mark"></div>'}</a>`}
+function fxImg(img,box,cap,boxes,crop,zn){const bs=okBoxes(boxes);if(bs.length)box=boxUniao(bs);if(!img||!okBox(box))return '';const multi=bs.length>1;return `<a class="fxv${crop?' crop':FXV_INTEIRA?' inteira':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box))}"${multi?` data-boxes="${esc(JSON.stringify(bs))}"`:''} data-cap="${esc(cap||'')}" title="Abrir a imagem no facto"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap||'')}">${(multi?bs:[0]).map((_,i)=>`<div class="mark">${zn&&!i?`<span class="zn">${zn}</span>`:''}</div>`).join('')}</a>`}
 function fxTrans(o){const B=o.bold||esc,ex=o.excerto,t=o.trans,ts=o.trechos||(o.trecho&&ex?[ex]:[]);
   if(ex){let h=`<div class="trans${o.trecho?' trecho':''}">${B(ex)}</div>`;if(t&&t.length>ex.length+20)h+=`<details><summary>ver transcrição completa</summary><div class="trans">${ts.length?fxMarca(t,ts,B):B(t)}</div></details>`;return h}
   return t?`<div class="trans">${ts.length?fxMarca(t,ts,B):B(t)}</div>`:''}
-function renderFonteFacto(o){return `<div class="rff">${o.noimg?'':fxImg(o.img,o.box,o.cap,o.boxes)}${fxTrans(o)}</div>`}
-const FXV_INTEIRA=true;   // experiência do Tiago aprovada (artifact v523, 08/12): imagem inteira, contorno só no facto; false volta ao recorte
-function fxvFit(img){const a=img.closest('.fxv');if(!a||a.classList.contains('full'))return;let b=null;try{b=JSON.parse(a.dataset.box)}catch(e){}if(!b)return;
+function renderFonteFacto(o){return `<div class="rff">${o.noimg?'':fxImg(o.img,o.box,o.cap,o.boxes,o.crop,o.zn)}${fxTrans(o)}</div>`}
+const FXV_INTEIRA=true,FXV_INTEIRA_G=FXV_INTEIRA;   // experiência do Tiago aprovada (artifact v523, 08/12): imagem inteira, contorno só no facto; false volta ao recorte
+function fxvFit(img){const a=img.closest('.fxv');if(!a||a.classList.contains('full'))return;let b=null;try{b=JSON.parse(a.dataset.box)}catch(e){}if(!b)return;const FXV_INTEIRA=!a.classList.contains('crop')&&FXV_INTEIRA_G;
   const iw=img.naturalWidth||1,ih=img.naturalHeight||1,x0=b[0]*iw,y0=b[1]*ih,bw=(b[2]-b[0])*iw,bh=(b[3]-b[1])*ih,mx=bw*.1,my=Math.max(bh*.1,ih*.02);
   const X=FXV_INTEIRA?0:Math.max(0,x0-mx),Y=FXV_INTEIRA?0:Math.max(0,y0-my),W=FXV_INTEIRA?iw:Math.min(iw,x0+bw+mx)-X,H=FXV_INTEIRA?ih:Math.min(ih,y0+bh+my)-Y,P=v=>v*100+'%';
   a.style.aspectRatio=W+' / '+H;Object.assign(img.style,{width:P(iw/W),left:P(-X/W),top:P(-Y/H)});
