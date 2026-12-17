@@ -7,7 +7,7 @@
      (17/12: o centro da árvore é sempre o perfil ativo, nas duas páginas; deixou de haver PG.centro.)
    Imagens: sempre data-m (img) / data-mh (link) + APP.media(raiz) e APP.url(caminho); a webapp assina URLs, o artifact usa U() (assets.json). */
 const PG=Object.assign({interno:false},window.PG||{}),INT=!!PG.interno,CPERFIL=true;   /* centro da árvore = perfil ativo nas DUAS páginas (Tiago 17/12); os ramos !CPERFIL ficam inertes */
-let GESTOR=INT,CTX={};   // GESTOR: a webapp liga-o no arranque (gestor da família); no artifact é sempre o Tiago
+let GESTOR=INT,CTX={};const ancKey=()=>'arv-anc-u:'+String(CTX.email||'').toLowerCase();   // GESTOR: a webapp liga-o no arranque (gestor da família); no artifact é sempre o Tiago
 const LBL={no_mh:'no MyHeritage',por_gravar:'por gravar',por_decidir:'à espera do Tiago',por_validar:'por validar',diferente_mh:'diferente do MH',rejeitado:'rejeitado',substituida:'substituída',info:'info'};
 const PEND=['por_gravar','por_decidir','por_validar','diferente_mh'];
 const ACAO={newperson:'criar pessoa',relink:'religar',setname:'nome',setbirth:'nascimento',setdate:'corrigir data',famdate:'data/local do casamento (casal)',delfact:'apagar facto',addfact:'acrescentar facto',annotfact:'anotar facto',addnote:'nota do perfil',tag:'marcar imagem',extract:'extração (caminho antigo)',manual:'manual'};
@@ -99,7 +99,9 @@ function init(){
   try{['arv-ego','arv-ancora'].forEach(k=>localStorage.removeItem(k))}catch(e){}
   {const a=BY[CTX.pessoa];if(a)EGO=a.id}
   ANC0=BY[CTX.ancora]?BY[CTX.ancora].id:null;ANCORA=ANC0!==null&&ANC0!==EGO?ANC0:null;
-  if(GESTOR){const h=location.hash.slice(1);if(h.startsWith('ancora-')&&BY[h.slice(7)])ANCORA=BY[h.slice(7)].id}
+  /* âncora escolhida por cada utilizador (Tiago 17/12: todos podem mudar a âncora): guardada só no browser, por email; não muda a da família */
+  try{const a=JSON.parse(localStorage.getItem(ancKey()));if(a!==null&&BY[a])ANCORA=BY[a].id}catch(e){}
+  {const h=location.hash.slice(1);if(h.startsWith('ancora-')&&BY[h.slice(7)])ANCORA=BY[h.slice(7)].id}
   if(!location.hash)history.replaceState(null,'','#arvore');
   applyEgo();CUR=ancA();}   // webapp: abre centrada na âncora guardada, como o artifact (30/11)
   try{const s=JSON.parse(localStorage.getItem('arv-filtros')||'{}');for(const k in s){const el=$('#'+k);if(el){el.type==='checkbox'?el.checked=s[k]:el.value=s[k]}}}catch(e){}
@@ -144,7 +146,7 @@ function route(){
   if(h==='operador')return operador();
   if(h==='decisoes'||h.startsWith('decisoes-'))return decisoes(h.slice(9));}
   else{
-  if(['tiago','validar','operador'].includes(h)||(!GESTOR&&(h==='gestao'||h.startsWith('ancora-')))){location.hash='arvore';return}
+  if(['tiago','validar','operador'].includes(h)||(!GESTOR&&h==='gestao')){location.hash='arvore';return}
   if(h==='gestao')return window.APP.gestao($('#main'));}
   if(h.startsWith('ancora-')){const a=BY[h.slice(7)];if(a&&ANCORA!==a.id)setAnchor(a.id,true);return renderTree()}
   const p=h.startsWith('p')?BY[h.slice(1)]:null;
@@ -356,13 +358,13 @@ function applyAnchor(){
   $('#titulo').textContent=t;document.title=t;{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=t}
   const bar=$('#ancbar');
   if(INT&&ANCORA!==null&&BY[ANCORA]){bar.hidden=false;bar.innerHTML=`Árvore centrada em: <b>${esc(BY[ANCORA].n)}</b> — <button class="linkbtn" id="ancreset">repor</button>`;$('#ancreset').onclick=()=>setAnchor(null)}
-  else if(!INT&&GESTOR&&ANCORA!==null&&ANCORA!==ANC0&&BY[ANCORA]){bar.hidden=false;bar.innerHTML=`Árvore centrada (só nesta sessão) em: <b>${esc(BY[ANCORA].n)}</b> — <button class="linkbtn" id="ancreset">repor a âncora</button>`;$('#ancreset').onclick=()=>setAnchor(null)}
+  else if(!INT&&ANCORA!==null&&ANCORA!==ANC0&&BY[ANCORA]){bar.hidden=false;bar.innerHTML=`Árvore centrada (escolha tua) em: <b>${esc(BY[ANCORA].n)}</b> — <button class="linkbtn" id="ancreset">repor a âncora</button>`;$('#ancreset').onclick=()=>setAnchor(null)}
   else bar.hidden=true;
 }
 function setAnchor(id,fromHash){
   if(INT){ANCORA=id;try{id===null?localStorage.removeItem('arv-ancora'):localStorage.setItem('arv-ancora',JSON.stringify(id))}catch(e){}}
-  else{if(!GESTOR)return;
-  ANCORA=id===null?(ANC0!==null&&ANC0!==EGO?ANC0:null):id;}   // webapp: só nesta sessão; a âncora guardada muda-se na Gestão
+  else{ANCORA=id===null?(ANC0!==null&&ANC0!==EGO?ANC0:null):id;   // webapp: qualquer utilizador; guarda-se só para ele, neste browser; a âncora da família muda-se na Gestão
+  try{id===null?localStorage.removeItem(ancKey()):localStorage.setItem(ancKey(),JSON.stringify(id))}catch(e){}}
   applyEgo();list();
   if(fromHash)return;
   if(location.hash.startsWith('#ancora-'))location.hash='arvore';else route();
@@ -477,7 +479,7 @@ function tbox(id,cls,tk){
   const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ${CPERFIL?'ancorar':'centrar'} aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}</span>`;
-  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:!GESTOR?'':`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
+  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 let tin0=null;
@@ -1032,7 +1034,7 @@ function show(p){
   FXP=p;DOCS=docsDe(p);CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
   H.push(`<div class="sec">${INT?`<div class="meta"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:'por criar no MyHeritage'}</span>${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>`:p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
-   <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?`<span class="ancc cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:!GESTOR?'':`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore ${CPERFIL?'centrada ':''}nesta pessoa">Árvore</button></div></div></div>
+   <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?`<span class="ancc cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore ${CPERFIL?'centrada ':''}nesta pessoa">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
    ${INT?`<div class="meta">${['no_mh',...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
