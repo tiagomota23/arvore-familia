@@ -146,6 +146,28 @@ def pedido(metodo, url, k, corpo=None, tipo='application/json', extra=None):
     except urllib.error.HTTPError as e:
         sys.exit(f'{metodo} {url.split("?")[0]} → {e.code}: {e.read()[:300].decode(errors="replace")}')
 
+FICHAS_MARGEM = 15 * 60   # s: blocos de versões anteriores ficam este tempo (página aberta que ainda os esteja a descarregar)
+def limpa_fichas(sb, k, atuais, margem=FICHAS_MARGEM):
+    """Apaga do bucket «arvore» os blocos fichas/… que a versão atual não usa e têm mais de `margem` segundos (Tiago 17/12).
+    Os blocos são derivados (refazem-se a cada exportação): apagar não perde dados."""
+    import datetime as _dt
+    lista = lambda pre: pedido('POST', f'{sb}/storage/v1/object/list/arvore', k,
+                               json.dumps({'prefix': pre, 'limit': 10000, 'offset': 0}).encode()) or []
+    agora, velhos = _dt.datetime.now(_dt.timezone.utc), []
+    pend = ['fichas']
+    while pend:
+        pre = pend.pop()
+        for x in lista(pre):
+            caminho = f"{pre}/{x['name']}"
+            if not x.get('id'):          # pasta (ex.: fichas/<ver>/ do formato de 17/12 15:53)
+                pend.append(caminho); continue
+            idade = (agora - _dt.datetime.fromisoformat(x['created_at'].replace('Z', '+00:00'))).total_seconds()
+            if caminho not in atuais and idade > margem:
+                velhos.append(caminho)
+    for i in range(0, len(velhos), 100):
+        pedido('DELETE', f'{sb}/storage/v1/object/arvore', k, json.dumps({'prefixes': velhos[i:i + 100]}).encode())
+    return len(velhos)
+
 def enviar(camadas, img_dir, paths, fichas=None, R=None):
     sb, k = url_supabase(), chave()
     # fichas ANTES da camada: quando a webapp vê a versão nova, os blocos dessa versão já lá estão
@@ -167,6 +189,9 @@ def enviar(camadas, img_dir, paths, fichas=None, R=None):
         pedido('POST', f'{sb}/rest/v1/arvore_rel?on_conflict=pessoa_id', k, json.dumps([{**r, 'versao': rv} for r in R[i:i + 1000]]).encode(), extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
     pedido('DELETE', f'{sb}/rest/v1/arvore_rel?versao=neq.{rv}', k, extra={'Prefer': 'return=minimal'})
     print(f'arvore_rel: {len(R)} pessoas (versão {rv})')
+    # blocos das versões anteriores: só depois de a camada nova estar lá (Tiago 17/12)
+    if fichas:
+        print(f'fichas: {limpa_fichas(sb, k, set(fichas))} blocos antigos apagados')
     # imagens: envia só as que faltam (lista do bucket por pasta)
     existe = set()
     for pasta in sorted({p.rsplit('/', 1)[0] for p in paths}):
