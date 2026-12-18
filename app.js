@@ -120,7 +120,10 @@
   // Guarda-se exatamente o objeto servido (o mesmo que a app mostra; os docid_* já vêm com os números tapados): nada derivado, nenhum token.
   // Store «b»: caminho → Blob · store «t»: caminho → última vez vista (LRU).
   const IMG_MAX = 200;
-  const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="#ecebe7"/><path d="M52 84l20-26 14 17 11-12 15 21z" fill="#cfcdc6"/><circle cx="102" cy="44" r="8" fill="#cfcdc6"/></svg>');
+  // imagem neutra: cores dos tokens --ph-bg / --ph-ink (DESIGN.md), lidas na primeira vez que é precisa
+  let PH0 = null;
+  const PH = () => { if (PH0) return PH0; const s = getComputedStyle(document.documentElement), a = s.getPropertyValue('--ph-bg').trim(), b = s.getPropertyValue('--ph-ink').trim();
+    return (PH0 = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="${a}"/><path d="M52 84l20-26 14 17 11-12 15 21z" fill="${b}"/><circle cx="102" cy="44" r="8" fill="${b}"/></svg>`)); };
   let ICONN = null;
   const imgDb = () => ICONN || (ICONN = new Promise((ok, ko) => {
     const r = indexedDB.open('arvore-img', 1);
@@ -303,7 +306,7 @@
 
   // ---------- imagens (bucket privado «arvore», URLs assinados de 1 hora)
   // ===== OFFLINE (PWA parte 2): primeiro a cache local das imagens (pelo caminho img/…); sem ela, URL assinado → descarga → cache.
-  // Sem rede e sem cópia: imagem neutra (PLACEHOLDER). Os links (data-mh) usam a cópia local se houver, senão o URL assinado.
+  // Sem rede e sem cópia: imagem neutra (PH()). Os links (data-mh) usam a cópia local se houver, senão o URL assinado.
   const signed = new Map();
   async function assina(paths) {
     const falta = paths.filter(p => !signed.has(p)); if (!falta.length || semRede()) return;
@@ -326,7 +329,7 @@
       if (e.dataset.m) {
         if (l) e.src = l;
         else if (u) imagemRede(p, u).then(o => { if (e.dataset.m === p) e.src = o || u; });
-        else e.src = PLACEHOLDER;
+        else e.src = PH();
       } else if (l || u) e.href = l || u;
     }
   }
@@ -336,7 +339,7 @@
     await assina([p]);
     const u = signed.get(p);
     if (!ehImg(p)) return u;
-    if (!u) return PLACEHOLDER;
+    if (!u) return PH();
     return (await imagemRede(p, u)) || u;
   }
   // ===== fim OFFLINE (imagens)

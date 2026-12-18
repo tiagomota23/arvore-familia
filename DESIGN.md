@@ -1,0 +1,135 @@
+# Árvore da família — sistema de design
+
+Especificação visual da webapp (`index.html`, `app.css`, `app.js`) e do artifact (template
+`Correspondências/arvore/site/index.html`). As duas páginas usam o mesmo módulo, `arvore-render.css` + `arvore-render.js`,
+e têm de mostrar sempre o mesmo.
+
+## Regra
+
+- **Uma fonte de tokens:** o bloco `:root` no topo de `arvore-render.css`. Nenhum outro ficheiro define `--…`.
+- **Nada de cores escritas à mão.** CSS, HTML e JS usam `var(--…)`. Uma cor nova é primeiro um token aqui e no `:root`, só
+  depois é usada.
+- **SVG:** sem `fill="#…"` / `stroke="#…"`. Usa uma classe com `fill:var(--…)`, ou `currentColor`. Para SVG em `data:`
+  (onde o CSS não chega), lê-se o token em JS (`getComputedStyle(document.documentElement).getPropertyValue('--ph-bg')`).
+  Exemplo: `PH()` em `app.js`.
+- **Única exceção:** `<meta name="theme-color" content="#23614a">` em `index.html`, que não aceita `var()`. É igual a `--accent`
+  (claro); se o acento mudar, muda-se aqui também.
+- **Verificação**, tem de dar `ENFORCED`:
+  `python3 ~/Projects/claude-hub/projects/design_check.py Arvore ~/Projects/arvore-familia/{app.css,arvore-render.css,index.html,app.js,arvore-render.js,arvore-web.js}`
+
+## Tokens
+
+### Cor: superfícies e texto (mudam com o tema claro/escuro)
+
+| token | claro | escuro | uso |
+|---|---|---|---|
+| `--bg` | #f3f5f4 | #111715 | fundo da página, campos de texto |
+| `--panel` | #ffffff | #18201d | cartões, painel lateral, caixas da árvore |
+| `--ink` | #1d2622 | #e3ebe7 | texto principal |
+| `--muted` | #5d6b65 | #97a69f | texto secundário, legendas, contadores |
+| `--line` | #d8dfdb | #2b3632 | bordas e divisórias |
+| `--accent` | #23614a | #7cc4a2 | ação principal, ligações, separador ativo, foco |
+| `--accent-soft` | #e1ede7 | #1f322a | hover/seleção suave |
+
+### Cor: estados (texto + fundo, sempre em par)
+
+| par | uso |
+|---|---|
+| `--ok` / `--ok-bg` | confirmado, aceite |
+| `--okl` / `--okfill` | caixa confirmada por assento (árvore e fichas) |
+| `--todo` / `--todo-bg` | por gravar |
+| `--ask` / `--ask-bg` | à espera do Tiago, pendente, fonte local |
+| `--diff` / `--diff-bg` | diferente do MH, rejeitado |
+| `--val` / `--val-bg` | por validar |
+| `--path` / `--path-bg` | linha de parentesco |
+| `--male` / `--female` | marca de sexo |
+
+### Cor: constantes (iguais nos dois temas)
+
+| token | valor | uso |
+|---|---|---|
+| `--on-accent` | #fff | texto sobre `--accent`, `--zone`, `--ask` |
+| `--paper` | #fff | fundo de imagens de documentos, botão Google |
+| `--zone` | #2e9e4f | zonas marcadas nos assentos (contorno, número) |
+| `--hover-light` | rgba(255,255,255,.12) | hover sobre caixas escuras da árvore |
+| `--tint-1` / `--tint-2` | cinza a 15 % / 10 % | código e cabeçalhos de tabela (artifact, Progresso) |
+| `--scrim` / `--scrim-strong` | preto a 45 % / 55 % | fundo atrás de folhas / de modais |
+| `--lb-bg`, `--lb-cap-bg`, `--lb-cap-ink`, `--lb-btn-bg`, `--lb-btn-line` | — | visualizador de imagens (sempre escuro) |
+| `--ph-bg` / `--ph-ink` | #ecebe7 / #cfcdc6 | imagem neutra sem rede |
+| `--g-red`, `--g-blue`, `--g-yellow`, `--g-green`, `--g-ink`, `--g-line` | cores Google | só o botão «Entrar com Google» |
+
+### Tipo
+
+| token | família | uso |
+|---|---|---|
+| `--f-display` | Literata (serifa) | títulos `h1`, `h2`, números grandes |
+| `--f-body` | IBM Plex Sans | todo o resto (corpo 14px / 1.5) |
+| `--f-mono` | IBM Plex Mono | ids, referências de arquivo (`.mono`) |
+
+Escala, do maior para o menor. Código novo usa só estes passos:
+
+| passo | tamanho | uso |
+|---|---|---|
+| título de ficha | 1.7rem (`h2`) | nome da pessoa, título da árvore |
+| título de página | 1.5rem (`h1`) | cabeçalho |
+| destaque | 1.05–1.25rem | número de contador (`.stat b`), nome em modal |
+| corpo | 14px (≈ .875rem) | texto corrido |
+| secundário | .85rem | `.sub`, linhas de lista, fichas |
+| pequeno | .78–.82rem | pares chave-valor (`.kv`), filtros |
+| legenda | .72–.75rem | `.pill`, legenda, `h3` (maiúsculas, espaçamento .06em, `--muted`) |
+| mínimo | .64–.68rem | rótulos em maiúsculas (`.whoami label`), estado MH |
+
+Pesos: 400 corpo, 500 nomes e pills, 600 rótulos e botões, 650 títulos serifados, 700 números em emblemas.
+
+### Espaço
+
+Grelha de 2px, com estes passos: **4 · 6 · 8 · 10 · 12 · 16** (e 24 para separar blocos grandes). Margem da página:
+`max(16px, env(safe-area-inset-*))`. Distância entre secções: 8–12px; dentro de um cartão: 6–10px.
+
+### Raios
+
+| token | valor | uso |
+|---|---|---|
+| `--r-s` | 6px | campos, caixas da árvore, cartões pequenos, imagens |
+| `--r-m` | 8px | cartões, painel lateral, botões quadrados |
+| `--r-l` | 12px | folhas e modais |
+| `--r-pill` | 999px | pills, botões arredondados, separadores |
+
+Valores fora destes (3–4px em marcas pequenas, 9–10px em emblemas numerados, 16px no cartão de instalação) são
+exceções de componentes já existentes. Código novo não cria outras.
+
+### Sombras (por elevação)
+
+| token | uso |
+|---|---|
+| `--sh-knob` | botão redondo pequeno (interruptor) |
+| `--sh-badge` | emblemas sobre caixas (âncora, condecorações, ⊕ ramo) |
+| `--sh-thumb` | miniaturas de documentos |
+| `--sh-tip` | dica flutuante (gráfico do Progresso) |
+| `--sh-tab` | puxador do painel lateral |
+| `--sh-float` | linha de irmãos flutuante na árvore |
+| `--sh-pop` | listas de sugestões |
+| `--sh-card` | cartão de instalação da app |
+| `--sh-sheet` | folha de instruções (iPhone) |
+| `--sh-modal` | modal da pessoa na árvore |
+
+## Componentes
+
+| componente | classe | quando usar |
+|---|---|---|
+| **Cartão** | `.sec` dentro de `#main`, `.side`, `.stat` | `--panel`, borda `--line`, `--r-m`. Um bloco de conteúdo com título `h3`. |
+| **Botão principal** | `.a2btn` («Instalar»), separador ativo (`.aba[aria-current]`) | fundo `--accent`, texto `--on-accent`, `--r-pill` ou `--r-m`. Um por ecrã. |
+| **Botão secundário** | `.tmbtn`, `.linkbtn`, `.lmais` | fundo `--panel` (ou nenhum), texto e borda `--accent`. Ações ao lado do conteúdo («⚓ centrar na âncora», «Árvore», «Mostrar mais»). `.linkbtn` é uma ação dentro de uma frase. |
+| **Pill** | `.pill` + estado (`.s-local`, `.cst-*`…) | `--r-pill`, .72rem, par de cor do estado. Só para estado ou tipo, nunca para ações. |
+| **Barra de separadores** | `.abas` / `.aba` (webapp), `.tabs` (artifact) | ≤ 820px: barra fixa em baixo, ícone + rótulo, zona segura, fundo `--panel` translúcido com desfoque. Em ecrã largo: pills em cima. Ativo = `--accent` + `--on-accent`. |
+| **Ficha** | `#main` com `h2`, `.kv`, secções `details` | uma pessoa: cabeçalho (foto, nome, ⚓, «Árvore»), linhas `.kv`, secções recolhíveis com `h3`. No iPhone abre em ecrã inteiro com «‹ Voltar» (`.fvoltar`). |
+| **Caixa da árvore** | `.tb` (`.cur` = centro, `.compact`) | `--panel`, `--r-s`; confirmada → borda `--okl` + `--okfill`; emblemas com `--sh-badge`. |
+| **Legenda** | `.legend` | por baixo do título da árvore: amostra de borda/linha + texto .75rem `--muted`. Cada estilo da árvore tem uma entrada. |
+| **Modal / folha** | `.pmodal`, `#a2folha` | atrás `--scrim(-strong)`, caixa `--panel`, `--r-l`, `--sh-modal`/`--sh-sheet`. Fecha com ×, Esc e toque fora. |
+| **Visualizador de imagem** | `#lb` | sempre escuro (`--lb-*`), zonas em `--zone`. |
+| **Lista de pessoas** | `.list` / `.row` | linha: nome (500), datas e parentesco em `--muted` .78rem; lotes de 10 com `.lmais`. |
+
+## Temas
+
+`prefers-color-scheme: dark` (ou `data-theme="dark"` no `<html>`) troca só os tokens das tabelas «superfícies» e
+«estados». As constantes ficam iguais. Não se escrevem regras `@media (prefers-color-scheme)` fora do `:root`.
