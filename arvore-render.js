@@ -1242,7 +1242,7 @@ function docsDe(p){const M=new Map(),L=[],GM=new Map();
   return {M,L}}
 const zonaBs=(x,e)=>{const bs=okBoxes(x.boxes);if(bs.length)return bs;const b=x.box||(e&&e.box);return okBox(b)?[b]:[]};
 function docZona(d,bs,cria){const k=JSON.stringify(bs);let z=d.z.find(z=>z.k===k);if(!z&&cria){z={n:d.g?++d.g.zc:d.z.length+1,k,bs,lab:[],ex:[]};d.z.push(z)}return z||null}
-const docRef=(d,z)=>d?`<button type="button" class="linkbtn docref" data-godoc="${d.g.n}"${z?` data-goz="${z.n}"`:''} title="Ver o documento inteiro, na secção «Documentos»">doc. ${d.g.n}${z?' · zona '+z.n:''}</button>`:'';
+const docRef=(d,z)=>d?`<button type="button" class="linkbtn docref" data-godoc="${d.g.n}"${z?` data-goz="${z.n}"`:''} title="Ver o documento inteiro, na secção «Documentos»">ver no documento${z?' · zona '+z.n:''}</button>`:'';
 const markSt=b=>`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`;
 function docPagFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,todas=d.z.flatMap(z=>z.bs);
   const bt0=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e&&e.what||''),e&&e.what||''),
@@ -1330,7 +1330,7 @@ function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a
   const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
   const est=INT?g.pags.map(d=>d.e&&d.e.estado_mh).filter(Boolean):[];
   const sub=!g.ft&&what.length===1&&what[0]!==tit?what[0]:'';
-  return fonteIt('doc-'+g.n,`<strong>Documento ${g.n}</strong> — ${esc(tit)}`,`<figure class="asimg doc">${sub||e&&e.cit?`<figcaption>${sub?`<div class="muted">${esc(sub)}</div>`:''}${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>`:''}
+  return fonteIt('doc-'+g.n,esc(tit),`<figure class="asimg doc">${sub||e&&e.cit?`<figcaption>${sub?`<div class="muted">${esc(sub)}</div>`:''}${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>`:''}
     ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`,'','doc-'+g.n)}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}${capCopia(c)}</figcaption></figure>`;
