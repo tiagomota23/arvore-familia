@@ -318,6 +318,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .sibrow{z-index:3}   /* a coluna dos rótulos (z 4/5) fica sempre por cima */
 .tm-ro{color:var(--muted);border-color:var(--muted)}.tm-ro:hover,.tm-ro.on{background:var(--muted);color:var(--bg)}.sibrow .rorel{color:var(--muted);font-style:italic}
 /* caixa aberta: × e ⚓ redondos no canto superior direito (Tiago 30/11); o texto quebra antes dos ícones */
+.tn1,.tbx{display:none}   /* nome curto e × só nas caixas do Compacto (perdido na v197 ao tirar o interruptor; reposto 18/12) */
 .tin.compact .tb.cx{--ib:24px;padding-right:calc(2 * var(--ib) + 12px)}
 .tin.compact .tb.cx>.tbx,.tin.compact .tb.cx>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:700 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box}
 .tin.compact .tb.cx>.tbx{right:3px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
@@ -422,7 +423,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tancl{margin:4px 0 6px}
 .whoami[hidden]{display:none}
 /* legenda das cores atrás do ⓘ (Tiago 18/12) */
-.tvsw{position:relative;display:flex;align-items:center;gap:10px}
+.tvsw{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .tinfo{width:28px;height:28px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--accent);font-size:1rem;line-height:1;cursor:pointer;padding:0}
 .tinfo[aria-expanded="true"],.tinfo:hover{background:var(--accent-soft)}
 .tinfo:focus-visible,.oklgx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -435,13 +436,13 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .so-toque{display:none}
 @media (hover:none){.so-rato{display:none}.so-toque{display:inline}}
 /* «Compacto | Expandido» (Tiago 18/12): controlo segmentado; a opção ativa com o mesmo estilo do separador ativo */
-.tseg{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel)}
-.tseg button{border:0;border-radius:var(--r-pill);background:none;color:var(--muted);font:inherit;font-size:.85rem;font-weight:600;padding:5px 14px;cursor:pointer;transition:background-color .15s,color .15s}
+.tseg{display:inline-flex;flex:none;padding:2px;gap:2px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel)}
+.tseg button{flex:none;white-space:nowrap;min-height:28px;line-height:1.2;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:600;padding:4px 12px;cursor:pointer;transition:background-color .15s,color .15s}
 .tseg button[aria-pressed="true"]{background:var(--tab-on-bg);color:var(--accent);font-weight:700}
 .tseg button:hover:not([aria-pressed="true"]){color:var(--ink)}
 .tseg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 /* «repor âncora original» e aviso curto (Tiago 18/12) */
-.trepor{margin:0 0 6px;font-size:.85rem}
+.trepor{font-size:.85rem;text-align:left}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);z-index:1300;max-width:calc(100vw - 32px);padding:8px 16px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font-size:.85rem;font-weight:600;box-shadow:var(--sh-pop);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (min-width:821px){.toast{bottom:24px}}
