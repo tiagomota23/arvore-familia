@@ -1078,7 +1078,7 @@ function show(p){
   {const h=outrasFontes(p);if(h)H.push(h)}
   /* decisões no fim, recolhidas, só na vista do Tiago (Tiago 18/12) */
   if(INT&&p.dc&&p.dc.length)H.push(sec('decisoesP',`Decisões (${p.dc.length})`,`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`,true));   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
-  $('#main').innerHTML=montaFicha(H);
+  $('#main').innerHTML=montaFicha(H);aparaDocs($('#main'));
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
   $('#main').querySelectorAll('[data-godoc]').forEach(b=>b.onclick=()=>{const f=document.getElementById('doc-'+b.dataset.godoc);if(!f)return;const s=f.closest('details');if(s)s.open=true;
@@ -1295,6 +1295,22 @@ function docTitulos(p,L){const usadas=new Set(),src=[...new Set((p.src||[]).map(
     const ms=src.filter(s=>rx.some(r=>r.test(s)));g.ft=drTit(p,g)||(ms.length?ms.reduce((a,b)=>b.length<a.length?b:a):null);ms.forEach(s=>usadas.add(s))}
   for(const s of (p.dr&&p.dr.abs)||[])usadas.add(semDec(s));
   L.usadas=usadas}
+
+/* imagens dos documentos sem margens brancas: lê os píxeis, recorta a zona com conteúdo e reposiciona as zonas (Tiago 18/12) */
+function aparaImg(im){try{const W=im.naturalWidth,H=im.naturalHeight;if(!W||!H)return null;const s=Math.min(1,240/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);const d=g.getImageData(0,0,w,h).data;
+  const fun=(x,y)=>{const i=(y*w+x)*4;return d[i]<232||d[i+1]<232||d[i+2]<232};
+  const lin=y=>{let n=0;for(let x=0;x<w;x++)if(fun(x,y))n++;return n>w*.01},col=x=>{let n=0;for(let y=0;y<h;y++)if(fun(x,y))n++;return n>h*.01};
+  let y0=0,y1=h-1,x0=0,x1=w-1;while(y0<y1&&!lin(y0))y0++;while(y1>y0&&!lin(y1))y1--;while(x0<x1&&!col(x0))x0++;while(x1>x0&&!col(x1))x1--;
+  const m=.015,b=[Math.max(0,x0/w-m),Math.max(0,y0/h-m),Math.min(1,(x1+1)/w+m),Math.min(1,(y1+1)/h+m)];
+  return (b[2]-b[0])*(b[3]-b[1])<.85&&(b[2]-b[0])>.1&&(b[3]-b[1])>.1?b:null}catch(e){return null}}   // canvas «tainted» ou falha → fica a imagem inteira
+function aparaDocs(root){(root||document).querySelectorAll('.asimg.doc .frame').forEach(fr=>{const im=fr.querySelector('img');if(!im||fr.dataset.ap)return;
+  const vai=()=>{if(fr.dataset.ap||!im.naturalWidth)return;fr.dataset.ap='1';const b=aparaImg(im);if(!b)return;const bw=b[2]-b[0],bh=b[3]-b[1];
+    const tw=document.createElement('div'),ti=document.createElement('div');tw.className='tw';ti.className='ti';
+    tw.style.aspectRatio=(bw*im.naturalWidth)+' / '+(bh*im.naturalHeight);
+    Object.assign(ti.style,{width:(100/bw)+'%',left:(-b[0]/bw*100)+'%',top:(-b[1]/bh*100)+'%'});
+    while(fr.firstChild)ti.appendChild(fr.firstChild);tw.appendChild(ti);fr.appendChild(tw);fr.classList.add('aparada')};
+  if(im.complete&&im.naturalWidth)vai();else im.addEventListener('load',vai)})}
 function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a,b)=>a.n-b.n);
   const fic=s=>/\.(jpe?g|png|webp|gif|pdf)$/i.test(String(s||'').trim());
   const cps=String(d0.cap||'').split(' · '),ref=(cps[1]||'').replace(/,?\s*img\.?\s*p?\d+\s*$/i,'').trim();

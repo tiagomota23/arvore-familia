@@ -404,3 +404,6 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 
 /* «Fontes» com subsecções (Tiago 18/12) */
 .subsecs{padding-left:12px;border-left:2px solid var(--line)}
+
+/* documento sem margens brancas (aparaDocs) */
+.asimg.doc .frame.aparada{overflow:visible}.frame.aparada>.tw{position:relative;overflow:hidden;width:100%;border-radius:6px}.frame.aparada .ti{position:absolute}.frame.aparada .ti>img{display:block;width:100%;height:auto}
