@@ -168,9 +168,12 @@ function fbox(f,sub){
   k.push(`<div class="when">${esc(f.data||'sem data')}${f.local?' · '+esc(f.local):''}${f.morada?' · '+esc(f.morada):''}</div>`);
   for(const [a,b] of [['padrinhos','Padrinhos'],['celebrante','Celebrante'],['testemunhas','Testemunhas'],['causa','Causa']]) if(f[a])k.push(`<div class="kv"><b>${b}:</b> ${esc(f[a])}</div>`);
   if(f.cotas)k.push(`<div class="kv"><b>Cota:</b> <span class="mono">${esc(f.cotas.join(', '))}</span>${f.imagens_assento?` <span class="mono">img. ${esc(f.imagens_assento.join(', '))}</span>`:''}</div>`);
-  if(f.fr){const r=f.fr,a=[];if(r.assento)a.push('assento');if(r.local.length)a.push('fonte local '+r.local.join(', '));
+  /* havendo fonte oficial, as fontes locais das pastas Mota/Albuquerque não se mostram; fica só a imagem do próprio assento (Tiago 18/12) */
+  const ofc=!!(f.fr&&f.fr.assento)||(f.fx||[]).some(x=>!naoFonte(x)&&fxOficial(x));
+  const FL=(f.fl||[]).filter(r=>!ofc||/—\s*\**Assento\b/.test(r.ti||''));
+  if(f.fr){const r=f.fr,a=[];if(r.assento)a.push('assento');if(r.local.length&&(!ofc||FL.length))a.push('fonte local '+r.local.join(', '));
     if(a.length||f.sl)k.push(`<div class="kv">${a.length?`<b>Fontes:</b> ${esc(a.join(' · '))}`:''}${f.sl?' '+slPill(f.fl):''}</div>`)}
-  if(f.fl)for(const r of f.fl)k.push(`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}${r.ged?' <span class="muted">(citação no MyHeritage)</span>':''}${r.t?`<div class="muted">${esc(r.t)}</div>`:''}</div>`);
+  for(const r of FL)k.push(`<div class="kv fl"><b class="mono">${esc(r.c)}</b>${r.pg?' '+esc(r.pg):''}${r.ti?` <span class="muted">— ${esc(r.ti)}</span>`:''}${r.ged?' <span class="muted">(citação no MyHeritage)</span>':''}${r.t?`<div class="muted">${esc(r.t)}</div>`:''}</div>`);
   if(f.cit)k.push(`<div class="kv"><b>${esc(f.cit)}</b></div>`);
   const det=[];
   if(f.valor&&f.desc&&!mesmoTexto(f.desc,f.valor)&&corpo(f,f.desc))det.push(`<div class="box">${comLigas(textoFacto(f,f.desc))}</div>`);
@@ -187,8 +190,14 @@ function fbox(f,sub){
 function fgroups(fs){
   if(!fs.length)return '<span class="muted">Sem factos.</span>';
   const G=new Map();for(const f of fs){const g=f._g||f.tipo||'Outro';if(!G.has(g))G.set(g,[]);G.get(g).push(f)}
+  /* ordem cronológica (Tiago 18/12): os grupos pela data mais antiga; um grupo sem data fica logo a seguir ao grupo que o precedia
+     na ordem habitual (sepultamento a seguir à morte); dentro de cada grupo, os factos por data, os sem data no fim */
+  const dk=f=>{const s=String(f.data||''),m=/(\d{1,2})\/(\d{1,2})\/(\d{3,4})/.exec(s);if(m)return +m[3]*1e4+ +m[2]*100+ +m[1];
+    const y=/(\d{1,2})\/(\d{3,4})/.exec(s);if(y)return +y[2]*1e4+ +y[1]*100;const a=anoDe(s);return a==null?null:a*1e4+(/antes|ant\./i.test(s)?-1:/depois/i.test(s)?9999:5000)};
+  let prev=-Infinity,ix=0;const GS=[...G].map(([g,L])=>{L=[...L].sort((x,y)=>(dk(x)??Infinity)-(dk(y)??Infinity));const ds=L.map(dk).filter(v=>v!=null);
+    const k=ds.length?Math.min(...ds):prev;if(ds.length)prev=k;return {g,L,k,i:ix++}}).sort((a,b)=>a.k-b.k||a.i-b.i);
   const out=[];
-  for(const [g,L] of G){
+  for(const {g,L} of GS){
     const key='fg:'+g, closed=key in CLOSED?CLOSED[key]:false;
     const cnt={};for(const f of L)if(f.estado_mh&&f.estado_mh!=='no_mh')cnt[f.estado_mh]=(cnt[f.estado_mh]||0)+1;
     const pp=Object.entries(cnt).map(([k,n])=>`<span class="pill s-${k}">${n} ${LBL[k]||k}</span>`).join('');
@@ -1058,7 +1067,7 @@ function show(p){
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
   if(p.cf&&p.cf.length){const nA=new Set(p.cf.map(c=>c.f)).size,lig=t=>esc(t).replace(/\b1\d{6}\b/g,i=>BY[+i]?esc(BY[+i].n):i);
     H.push(sec('confirmacoes',`Confirmado por ${nA} assento${nA>1?'s':''}`,`<div class="items">${p.cf.map(c=>`<div class="item"><span class="pill s-${c.g==='confirma'?'no_mh':'por_validar'}">${c.g==='confirma'?'confirma':'confirma em parte'}</span><div>${c.p?`<b>${esc(c.p)}</b> em `:''}${esc(c.a)}${c.b?` <span class="muted">· ${lig(c.b)}</span>`:''} <button class="linkbtn" data-goigf="${esc(c.f)}">ver imagem</button></div></div>`).join('')}</div>`))}
-  if(DOCS&&DOCS.L.length)H.push(sec('documentos',`Documentos (${DOCS.L.length})`,`<div class="muted">Cada documento aparece uma só vez; as zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`));
+  if(DOCS&&DOCS.L.length)H.push(sec('documentos',`Documentos (${DOCS.L.length})`,`<div class="muted">As zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`));
   {const W=p.wc||[];if(W.length)H.push(sec('capturas',`Capturas dos sites (${W.length})`,`<div class="gal">${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
