@@ -15,7 +15,8 @@ let D=null,BY={},CUR=null,EGO=1000003,ANCORA=null,ANC0=null;const ROOT0=1000003;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nrm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const pill=s=>INT&&s!=='no_mh'?`<span class="pill s-${s||'info'}">${LBL[s]||esc(s)}</span>`:'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
+const SEM_PILL=new Set(['no_mh','por_gravar']);   // «no MyHeritage» e «por gravar» saem das fichas (Tiago 18/12)
+const pill=s=>INT&&!SEM_PILL.has(s)?`<span class="pill s-${s||'info'}">${LBL[s]||esc(s)}</span>`:'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
 const pend=p=>PEND.reduce((a,k)=>a+(p.cnt[k]||0),0);
 const genLbl=g=>g===null||g===undefined?'—':(g>0?`+${g} (acima)`:g<0?`${g} (abaixo)`:`0 (${ancNome()})`);
 const hk=id=>String(id).replace(/[^A-Za-z0-9-]/g,'-');
@@ -199,7 +200,7 @@ function fgroups(fs){
   const out=[];
   for(const {g,L} of GS){
     const key='fg:'+g, closed=key in CLOSED?CLOSED[key]:false;
-    const cnt={};for(const f of L)if(f.estado_mh&&f.estado_mh!=='no_mh')cnt[f.estado_mh]=(cnt[f.estado_mh]||0)+1;
+    const cnt={};for(const f of L)if(f.estado_mh&&!SEM_PILL.has(f.estado_mh))cnt[f.estado_mh]=(cnt[f.estado_mh]||0)+1;
     const pp=Object.entries(cnt).map(([k,n])=>`<span class="pill s-${k}">${n} ${LBL[k]||k}</span>`).join('');
     const okg=L.find(f=>f.ok_assento);
     out.push(`<details class="fg" data-k="${esc(key)}" ${closed?'':'open'}><summary${okg?` class="ok" title="${esc('Confirmado por assento — '+okg.ok_assento)}"`:''}>${esc(g)} <span class="n">${L.length}</span>${pp}</summary><div class="facts">${L.map(f=>fbox(f,f._sub||'')).join('')}</div></details>`);
@@ -1047,7 +1048,7 @@ function show(p){
   H.push(`<div class="sec">${INT?`<div class="meta"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:'por criar no MyHeritage'}</span>${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>`:p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
    <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?`<span class="ancc cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore ${CPERFIL?'centrada ':''}nesta pessoa">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
-   ${INT?`<div class="meta">${[...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
+   ${INT?`<div class="meta">${PEND.filter(k=>c[k]&&!SEM_PILL.has(k)).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
   H.push(sec('linha','Linha de parentesco',linha(p)));
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
@@ -1275,6 +1276,11 @@ const LIVRO={'001':'batismos','002':'casamentos','003':'óbitos','004':'registos
 const cotaTit=img=>{let m=/^PT-([A-Z]+)-PRQ-([A-Z]+\d+)-(\d{3})-([A-Z0-9]+)_(m\d{4})/.exec(img||'');
   if(m)return `${m[1]}, livro de ${LIVRO[m[3]]||'registos'} ${m[2]}/${m[3]}/${m[4]}, img. ${m[5]}`;
   m=/^PT-([A-Z]+)-(.+?)_(m\d{4})\.\w+$/.exec(img||'');if(m)return `${m[1]}, ${m[2].replace(/-(?=\d)/g,'/')}, img. ${m[3]}`;return null};
+/* título de uma fonte de facto: nunca o nome do ficheiro — o do registo de documentos, senão o lido da cota (Tiago 18/12) */
+const locTit=s=>{const m=/^\s*(?:[^—]*\/)?([^\/—]+?)\.(pdf|jpe?g|png|webp|heic)\s*(?:—\s*([^]*))?$/i.exec(s||'');if(!m)return s;   /* fonte local «pasta/ficheiro.ext — descrição» */
+  if(/^pdf$/i.test(m[2]))return m[1].replace(/_/g,', ').replace(/\s+/g,' ').trim()+(m[3]?' — '+m[3]:'');
+  return m[3]||'Fotografia de documento (cópia da família)'};
+const fxTit=x=>{const s0=x&&x.titulo||'';const s=x&&!x.img?locTit(s0):s0;if(!x||!x.img||!(/\.(jpe?g|png|webp|gif|pdf)$/i.test(s.trim())||s.trim()===x.img))return s;return imgTit()[x.img]||cotaTit(x.img)||s};
 const drTit=(p,g)=>{const t=(p&&p.dr&&p.dr.t)||{},G=imgTit();for(const d of g.pags){if(t[d.img])return t[d.img]}for(const d of g.pags){if(G[d.img])return G[d.img]}
   const fic=s=>!s||/\.(jpe?g|png|webp|gif|pdf)\b/i.test(s)||!/\s/.test(String(s).trim());const e=g.pags[0].e;
   if(e&&e.titulo&&!fic(e.titulo))return null;const c=g.pags.map(d=>cotaTit(d.img)).filter(Boolean);
@@ -1356,10 +1362,10 @@ function fxList(f){
     const dD=DOCS&&img?DOCS.M.get(img):null,zD=dD?docZona(dD,zonaBs(x,e),false):null;
     if(img){const k=img+JSON.stringify([box||null,x.boxes||null]);if(feitas.has(k))img=null;else feitas.add(k)}
     const zona=okBox(box)||okBoxes(x.boxes).length;
-    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(x.titulo||'')}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
+    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
       ${aviso}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:null,bold,crop:true,zn:zD&&zD.n})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`;
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
-    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(x.titulo||'')}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
       ${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`}).join('');
   const citadasH=cit.map(c=>`<div class="fxi"><span class="fxt">${nivel(c.u)}</span>${ligar(c.u,c.t||c.u)}${c.c?' <span class="muted">'+esc(c.c)+'</span>':''}${caps(c.u)}</div>`).join('');
   /* outros endereços citados no facto: a captura da página */
@@ -1443,7 +1449,7 @@ function srcPop(tit,sub,L,ext){
     const e=x.ig!=null&&q.ig?q.ig[x.ig]:null,img=x.img||(e&&e.f)||(x.cap&&x.cap.img),box=x.box||(e&&e.box)||(x.cap&&x.cap.box),t=(e&&e.trans)||x.excerto||(x.cap?String(f.valor||f.desc||''):'');
     const bold=s=>{const h=e&&e.neg?boldNeg('\n'+s,e.neg,e.nx).replace(/^\n/,''):boldPessoa(s,q,true,'');if(!ext)return h;const [T,S]=hlB(h),cut=T.search(/\.\s*Fonte\b/);return hlR(T,S.concat(ext(T,q,f).filter(x=>cut<0||x[0]<cut)))};
     const mk=box?`<div class="mark" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>`:'';
-    return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(x.titulo||'')}${x.ref&&x.ref!==x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>${capCopia(x.cap)}
+    return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(fxTit(x))}${x.ref&&x.ref!==x.titulo&&fxTit(x)===x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>${capCopia(x.cap)}
       ${img&&!x.cap&&(okBox(box)||okBoxes(x.boxes).length)?fxImg(img,box,x.titulo||img,x.boxes):img?`<figure class="asimg"><a class="frame${x.cap&&box?' capf':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
       ${x.trecho&&x.excerto?fxTrans({excerto:x.excerto,trecho:true,trans:e&&e.trans,bold}):t?`<div class="trans">${bold(t)}</div>`:(img?'':'<div class="muted">Sem imagem nem transcrição.</div>')}</div>`}).join('')}</div>`;
     const b=m.querySelector('[data-spx]');b&&b.focus();
