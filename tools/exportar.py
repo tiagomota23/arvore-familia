@@ -36,10 +36,25 @@ def _busca(p):
     t = ' '.join(x for x in [p.get('n'), p.get('np'), p.get('ns')] + [v.get('v') for v in p.get('nv') or []] if x)
     return unicodedata.normalize('NFD', t).encode('ascii', 'ignore').decode().lower()
 
-def nome_pub(p):
-    """nome principal mostrado (Tiago 18/12): o nome completo de casada/casado, quando a pessoa o tem (nv com t «casada»); senão o nome de base"""
-    c = [v.get('v') for v in p.get('nv') or [] if v.get('t') in ('casada', 'casado') and v.get('v')]
-    return c[-1].strip() if c else p.get('n')
+_PT = {'de', 'da', 'do', 'das', 'dos', 'e', 'd'}
+def _tk(s):
+    t = unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode().lower()
+    return [x for x in re.split(r'[^a-z0-9]+', t) if len(x) > 2 and x not in _PT]
+def nome_pub(p, BY):
+    """nome principal mostrado (Tiago 18/12): o nome de casada REGISTADO na base (nv «casada») só se contém o último apelido do marido,
+    que ela ainda não tinha (prova de adoção); nunca se constrói; senão o nome de base. Igual à regra do módulo arvore-render.js"""
+    if p.get('s') != 'F': return p.get('n')
+    base, r = set(_tk(p.get('n'))), None
+    sp = []
+    for i in [m.get('c') for m in p.get('fm') or []] + list(p.get('cj') or []):
+        if i is not None and i in BY and i not in sp: sp.append(i)
+    for v in p.get('nv') or []:
+        if v.get('t') != 'casada' or not str(v.get('v') or '').strip(): continue
+        tv = set(_tk(v['v']))
+        for i in sp:
+            h = _tk(BY[i].get('n'))
+            if h and h[-1] in tv and h[-1] not in base: r = v['v'].strip(); break
+    return r or p.get('n')
 
 def relacoes(fam):
     """arvore_rel no Supabase: pais, cônjuges, filhos e irmãos de cada pessoa (âmbito das contribuições) e, para o diálogo inicial
@@ -64,9 +79,9 @@ def relacoes(fam):
     for p in fam['pessoas']:
         a = ano(p); nb, nm = p.get('nb') or '', p.get('nm') or ''
         out.append({'pessoa_id': str(p['id']), 'pa': S(p.get('pa')), 'cj': sorted(set(S(p.get('cj')) + [str(m['c']) for m in p.get('fm') or [] if m.get('c')])),
-                    'fl': S(p.get('fl')), 'ir': S(p.get('ir')), 'nome': nome_pub(p), 'busca': _busca(p) + ' ' + str(p['id']),
+                    'fl': S(p.get('fl')), 'ir': S(p.get('ir')), 'nome': nome_pub(p, BY), 'busca': _busca(p) + ' ' + str(p['id']),
                     'datas': f'{nb} – {nm}' if nb and nm else f'n. {nb}' if nb else f'† {nm}' if nm else '',
-                    'pais': ' e '.join(nome_pub(BY[i]) for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p)),
+                    'pais': ' e '.join(nome_pub(BY[i], BY) for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p)),
                     **dict(zip(('nasc_dia', 'nasc_mes', 'nasc_ano'), nasc(p) if a and a >= ANO_VIVO and not morta(p) else (None, None, None)))})
     return out
 

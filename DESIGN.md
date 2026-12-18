@@ -161,3 +161,7 @@ Caixa da árvore COM FOTO (Compacto aberta e Expandido): foto em cima, a seguir 
 ## Nome principal = nome completo de casada/casado (Tiago 18/12)
 
 O nome mostrado (caixa expandida, ficha, Pesquisa, linha de parentesco, avisos de aniversário) é o nome completo de casada/casado quando a pessoa o tem (`nv` com `t` casada/casado; com vários, o último). `p.n0` guarda o de base: a ficha mostra por baixo «nascida/nascido <nome>» (`.nasc`), o nome de solteira não se repete em «Outros nomes», e a Pesquisa e o realce dos assentos encontram os dois. A caixa compacta continua só com o nome próprio. Os avisos de aniversário usam `nome_pub()` em tools/exportar.py (chega ao servidor no próximo envio).
+
+### Nome de casada só com prova do apelido; nomes até 3 linhas (Tiago 18/12)
+
+O nome de casada só passa a principal se estiver REGISTADO na base («Outros nomes» casada, também o da árvore MH do Tiago) e contiver o último apelido do marido que a mulher ainda não tinha; nunca se constrói juntando apelidos; sem prova, fica o de base e sem «nascida». Nomes compridos: máximo 3 linhas (caixa da árvore `.nw1`–`.nw4`: primeiro alarga até 360px, depois letra .74rem, depois reticências; ficha: toque mostra inteiro; Pesquisa), nome completo em title e aria-label.

@@ -157,7 +157,7 @@ details.sec > .body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .tin:not(.compact) .tb[style*="--rosib-w"],.tin .tb.cx[style*="--rosib-w"]{min-width:var(--rosib-w)}   /* «irmãos» e «outros» na mesma linha (Tiago 05/12) */
 .tb.empty{border-style:dashed;background:var(--bg);color:var(--muted);justify-content:center;align-items:center;min-height:38px}
 .tb.root{border:2px solid var(--path);background:var(--path-bg);width:auto;min-width:200px}
-.tb .tn{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.tb .tn{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink);font-weight:500;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 .tb .tn:hover{color:var(--accent);text-decoration:underline}
 .tb small{color:var(--muted);font-size:.72rem}
 .tb .ta{background:none;border:0;padding:0;cursor:pointer;color:var(--accent);font-size:.72rem;text-align:left}
@@ -469,3 +469,9 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.compact .tb.cx.hasft{padding-right:7px}
 /* «nascida …» por baixo do nome da ficha (Tiago 18/12) */
 .hdt .nasc{font-size:.85rem;margin:-2px 0 2px}
+/* nomes compridos (nome de casada), no máximo 3 linhas (Tiago 18/12): 1.º a caixa alarga, 2.º a letra desce um pouco, 3.º reticências */
+.tb.nw1{width:200px}.tb.nw2{width:260px}.tb.nw3{width:320px}.tb.nw4{width:360px}
+.tb.nw4 .tn{font-size:.74rem}
+.row .nm .nmt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:break-word;white-space:normal}
+.hdt h2.hnome{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;cursor:default}
+.hdt h2.hnome.aberto{display:block;-webkit-line-clamp:unset;line-clamp:unset}
