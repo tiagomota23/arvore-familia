@@ -25,7 +25,7 @@ function sec(key,title,body,startClosed){const closed=key in CLOSED?CLOSED[key]:
 function bindSecs(root){root.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle',()=>{CLOSED[d.dataset.k]=!d.open;try{localStorage.setItem('arv-fechadas',JSON.stringify(CLOSED))}catch(e){}}))}
 // capturas das fontes que são sites (camada: p.wc, vindo de web.json pelo exportar.py; pedido do Tiago 05/12)
 let WEBU={},WEBB=null;const webU=()=>{if(WEBB!==BY){WEBU={};WEBB=BY;for(const k in BY)for(const c of BY[k].wc||[])WEBU[c.u]=c}return WEBU};
-const capF=(c,f)=>{const o=c&&f&&c.fx&&c.fx[f.item_id];return o?{...c,box:o.box||c.box,achado:o.achado||c.achado,img:o.img||c.img,doFacto:true}:c};   // realce por facto nas capturas web (Tiago 13/12, artifact v571)
+const capF=(c,f)=>{const o=c&&f&&c.fx&&c.fx[f.item_id];return o?{...c,box:o.box||c.box,achado:o.achado||c.achado,img:o.img||c.img,doFacto:true,recorte:!!o.img,imgBase:c.img,boxBase:c.box}:c};   // realce por facto nas capturas web (Tiago 13/12, artifact v571)
 const capCopia=c=>c&&c.copia?`<div><a href="${esc(c.copia)}" target="_blank" rel="noopener">cópia Arquivo.pt${c.copia_data?' de '+esc(c.copia_data):''}</a></div>`:'';   // página viva já sem o conteúdo: imagem e marca vêm da cópia (artifact v574)
 const capCap=c=>`${c.titulo||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')}${c.tipo==='pdf'?' · PDF, p. '+c.pag:''}${c.doFacto&&c.achado?' · marcado «'+c.achado+'»':''}${c.copia?' · cópia Arquivo.pt'+(c.copia_data?' de '+c.copia_data:''):''} · captura de ${c.data} · ${c.u}`;
 function capBtn(t){return capsOf(t,(typeof FXP!=='undefined'&&FXP)||null).map(c=>` <button class="linkbtn" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}">ver captura${c.tipo==='pdf'?' (p. '+c.pag+')':''}</button>`).join('')}   // captura da pessoa aberta (Tiago 06/12)
@@ -1109,6 +1109,8 @@ function show(p){
   $('#main').querySelectorAll('[data-godoc]').forEach(b=>b.onclick=()=>{const f=document.getElementById('doc-'+b.dataset.godoc);if(!f)return;for(let s=f.closest('details');s;s=s.parentElement&&s.parentElement.closest('details'))s.open=true;
     const Zm=b.dataset.goz?f.querySelector(`.mark[data-z="${b.dataset.goz}"]`):null,alvo=Zm||f,vai=sm=>alvo.scrollIntoView({behavior:sm?'smooth':'auto',block:'center'});vai(true);[700,1500].forEach(ms=>setTimeout(()=>vai(false),ms));   /* imagens preguiçosas acima mudam a posição: repetir */
     const Z=b.dataset.goz?f.querySelectorAll(`[data-z="${b.dataset.goz}"]`):[];const el=Z.length?[...Z]:[f];el.forEach(x=>x.classList.add('flash'));setTimeout(()=>el.forEach(x=>x.classList.remove('flash')),1800)});
+  $('#main').querySelectorAll('[data-gocap]').forEach(b=>b.onclick=ev=>{ev.preventDefault();const d=[...$('#main').querySelectorAll('details.fonte')].find(x=>x.dataset.k==='fo:cap:'+b.dataset.gocap);if(!d)return;
+    for(let s=d;s;s=s.parentElement&&s.parentElement.closest('details'))s.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});d.classList.add('flash');setTimeout(()=>d.classList.remove('flash'),1800)});
   $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;for(let s=f.closest('details');s;s=s.parentElement&&s.parentElement.closest('details'))s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));if(window.APP.contribFicha)window.APP.contribFicha($('#main'),p);
   /* «Árvore» (Tiago 18/12): o ⚓ da ficha saiu; o botão muda a âncora (por utilizador, como o ⚓ fazia) para esta pessoa e abre a
@@ -1364,6 +1366,12 @@ function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a
   return fonteIt('doc-'+g.n,esc(tit),`<figure class="asimg doc">${sub||e&&e.cit?`<figcaption>${sub?`<div class="muted">${esc(sub)}</div>`:''}${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>`:''}
     ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`,'','doc-'+g.n)}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
+/* «Nos factos, apenas mostra a zona cropped — o screenshot completo fica nas fontes» (Tiago 18/12): com recorte, a imagem do
+   recorte (tocar leva à captura completa em Fontes); sem recorte, só a legenda e «ver captura» (abre a página no visualizador). */
+const capFacto=c=>{const s=esc(siteNome(c)||String(c.u).replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2')),d=esc(c.data||''),
+  lb=`data-lb="${esc(c.imgBase||c.img)}" data-box="${esc(JSON.stringify((c.recorte?c.boxBase:c.box)||null))}" data-cap="${esc(capCap({...c,img:c.imgBase||c.img}))}"`;
+  if(!c.recorte)return `<div class="capsem muted">${s} · captura de ${d} — <button type="button" class="linkbtn" ${lb}>ver captura</button>${capCopia(c)}</div>`;
+  return `<figure class="asimg webcap recorte"><a class="frame" data-mh="img/${esc(c.img)}" data-gocap="${esc(c.imgBase)}" title="Ver a captura completa nas fontes"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="muted">${s} · captura de ${d} · recorte — <button type="button" class="linkbtn" ${lb}>página completa</button>${capCopia(c)}</figcaption></figure>`};
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}${capCopia(c)}</figcaption></figure>`;
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
 const escOrig=s=>/\.ged\b|GEDCOM/i.test(String(s||''))?'':esc(s||'');
@@ -1406,7 +1414,7 @@ const fxFamilia=x=>{const t=[x.titulo,x.ref,x.link].join(' ');
 const fxOrdena=L=>L.some(fxOficial)?[...L.filter(fxOficial),...L.filter(x=>!fxOficial(x)&&!fxFamilia(x))]:L;
 function fxList(f){
   const TL={assento:'assento',oral:'oral',geneall:'Geneall',documento:'documento','documento oficial':'documento oficial',gedcom:'publicação','outra árvore':'outra árvore',outra:'outra'};
-  const feitas=new Set(),caps=t=>capsOf(t,FXP).map(c=>capF(c,f)).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(webFig).join('');
+  const feitas=new Set(),caps=t=>capsOf(t,FXP).map(c=>capF(c,f)).filter(c=>!feitas.has(c.img)&&feitas.add(c.img)).map(capFacto).join('');
   const todas=f.fx||[],reais=semRepetidas(fxOrdena(todas.filter(x=>!naoFonte(x))).map(x=>x.tipo==='gedcom'?{...x,tipo:'outra',link:x.link||urls((x.titulo||'')+' '+(x.ref||''))[0],ref:''}:x)),txt=[f.valor,f.desc].join(' ');
   const cit=citadas(f).filter(c=>!reais.some(x=>(String(x.titulo)+' '+String(x.ref)+' '+String(x.link)).includes(c.u)));
   const fontes=reais.map(x0=>{
@@ -1505,10 +1513,10 @@ function srcPop(tit,sub,L,ext){
   let m=document.getElementById('spmodal');if(m)m.remove();
   m=document.createElement('div');m.id='spmodal';m.className='pmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label',tit);
   const draw=()=>{m.innerHTML=`<div class="pmbox"><button class="mx" data-spx aria-label="Fechar">×</button><h2>${esc(tit)}</h2><div class="muted">${esc(sub)}</div>${L.map(([q,f,x])=>{
-    const e=x.ig!=null&&q.ig?q.ig[x.ig]:null,img=x.img||(e&&e.f)||(x.cap&&x.cap.img),box=x.box||(e&&e.box)||(x.cap&&x.cap.box),t=(e&&e.trans)||x.excerto||(x.cap?String(f.valor||f.desc||''):'');
+    const e=x.ig!=null&&q.ig?q.ig[x.ig]:null,semRec=x.cap&&!x.cap.recorte,img=semRec?null:x.img||(e&&e.f)||(x.cap&&x.cap.img),box=x.box||(e&&e.box)||(x.cap&&x.cap.box),t=(e&&e.trans)||x.excerto||(x.cap?String(f.valor||f.desc||''):'');
     const bold=s=>{const h=e&&e.neg?boldNeg('\n'+s,e.neg,e.nx).replace(/^\n/,''):boldPessoa(s,q,true,'');if(!ext)return h;const [T,S]=hlB(h),cut=T.search(/\.\s*Fonte\b/);return hlR(T,S.concat(ext(T,q,f).filter(x=>cut<0||x[0]<cut)))};
     const mk=box?`<div class="mark" style="left:${box[0]*100}%;top:${box[1]*100}%;width:${(box[2]-box[0])*100}%;height:${(box[3]-box[1])*100}%"></div>`:'';
-    return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(fxTit(x))}${x.ref&&x.ref!==x.titulo&&fxTit(x)===x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>${capCopia(x.cap)}
+    return `<div class="spit"><div><b>${esc(f.tipo)}${f.valor||f.data?': '+esc(f.valor||f.data):''}</b></div><div class="muted">${esc(fxTit(x))}${x.ref&&x.ref!==x.titulo&&fxTit(x)===x.titulo?` <span class="mono">${esc(x.ref)}</span>`:''}</div>${semRec?capFacto(x.cap):capCopia(x.cap)}
       ${img&&!x.cap&&(okBox(box)||okBoxes(x.boxes).length)?fxImg(img,box,x.titulo||img,x.boxes):img?`<figure class="asimg"><a class="frame${x.cap&&box?' capf':''}" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-box="${esc(JSON.stringify(box||null))}" data-cap="${esc(x.titulo||img)}" title="Abrir a imagem"><div class="in" style="position:relative"><img data-m="img/${esc(img)}" alt="${esc(x.titulo||img)}">${mk}</div></a></figure>`:''}
       ${x.trecho&&x.excerto?fxTrans({excerto:x.excerto,trecho:true,trans:e&&e.trans,bold}):t?`<div class="trans">${bold(t)}</div>`:(img?'':'<div class="muted">Sem imagem nem transcrição.</div>')}</div>`}).join('')}</div>`;
     const b=m.querySelector('[data-spx]');b&&b.focus();

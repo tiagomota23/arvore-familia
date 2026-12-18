@@ -450,3 +450,6 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .webcap .prova{font-weight:600;color:var(--ink);margin:2px 0}
 .webcap .prova.sem{font-weight:400;color:var(--muted);font-style:italic}
 .webcap .capsrc a{word-break:break-word}
+/* capturas nos factos: só o recorte; sem recorte, só a legenda (Tiago 18/12) */
+.capsem{font-size:.85rem;margin:4px 0}
+.webcap.recorte .frame{cursor:pointer}

@@ -1,8 +1,8 @@
 // Só a "casca" da app fica em cache (para abrir depressa e offline). Os dados da árvore NUNCA passam por aqui:
 // vêm do Supabase (com sessão) e ficam em IndexedDB (app.js), apagado ao «Sair». Imagens assinadas também não passam por aqui (outra origem):
 // a cache das imagens vistas é do app.js (IndexedDB «arvore-img», pelo caminho img/…).
-const CACHE = 'arvore-v200';
-const SHELL = ['./', 'index.html', 'arvore-render.css?v=18', 'app.css?v=25', 'arvore-render.js?v=30', 'arvore-web.js?v=2', 'app.js?v=37', 'config.js?v=11', 'manifest.json', 'icons/icon-192.png?v=2', 'icons/icon-180.png?v=2'];
+const CACHE = 'arvore-v201';
+const SHELL = ['./', 'index.html', 'arvore-render.css?v=19', 'app.css?v=25', 'arvore-render.js?v=31', 'arvore-web.js?v=2', 'app.js?v=37', 'config.js?v=11', 'manifest.json', 'icons/icon-192.png?v=2', 'icons/icon-180.png?v=2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
