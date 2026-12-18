@@ -30,6 +30,7 @@ e têm de mostrar sempre o mesmo.
 | `--line` | #d8dfdb | #2b3632 | bordas e divisórias |
 | `--accent` | #23614a | #7cc4a2 | ação principal, ligações, separador ativo, foco |
 | `--accent-soft` | #e1ede7 | #1f322a | hover/seleção suave |
+| `--tab-on-bg` | acento a 14 % | acento a 20 % | pill atrás do ícone do separador ativo (barra de baixo) |
 
 ### Cor: estados (texto + fundo, sempre em par)
 
@@ -121,10 +122,11 @@ exceções de componentes já existentes. Código novo não cria outras.
 | **Botão principal** | `.a2btn` («Instalar»), separador ativo (`.aba[aria-current]`) | fundo `--accent`, texto `--on-accent`, `--r-pill` ou `--r-m`. Um por ecrã. |
 | **Botão secundário** | `.tmbtn`, `.linkbtn`, `.lmais` | fundo `--panel` (ou nenhum), texto e borda `--accent`. Ações ao lado do conteúdo («⚓ centrar na âncora», «Árvore», «Mostrar mais»). `.linkbtn` é uma ação dentro de uma frase. |
 | **Pill** | `.pill` + estado (`.s-local`, `.cst-*`…) | `--r-pill`, .72rem, par de cor do estado. Só para estado ou tipo, nunca para ações. |
-| **Barra de separadores** | `.abas` / `.aba` (webapp), `.tabs` (artifact) | ≤ 820px: barra fixa em baixo, ícone + rótulo, zona segura, fundo `--panel` translúcido com desfoque. Em ecrã largo: pills em cima. Ativo = `--accent` + `--on-accent`. |
-| **Ficha** | `#main` com `h2`, `.kv`, secções `details` | uma pessoa: cabeçalho (foto, nome, ⚓, «Árvore»), linhas `.kv`, secções recolhíveis com `h3`. No iPhone abre em ecrã inteiro com «‹ Voltar» (`.fvoltar`). |
+| **Barra de separadores** | `.abas` / `.aba` (webapp), `.tabs` (artifact) | ≤ 820px: barra fixa em baixo, ícone + rótulo, zona segura, fundo `--panel` translúcido com desfoque. Em ecrã largo: pills em cima. Ativo: em cima, pill `--accent` + `--on-accent`; em baixo, pill `--tab-on-bg` atrás do ícone, ícone e rótulo `--accent` a negrito (700); inativos `--muted`. Transição .15s. `aria-current="page"` só no ativo. |
+| **Ficha** | `#main` com `h2`, `.kv`, secções `details` | uma pessoa: cabeçalho (foto, nome, ⚓, «Árvore»), linhas `.kv`, secções recolhíveis com `h3`. É o conteúdo do separador Pessoas, com o mesmo cabeçalho dos outros separadores e sem barra de voltar: volta-se pela barra de baixo ou pelo voltar do sistema. |
 | **Caixa da árvore** | `.tb` (`.cur` = centro, `.compact`) | `--panel`, `--r-s`; confirmada → borda `--okl` + `--okfill`; emblemas com `--sh-badge`. |
-| **Legenda** | `.legend` | por baixo do título da árvore: amostra de borda/linha + texto .75rem `--muted`. Cada estilo da árvore tem uma entrada. |
+| **Legenda das cores** | `.oklg` atrás de `.tinfo` (ⓘ) | não fica sempre visível: o botão ⓘ junto ao Compact (aria-label «Legenda das cores») abre um popover (`--panel`, `--r-m`, `--sh-pop`) que fecha com ×, Esc ou toque fora. Cada estilo da árvore tem uma entrada. |
+| **Popover** | `.oklg`, `.egosug` | informação curta ancorada a um botão; sem véu; foco entra no primeiro botão e volta ao botão que o abriu. |
 | **Modal / folha** | `.pmodal`, `#a2folha` | atrás `--scrim(-strong)`, caixa `--panel`, `--r-l`, `--sh-modal`/`--sh-sheet`. Fecha com ×, Esc e toque fora. |
 | **Visualizador de imagem** | `#lb` | sempre escuro (`--lb-*`), zonas em `--zone`. |
 | **Lista de pessoas** | `.list` / `.row` | linha: nome (500), datas e parentesco em `--muted` .78rem; lotes de 10 com `.lmais`. |

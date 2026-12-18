@@ -836,20 +836,15 @@
     function aplicar() {
       const a = abaDe(location.hash);
       if (a === 'gestao' && !gestor) return;
-      const veio = ABA;
       ABA = a; try { localStorage.setItem(KEY, a); } catch (e) {}
       const B = document.body.classList;
       ['pesquisa', 'arvore', 'pessoas', 'gestao'].forEach(x => B.toggle('aba-' + x, x === ABA));
       const ficha = ABA === 'pessoas';
-      if (ficha && veio && veio !== 'pessoas') DE = veio;   // de onde se veio para a ficha (o «‹ Voltar» regressa lá)
-      const v = $('#fvoltar'); if (v) { v.hidden = !(ficha && DE); const b = $('#fvoltar-b'); if (b) b.textContent = '‹ ' + (NOMES[DE] || 'Voltar'); }
-      document.querySelectorAll('#abas .aba').forEach(b => b.setAttribute('aria-current', b.dataset.a === ABA ? 'page' : 'false'));
+      document.querySelectorAll('#abas .aba').forEach(b => b.dataset.a === ABA ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
       if (ficha && matchMedia('(max-width:820px)').matches) { const m = $('#main'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); }
     }
-    // «‹ Voltar» na ficha: volta ao que estava antes dentro da app; aberta por aviso ou link direto, vai para o separador atual
-    let DE = null;
+    // a ficha é o conteúdo do separador Pessoas (sem barra de voltar; Tiago 18/12): volta-se pela barra de baixo ou pelo voltar do sistema
     window.addEventListener('hashchange', aplicar);
-    const vb = $('#fvoltar-b'); if (vb) vb.onclick = () => { location.hash = DE || 'pesquisa'; };
     if (window.ARV && typeof ARV.start === 'function') {
       const start0 = ARV.start;
       ARV.start = function (d, ctx) {

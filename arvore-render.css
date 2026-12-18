@@ -2,7 +2,7 @@
    Só da webapp: app.css. Só do artifact: o <style> do index.html dele (separador Progresso, faixa interna). */
 /* Layout: registo de arquivo — barra de contadores, coluna de índice à esquerda, ficha da pessoa à direita (empilha no telemóvel) */
 :root{
-  --bg:#f3f5f4; --panel:#ffffff; --ink:#1d2622; --muted:#5d6b65; --line:#d8dfdb; --accent:#23614a; --accent-soft:#e1ede7; --path:#1f5f8b; --path-bg:#dcebf7; --okl:#14934c; --okfill:#dff1e5;
+  --bg:#f3f5f4; --panel:#ffffff; --ink:#1d2622; --muted:#5d6b65; --line:#d8dfdb; --accent:#23614a; --accent-soft:#e1ede7; --tab-on-bg:rgba(35,97,74,.14); --path:#1f5f8b; --path-bg:#dcebf7; --okl:#14934c; --okfill:#dff1e5;
   --ok:#2f7a4f; --ok-bg:#e3f1e8; --todo:#9a5b00; --todo-bg:#fbefd9; --ask:#6b3fa0; --ask-bg:#efe6f8; --diff:#b23a2e; --diff-bg:#f9e3df; --val:#1f5f8b; --val-bg:#e2eef7; --male:#1d5fa8; --female:#b8336a;
   --f-display:"Literata", Georgia, "Times New Roman", serif; --f-body:"IBM Plex Sans", system-ui, -apple-system, sans-serif; --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
   /* constantes (iguais em claro e escuro; DESIGN.md) */
@@ -16,10 +16,10 @@
   --r-s:6px; --r-m:8px; --r-l:12px; --r-pill:999px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --path:#8cc3ec; --path-bg:#1b3247; --okl:#5fd38d; --okfill:#183a27;
+  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --tab-on-bg:rgba(124,196,162,.2); --path:#8cc3ec; --path-bg:#1b3247; --okl:#5fd38d; --okfill:#183a27;
   --ok:#79c995; --ok-bg:#1b3125; --todo:#f0b65a; --todo-bg:#3a2c12; --ask:#c5a3ef; --ask-bg:#2d2240; --diff:#f08a7e; --diff-bg:#3d1f1b; --val:#8cc3ec; --val-bg:#1b2c3b; --male:#7fb2ee; --female:#f08ab6; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --path:#8cc3ec; --path-bg:#1b3247; --okl:#5fd38d; --okfill:#183a27;
+  --bg:#111715; --panel:#18201d; --ink:#e3ebe7; --muted:#97a69f; --line:#2b3632; --accent:#7cc4a2; --accent-soft:#1f322a; --tab-on-bg:rgba(124,196,162,.2); --path:#8cc3ec; --path-bg:#1b3247; --okl:#5fd38d; --okfill:#183a27;
   --ok:#79c995; --ok-bg:#1b3125; --todo:#f0b65a; --todo-bg:#3a2c12; --ask:#c5a3ef; --ask-bg:#2d2240; --diff:#f08a7e; --diff-bg:#3d1f1b; --val:#8cc3ec; --val-bg:#1b2c3b; --male:#7fb2ee; --female:#f08ab6; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 32px}
@@ -428,3 +428,12 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .lmais:hover,.lmais:focus-visible{background:var(--accent-soft)}
 .tancl{margin:4px 0 6px}
 .whoami[hidden]{display:none}
+/* legenda das cores atrás do ⓘ (Tiago 18/12) */
+.tvsw{position:relative;display:flex;align-items:center;gap:10px}
+.tinfo{width:28px;height:28px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--accent);font-size:1rem;line-height:1;cursor:pointer;padding:0}
+.tinfo[aria-expanded="true"],.tinfo:hover{background:var(--accent-soft)}
+.tinfo:focus-visible,.oklgx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tvsw .oklg[hidden]{display:none}
+.tvsw .oklg{position:absolute;top:calc(100% + 6px);left:0;z-index:30;flex-direction:column;align-items:flex-start;gap:8px;margin:0;padding:12px 36px 12px 14px;min-width:250px;max-width:min(340px,calc(100vw - 48px));background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--sh-pop);color:var(--ink)}
+.oklgx{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);font-size:1.2rem;line-height:1;cursor:pointer}
+.oklgx:hover{background:var(--accent-soft)}
