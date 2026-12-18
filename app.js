@@ -824,24 +824,77 @@
     // com a app já aberta (o atalho só muda o #): este ouvinte corre antes do route() da árvore (registado depois), que já lê o destino
     window.addEventListener('hashchange', () => { if (CTX_ATALHO && resolver() === 'pesquisar') setTimeout(pesquisar, 0); });
 
-    // Aviso de instalação: só no Safari do iOS/iPadOS, fora do modo app; fechar (×) fica guardado neste dispositivo.
-    // Em localhost, ?demo&a2hs mostra-o em qualquer browser (para testar).
+    // ===== INSTALAR (Tiago 18/12: «o mais fácil possível»). O iOS não tem botão de instalar para sites: só Partilhar → «Adicionar ao
+    // ecrã principal». Por isso: (1) Android/computador com beforeinstallprompt → um toque em «Instalar»; (2) iPhone/iPad no Safari ou
+    // no Chrome/Edge/Firefox → passos com os ícones certos e seta para o sítio do botão; (3) dentro do Gmail, Facebook, Instagram… →
+    // «Abrir no Safari» (x-safari-https, iOS 17+); (4) fechar (×) esconde o cartão 14 dias, mas fica sempre «Instalar app» na barra.
+    // Em localhost, ?demo&a2hs força o modo iOS Safari; ?demo&a2hs=chrome / =inapp os outros.
     const KEY = 'arvore.a2hs.fechado';
     const ua = navigator.userAgent;
-    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // iPadOS pede o site de computador
-    const safari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|DuckDuckGo|GSA\/|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter/.test(ua);
+    const forcar = DEMO && Q.has('a2hs') ? (Q.get('a2hs') || 'safari') : '';
+    const ios = !!forcar || /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // iPadOS pede o site de computador
+    const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const inapp = forcar ? forcar === 'inapp' : /GSA\/|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter|LinkedInApp|MicroMessenger/.test(ua);
+    const outro = forcar ? forcar === 'chrome' : /CriOS|FxiOS|EdgiOS/.test(ua);   // Chrome/Firefox/Edge no iOS: também instalam (iOS 16.4+), pelo seu Partilhar
     const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-    let fechado = false; try { fechado = localStorage.getItem(KEY) === '1'; } catch (e) {}
-    const forcar = DEMO && Q.has('a2hs');
-    if (!forcar && (!ios || !safari || standalone || fechado)) return;
-    const el = document.createElement('div');
-    el.id = 'a2hs'; el.setAttribute('role', 'note');
-    el.innerHTML = `<img src="icons/icon-180.png?v=2" alt="" width="36" height="36">
-      <p><b>Instalar no ecrã principal</b> Toque em Partilhar <svg viewBox="0 0 24 24" aria-label="Partilhar" role="img"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      (ou primeiro em «···») e escolha «Adicionar ao ecrã principal».</p>
-      <button type="button" class="a2x" aria-label="Fechar o aviso" title="Fechar">×</button>`;
-    el.querySelector('.a2x').onclick = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} el.remove(); document.body.classList.remove('com-a2hs'); };
-    document.body.appendChild(el); document.body.classList.add('com-a2hs');
+    if (standalone && !forcar) return;
+    let pedidoAndroid = null;   // evento beforeinstallprompt (Chrome/Edge/Samsung no Android e no computador)
+    const ICO_PART = `<svg class="ico" viewBox="0 0 24 24" aria-label="Partilhar" role="img"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const ICO_MAIS = `<svg class="ico" viewBox="0 0 24 24" aria-label="Mais" role="img"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`;
+    const ICO_ADD = `<svg class="ico" viewBox="0 0 24 24" aria-label="Adicionar" role="img"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    function passos() {
+      if (inapp) return `<ol class="a2p"><li>Esta página abriu dentro de outra aplicação, que não deixa instalar.</li>
+        <li><button type="button" class="dbtn d-aprovado" id="a2safari">Abrir no Safari</button></li>
+        <li>No Safari, volte a tocar em «Instalar app».</li></ol>`;
+      if (outro) return `<ol class="a2p"><li>Toque em Partilhar ${ICO_PART} na barra do endereço (em cima, à direita).</li>
+        <li>Escolha «Adicionar ao ecrã principal» ${ICO_ADD} (deslize a lista para baixo se não a vir).</li>
+        <li>Toque em «Adicionar». A árvore fica com ícone próprio, como uma app.</li></ol>`;
+      return `<ol class="a2p"><li>Toque em ${ICO_MAIS} ou em Partilhar ${ICO_PART} ${ipad ? 'em cima, ao lado do endereço' : 'em baixo, na barra do Safari'}.</li>
+        <li>Se aparecer «Partilhar» ${ICO_PART}, toque nele; depois escolha «Adicionar ao ecrã principal» ${ICO_ADD} (deslize a lista para baixo se não a vir).</li>
+        <li>Toque em «Adicionar». A árvore fica com ícone próprio e abre sem as barras do Safari.</li></ol>
+        <p class="a2n">Não vê a opção? Abra este endereço no Safari (não dentro do WhatsApp ou do Gmail).</p>`;
+    }
+    function abrirFolha() {
+      if (pedidoAndroid) { const e = pedidoAndroid; e.prompt(); e.userChoice.then(r => { if (r.outcome === 'accepted') { pedidoAndroid = null; fecharTudo(); } }).catch(() => {}); return; }
+      if (!ios) return;
+      let f = $('#a2folha'); if (f) f.remove();
+      f = document.createElement('div'); f.id = 'a2folha'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Instalar a árvore no ecrã principal');
+      f.innerHTML = `<div class="a2c"><div class="a2h"><img src="icons/icon-180.png?v=2" alt="" width="44" height="44"><div><b>Instalar a Árvore no ecrã principal</b><br><span class="muted">Três toques, uma vez só.</span></div>
+        <button type="button" class="a2x" aria-label="Fechar" title="Fechar">×</button></div>${passos()}</div>
+        ${!inapp && !outro && !ipad ? '<div class="a2seta" aria-hidden="true">↓</div>' : ''}`;
+      document.body.appendChild(f);
+      f.onclick = ev => { if (ev.target === f || ev.target.closest('.a2x')) f.remove(); };
+      const s = $('#a2safari'); if (s) s.onclick = () => { location.href = 'x-safari-' + location.href; };
+    }
+    function fecharTudo() { const c = $('#a2hs'); if (c) c.remove(); document.body.classList.remove('com-a2hs'); document.querySelectorAll('.a2btn').forEach(b => b.remove()); }
+    // cartão no fundo do ecrã (fechado há menos de 14 dias → não aparece; o botão na barra fica)
+    function cartao() {
+      let ate = 0; try { ate = +localStorage.getItem(KEY) || 0; } catch (e) {}
+      if (ate === 1) ate = 0;   // valor antigo («fechado para sempre») → volta a mostrar
+      if ($('#a2hs') || (Date.now() < ate && !forcar)) return;
+      const el = document.createElement('div');
+      el.id = 'a2hs'; el.setAttribute('role', 'note');
+      el.innerHTML = `<img src="icons/icon-180.png?v=2" alt="" width="36" height="36">
+        <p><b>Instale a árvore no telemóvel</b><br>Abre com um toque, como uma app, e funciona sem rede.</p>
+        <button type="button" class="dbtn d-aprovado a2ok">Instalar</button>
+        <button type="button" class="a2x" aria-label="Fechar o aviso" title="Fechar">×</button>`;
+      el.querySelector('.a2ok').onclick = abrirFolha;
+      el.querySelector('.a2x').onclick = () => { try { localStorage.setItem(KEY, String(Date.now() + 14 * 864e5)); } catch (e) {} el.remove(); document.body.classList.remove('com-a2hs'); };
+      document.body.appendChild(el); document.body.classList.add('com-a2hs');
+    }
+    // botão permanente «Instalar app»: no ecrã de entrada e na barra da conta (reposto quando a barra é redesenhada)
+    function botoes() {
+      const alvos = [$('#login-extra') && $('#view-login .gate-box'), $('#conta')].filter(Boolean);
+      for (const a of alvos) if (!a.querySelector('.a2btn')) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn a2btn'; b.textContent = '📲 Instalar app'; b.onclick = abrirFolha;
+        a.id === 'conta' ? a.prepend(b) : a.appendChild(b);
+      }
+    }
+    let obs = null;
+    function mostrar() { cartao(); botoes(); if (!obs) { obs = new MutationObserver(botoes); obs.observe(document.body, { childList: true, subtree: true }); } }
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoAndroid = e; mostrar(); });
+    window.addEventListener('appinstalled', () => { pedidoAndroid = null; fecharTudo(); });
+    if (ios) mostrar();
   })();
 
   // ---------- avisar o gestor por email (função notify, pedido pendente)
