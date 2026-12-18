@@ -18,7 +18,7 @@ PUB=$(printf %s "${HEX:112:130}" | b64u)
 HEX=
 [ "${#PRIV}" -eq 43 ] && [ "${#PUB}" -eq 87 ] || { echo "tamanhos inesperados; nada foi gravado" >&2; exit 1; }
 # segredos por ficheiro virtual (process substitution): não aparecem na linha de comando nem ficam em disco
-supabase secrets set --remote="$REF" --env-file <(printf 'VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\nVAPID_SUBJECT=%s\n' "$PUB" "$PRIV" "$SUBJ")
+supabase secrets set --yes --remote="$REF" --env-file <(printf 'VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\nVAPID_SUBJECT=%s\n' "$PUB" "$PRIV" "$SUBJ")
 PRIV=
 # config.js: só a pública (substitui o valor que lá estiver)
 sed -i '' -E "s|VAPID_PUBLIC_KEY: '[^']*'|VAPID_PUBLIC_KEY: '$PUB'|" config.js
