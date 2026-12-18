@@ -1074,7 +1074,7 @@ function show(p){
   /* documentos e capturas dos sites numa só secção (Tiago 18/12) */
   {const W=p.wc||[],nD=DOCS?DOCS.L.length:0;if(nD||W.length)H.push(sec('documentos',`Documentos (${nD+W.length})`,`${nD?DOCS.L.map(d=>docFig(p,d)).join(''):''}${W.length?`${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
-    return fonteIt('cap:'+c.img,`${esc(c.titulo||c.u||'')}${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}`,`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
+    return fonteIt('cap:'+c.img,`${esc(capTitF(p,c))}${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}`,`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`,'captura')}).join('')}`:''}`))}
   {const h=outrasFontes(p);if(h)H.push(h)}
   /* decisões no fim, recolhidas, só na vista do Tiago (Tiago 18/12) */
@@ -1103,14 +1103,14 @@ function outrasFontes(p){
   const chave=u=>u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),J=new Set(urls(blob).map(chave)),nb=nrm(blob).replace(/[^a-z0-9]+/g,'');
   const ja=t=>{const u=urls(t);if(u.length)return u.every(x=>J.has(chave(x)));const c=cotasDe(t);if(c.length&&c.every(k=>blob.includes(k)))return true;const n=nrm(t).replace(/[^a-z0-9]+/g,'');return n.length>11&&nb.includes(n)};
   const usadas=DOCS&&DOCS.L&&DOCS.L.usadas||new Set();
-  const src=[...new Set((p.src||[]).filter(x=>!foraS31(x)).map(semDec))].filter(x=>x&&!ja(x)&&!usadas.has(x));
+  const src=[...new Set((p.src||[]).filter(x=>!foraS31(x)).map(semDec))].filter(x=>x&&!/^\s*§\s*\d+\s*$/.test(x)&&!ja(x)&&!usadas.has(x));
   const loc=[],visto=new Set();for(const r of p.flp||[]){const k=[r.c,r.ca,r.d,r.t,r.pg].join('|');if(!visto.has(k)&&!foraS31(r.t||'')){visto.add(k);loc.push(r)}}
   const lk=(p.lk||[]).filter(l=>!ja(l.u)&&!src.some(x=>x.includes(l.u)));
   const n=src.length+loc.length+lk.length;if(!n)return '';
   const hs=x=>{let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
   return sec('outras',`Outras fontes (${n})`,src.map(x=>fonteIt('src:'+hs(x),comLigas(fonteTit(x)),`<div>${comLigas(x)}${capBtn(x)}</div>`,'')).join('')
-    +lk.map(l=>fonteIt('lk:'+hs(l.u),esc(l.n||l.u),`<div><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.u)}</a>${capBtn(l.u)}</div>`,'ligação')).join('')
-    +loc.map(r=>fonteIt('loc:'+hs([r.c,r.ca,r.d,r.t,r.pg].join('|')),esc(r.ca?r.ca+(r.d?' '+r.d:''):fonteTit(r.t||r.c)),`<div>${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div>`,r.c||'local')).join(''),true);
+    +lk.map(l=>fonteIt('lk:'+hs(l.u),esc((()=>{let h='';try{h=new URL(l.u).hostname.replace(/^www\./,'')}catch(e){}return !l.n?h||l.u:l.n.length<6&&h?`${l.n} (${h})`:l.n})()),`<div><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.u)}</a>${capBtn(l.u)}</div>`,'ligação')).join('')
+    +loc.map(r=>fonteIt('loc:'+hs([r.c,r.ca,r.d,r.t,r.pg].join('|')),esc(r.c?r.c+(r.ca?' — '+r.ca+(r.d?' '+r.d:''):''):fonteTit(r.t)),`<div>${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div>`,r.c||'local')).join(''),true);
 }
 // ---- sem referências internas na ficha (Tiago 13/12: «Nos factos, não faças referências a decisões»): filtro geral sobre o que é mostrado; a vista «Decisões» fica como está
 const INTERNO=/\bD\d{4,}\b|\blotes? ?\d|por_gravar|(pelo|do|ao) (Arquiteto|Decidor|Operador)\b|\bDecidor\b|local_[0-9a-f]{6}|sessão local|\.(jsonl|md|py|ged)\b|\b(arvore|work|biografias|assentos|staging)\/|§ ?\d|pedido do Tiago|enviad[oa]s? pelo Tiago|NÃO guardados|\bMOTA-(HIST|LISTA)\b|subagente|delegad[oa] pelo Tiago/i;
@@ -1318,8 +1318,12 @@ function aparaDocs(root){(root||document).querySelectorAll('.asimg.doc .frame').
     while(fr.firstChild)ti.appendChild(fr.firstChild);tw.appendChild(ti);fr.appendChild(tw);fr.classList.add('aparada')};
   if(im.complete&&im.naturalWidth)vai();else im.addEventListener('load',vai)})}
 /* cada fonte é um item recolhido, como os factos: título no resumo; ao abrir, a descrição, a imagem e a legenda (Tiago 18/12) */
-function fonteIt(key,tit,body,kind,id){const k='fo:'+key,closed=k in CLOSED?CLOSED[k]:true;return `<details class="fg fonte" data-k="${esc(k)}"${id?` id="${esc(id)}"`:''} ${closed?'':'open'}><summary>${kind?`<span class="fxt">${esc(kind)}</span>`:''}<span class="ftit">${tit}</span></summary><div class="fbody">${body}</div></details>`}
-const fonteTit=s=>{s=String(s||'').trim();const a=s.split(/\s+—\s+/)[0];const t=a.length>=8&&a.length<=140?a:s;return t.length>140?t.slice(0,t.lastIndexOf(' ',130)>60?t.lastIndexOf(' ',130):130)+'…':t};
+/* título de uma captura: o seu, senão o da fonte do facto que ela sustenta, senão o nome do site (nunca o URL) */
+const capTitF=(p,c)=>{if(c.titulo)return c.titulo;const ks=Object.keys(c.fx||{}),ch=u=>String(u||'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
+  for(const f of [...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])])if(ks.includes(f.item_id))for(const x of f.fx||[])if(x.titulo&&!/^https?:/.test(x.titulo)&&(ch(x.ref)===ch(c.u)||ch(x.link)===ch(c.u)))return x.titulo;
+  try{return new URL(c.u).hostname.replace(/^www\./,'')}catch(e){return c.u||''}};
+function fonteIt(key,tit,body,kind,id){kind='';   /* só o título, sem rótulo de tipo (Tiago 18/12) */const k='fo:'+key,closed=k in CLOSED?CLOSED[k]:true;return `<details class="fg fonte" data-k="${esc(k)}"${id?` id="${esc(id)}"`:''} ${closed?'':'open'}><summary>${kind?`<span class="fxt">${esc(kind)}</span>`:''}<span class="ftit">${tit}</span></summary><div class="fbody">${body}</div></details>`}
+const fonteTit=s=>{s=String(s||'').trim();{const u=/^(https?:\/\/\S+)(\s*\([^)]*\))?\s*$/.exec(s);if(u){try{const h=new URL(u[1]).hostname.replace(/^www\./,'');return /geneall/.test(h)?'Geneall':h}catch(e){}}}const a=s.split(/\s+—\s+/)[0];const t=a.length>=8&&a.length<=140?a:s;return t.length>140?t.slice(0,t.lastIndexOf(' ',130)>60?t.lastIndexOf(' ',130):130)+'…':t};
 function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a,b)=>a.n-b.n);
   const fic=s=>/\.(jpe?g|png|webp|gif|pdf)$/i.test(String(s||'').trim());
   const cps=String(d0.cap||'').split(' · '),ref=(cps[1]||'').replace(/,?\s*img\.?\s*p?\d+\s*$/i,'').trim();
