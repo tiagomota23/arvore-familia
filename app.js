@@ -854,8 +854,8 @@
         <li>Escolha «Adicionar ao ecrã principal» ${ICO_ADD} (deslize a lista para baixo se não a vir).</li>
         <li>Toque em «Adicionar». A árvore fica com ícone próprio.</li></ol>`;
       // iOS 26, barra «Compacta» (a de origem): [‹] [ícone da página · endereço · ↻] [separadores] — o Partilhar está no menu do ícone
-      // à esquerda do endereço (ou atrás de «•••», conforme a versão). Barras «Em baixo»/«Em cima» e iOS antigo: Partilhar na barra de baixo.
-      return `<ol class="a2p"><li>Na barra do Safari, em baixo, toque no ícone ${ICO_PAG} <b>à esquerda do endereço</b> (onde a seta aponta). Se vir ${ICO_MAIS}, pode tocar aí.</li>
+      // à esquerda do endereço (confirmado pelo Tiago no iPhone, 18/12). Barras «Em baixo»/«Em cima» e iOS antigo: Partilhar na barra de baixo.
+      return `<ol class="a2p"><li>Na barra do Safari, em baixo, toque no ícone ${ICO_PAG} <b>à esquerda do endereço</b> (onde a seta aponta).</li>
         <li>No menu, toque em «Partilhar» ${ICO_PART}; depois deslize a lista para baixo e escolha «Adicionar ao ecrã principal» ${ICO_ADD}.</li>
         <li>Toque em «Adicionar». A árvore fica com ícone próprio e abre sem as barras do Safari.</li></ol>
         <p class="a2n">Se a sua barra mostrar o botão Partilhar ${ICO_PART} diretamente, toque nele e siga do passo 2. Não vê nada disto? Abra este endereço no Safari (não dentro do WhatsApp ou do Gmail).</p>`;
