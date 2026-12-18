@@ -987,14 +987,14 @@
   }
 
   // ===== INÍCIO: avisos Web Push (18/12) — bloco próprio (o resto da app não depende dele) =====
-  // Botão «Ativar avisos» / «Desligar avisos» na barra da conta: só na app instalada (standalone), por agora só para o gestor,
+  // Botão «Ativar avisos» / «Desligar avisos» na barra da conta: só na app instalada (standalone), para todos os que leem a árvore (aniversários, 18/12; pedidos e contribuições só ao gestor),
   // e só onde há PushManager. Ativar: autorização → subscrição com a chave pública VAPID (config.js) → linha em push_subscricoes
   // (RLS: cada um só as suas). Desligar: cancela a subscrição e apaga a linha. Os avisos são enviados pela função push (via notify).
   const PUSH_PUB = CFG.VAPID_PUBLIC_KEY && !/COLOCAR/.test(CFG.VAPID_PUBLIC_KEY) ? String(CFG.VAPID_PUBLIC_KEY).replace(/=+$/, '') : '';
   const pushInstalada = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
   const pushB64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
   const pushParaB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const pushPossivel = () => !DEMO && !!sb && !!ME && ME.papel === 'gestor' && !!PUSH_PUB && pushInstalada()
+  const pushPossivel = () => !DEMO && !!sb && !!ME && (ME.papel === 'gestor' || !!ME.pessoa_id) && !!PUSH_PUB && pushInstalada()
     && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   let pushSincronizado = false;
   async function pushGuardar(sub) {

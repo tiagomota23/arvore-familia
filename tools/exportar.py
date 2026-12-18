@@ -49,13 +49,20 @@ def relacoes(fam):
             v = [_ano(BY[i].get('nb')) for i in L or [] if i in BY and _ano(BY[i].get('nb'))]
             if v: return round(sum(v) / len(v)) + d
         return None
+    def nasc(p):   # aniversários (Tiago 18/12): dia/mês/ano só de uma data de nascimento EXATA dd/mm/aaaa (sem «c.», «ant.», …)
+        for f in p.get('f') or []:
+            if f.get('tipo') == 'Nascimento':
+                m = re.fullmatch(r'\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*', str(f.get('data') or ''))
+                if m and 1 <= int(m[1]) <= 31 and 1 <= int(m[2]) <= 12: return int(m[1]), int(m[2]), int(m[3])
+        return None, None, None
     out = []
     for p in fam['pessoas']:
         a = ano(p); nb, nm = p.get('nb') or '', p.get('nm') or ''
         out.append({'pessoa_id': str(p['id']), 'pa': S(p.get('pa')), 'cj': sorted(set(S(p.get('cj')) + [str(m['c']) for m in p.get('fm') or [] if m.get('c')])),
                     'fl': S(p.get('fl')), 'ir': S(p.get('ir')), 'nome': p.get('n'), 'busca': _busca(p) + ' ' + str(p['id']),
                     'datas': f'{nb} – {nm}' if nb and nm else f'n. {nb}' if nb else f'† {nm}' if nm else '',
-                    'pais': ' e '.join(BY[i]['n'] for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p))})
+                    'pais': ' e '.join(BY[i]['n'] for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p)),
+                    **dict(zip(('nasc_dia', 'nasc_mes', 'nasc_ano'), nasc(p) if a and a >= ANO_VIVO and not morta(p) else (None, None, None)))})
     return out
 
 def familia(d):
