@@ -478,4 +478,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 /* imagens recortadas na apresentação: o recorte é só visual; o visualizador tem «Ver imagem inteira» (Arquiteto/Tiago 18/12) */
 .asimg .frame.aparada>.tw{border-radius:var(--r-s)}
 .webcap.reduzida .frame{max-height:240px}
-.webcap.recorte .frame{overflow-x:auto;min-height:96px}
+.fxl .webcap.recorte .frame,.webcap.recorte .frame{max-height:none}.webcap.recorte .frame.aparada{overflow:visible}
