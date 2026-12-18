@@ -155,3 +155,5 @@ Em ecrã ≤ 600px: foto, depois o nome a toda a largura (`clamp(1.3rem, 6.2vw, 
 ## Instalar antes de entrar (padrão 6, 18/12)
 
 No ecrã de entrada (não autenticado, fora do modo standalone) `#login-instalar` aparece ACIMA de «Entrar com Google»: Android/computador → botão «Instalar» (beforeinstallprompt); iPhone/iPad → os passos do Safari (ícone ≡ → Partilhar → Adicionar ao ecrã principal) ou do Chrome/Firefox/Edge; dentro de apps (Gmail, Instagram, WhatsApp…) → «Abrir no Safari». Em passos numerados, como no CRM: «1. Primeiro, instalar a Árvore neste telemóvel» (explicação curta + passos ou botão) e, por cima do botão Google, «2. Depois, entrar». No iOS há um link discreto «continuar no browser», que esconde o bloco nesta sessão. Na app instalada só há o login. O cartão fixo de baixo não aparece no ecrã de entrada.
+
+Caixa da árvore COM FOTO (Compacto aberta e Expandido): foto em cima, a seguir o nome a toda a largura da caixa (sem partir palavras), medalhas, profissão, datas e parentesco. O ⚓ e o × ficam no canto superior direito, ao lado da foto, sem roubar largura ao nome. Sem foto, a caixa mantém a reserva à direita para os ícones.

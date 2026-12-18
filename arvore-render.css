@@ -460,3 +460,10 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
   .hd>.foto,.hd>.fotof{align-self:flex-start}
   .hdt h2{font-size:clamp(1.3rem,6.2vw,1.7rem)}
 }
+/* caixa com foto: foto em cima, nome a toda a largura da caixa, sem partir palavras (Tiago 18/12); o ⚓ e o × ficam no canto
+   superior direito, ao lado da foto, sem roubar largura ao nome */
+.tb.hasft{flex-direction:column;align-items:stretch;gap:4px}
+.tb.hasft .tft{align-self:flex-start;flex:none;width:40px;height:50px}
+.tb.hasft .tbt{width:100%}
+.tb.hasft .tn,.tb.hasft .tprof,.tb.hasft .tkn{overflow-wrap:normal;hyphens:manual}
+.tin.compact .tb.cx.hasft{padding-right:7px}
