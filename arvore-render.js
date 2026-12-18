@@ -65,7 +65,10 @@ function prep(){
   for(const p of D.pessoas)for(const q of PFX)if(p.pr&&p.pr.includes(q.n0)&&!p.pr.includes(q.n))p.pr=p.pr.split(q.n0).join(q.n);
   for(const p of D.pessoas)for(const e of p.ig||[])if(e.trans)e.trans=limpa(e.trans);   /* transcrições limpas antes do negrito (artifact v578, hidrataTrans) */
   BY={};
-  for(const p of D.pessoas){BY[p.id]=p;BY[hk(p.id)]=p;p._s=nrm([p.np,/^d\.?$/i.test(p.np||'')?'dom':'',p.npg,p.n,p.ns,p.nv.map(x=>x.v).join(' '),p.id,notavelTxt(p)].filter(Boolean).join(' '))}
+  /* nome principal = nome completo de casada/casado, quando a pessoa o tem (Tiago 18/12); p.n0 guarda o de solteira/base («nascida …» na ficha,
+     e a Pesquisa e o realce dos assentos continuam a encontrá-lo). Com mais de um nome de casada, o último (do último casamento). */
+  for(const p of D.pessoas){if(p.n0===undefined){p.n0=p.n;const c=(p.nv||[]).filter(x=>(x.t==='casada'||x.t==='casado')&&String(x.v||'').trim());if(c.length){const v=String(c[c.length-1].v).trim();if(v&&v!==p.n)p.n=v}}}
+  for(const p of D.pessoas){BY[p.id]=p;BY[hk(p.id)]=p;p._s=nrm([p.np,/^d\.?$/i.test(p.np||'')?'dom':'',p.npg,p.n,p.n0,p.ns,p.nv.map(x=>x.v).join(' '),p.id,notavelTxt(p)].filter(Boolean).join(' '))}
   for(const p of D.pessoas){p._pr0=p.pr;p._g0=p.g;p._ln0=p.ln;p._c0=p.c;p._r0=p.r}
 }
 function renderHead(){
@@ -343,7 +346,7 @@ function applyEgo(){
 const ancA=()=>ANCORA!==null?ANCORA:(INT?ROOT0:EGO);
 const ancOrig=()=>INT?ROOT0:(ANC0!==null?ANC0:EGO);   // a âncora antes de qualquer escolha do utilizador (para «repor âncora original»)   // artifact: âncora por omissão = o marido do casal raiz (Tiago 13/12); webapp: a pessoa associada
 // nomes próprios + último apelido (com o prefixo «D.» quando decidido)
-const nomeCurto=p=>{const full=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim(),w=full.split(/\s+/);const gv=(p.gv||w[0]||'').trim();const last=w.length>gv.split(/\s+/).length?w[w.length-1]:'';return (p.np?p.np+' ':'')+gv+(last?' '+last:'')};
+const nomeCurto=p=>{const full=String(p.n||p.n0||'').replace(/\(.*?\)/g,'').trim(),w=full.split(/\s+/);const gv=(p.gv||w[0]||'').trim();const last=w.length>gv.split(/\s+/).length?w[w.length-1]:'';return (p.np?p.np+' ':'')+gv+(last?' '+last:'')};
 const pNome=p=>{const w=String(p.n0||p.n||'').replace(/\(.*?\)/g,'').trim().split(/\s+/);return w[0]||''};
 const ancNome=()=>{const p=BY[EGO];if(!p)return 'Tiago';const w=String(p.n0||p.n).replace(/\(.*?\)/g,'').trim().split(/\s+/);return (p.np?p.np+' ':'')+w[0]+(w.length>1?' '+w[w.length-1]:'')};
 function tabOf(h){return h==='arvore'||h.startsWith('ancora-')?'arvore':(h==='gestao'||['tiago','validar','operador'].includes(h)?h:h.startsWith('decisoes')?'decisoes':'')}
@@ -421,7 +424,7 @@ let GIVEN=null;
 function givenSet(){if(GIVEN)return GIVEN;GIVEN=new Set(NCOMUM);for(const q of D.pessoas)for(const w of String(q.gv||'').split(/\s+/)){const t=ntok(w);if(t&&!NSTOP.has(t))GIVEN.add(t)}return GIVEN}
 function boldPessoa(txt,p,main,what){
   const T=new Set();
-  for(const n of [p.n,...(p.nv||[]).map(x=>x.v)])for(const w of String(n||'').split(/[\s,()]+/)){const t=ntok(w);if(t&&!NSTOP.has(t))T.add(t)}
+  for(const n of [p.n,p.n0,...(p.nv||[]).map(x=>x.v)])for(const w of String(n||'').split(/[\s,()]+/)){const t=ntok(w);if(t&&!NSTOP.has(t))T.add(t)}
   const first=ntok(String(p.gv||p.n||'').split(/\s+/)[0]);
   const W=[...txt.matchAll(/[A-Za-zÀ-ÿºª]+(?:['.][A-Za-zÀ-ÿºª]+)*/g)].map(m=>({t:ntok(m[0]),i:m.index,j:m.index+m[0].length}));
   const has=t=>{if(T.has(t))return t;if(t.length<5)return null;for(const u of T)if(u.length>=5&&lev(t,u)<=(Math.min(t.length,u.length)>=8?2:1))return u;return null};
@@ -1071,10 +1074,10 @@ function show(p){
   FXP=p;DOCS=docsDe(p);CUR=p.id;document.querySelectorAll('.row').forEach(b=>b.setAttribute('aria-current',b.dataset.id==String(p.id)));
   const c=p.cnt, H=[];
   H.push(`<div class="sec">${INT?`<div class="meta"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:'por criar no MyHeritage'}</span>${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>`:p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
-   <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow"><button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Pôr a âncora nesta pessoa e abrir a árvore centrada nela">Árvore</button></div></div></div>
+   <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${p.n0&&p.n0!==p.n?`<div class="nasc muted">${p.s==='F'?'nascida':'nascido'} ${esc(p.n0)}</div>`:''}${notaveis(p)}<div class="ancrow"><button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Pôr a âncora nesta pessoa e abrir a árvore centrada nela">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
    ${INT?`<div class="meta">${PEND.filter(k=>c[k]&&!SEM_PILL.has(k)).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
-   ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
+   ${(()=>{const L=p.nv.filter(x=>x.v!==p.n&&x.v!==p.n0);return L.length?`<div class="kv"><b>Outros nomes:</b> ${L.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''})()}</div>`);
   H.push(sec('linha','Linha de parentesco',linha(p)));
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
   H.push(sec('familia','Família',`<div class="rels">

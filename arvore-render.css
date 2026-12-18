@@ -467,3 +467,5 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tb.hasft .tbt{width:100%}
 .tb.hasft .tn,.tb.hasft .tprof,.tb.hasft .tkn{overflow-wrap:normal;hyphens:manual}
 .tin.compact .tb.cx.hasft{padding-right:7px}
+/* «nascida …» por baixo do nome da ficha (Tiago 18/12) */
+.hdt .nasc{font-size:.85rem;margin:-2px 0 2px}

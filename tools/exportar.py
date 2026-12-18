@@ -36,6 +36,11 @@ def _busca(p):
     t = ' '.join(x for x in [p.get('n'), p.get('np'), p.get('ns')] + [v.get('v') for v in p.get('nv') or []] if x)
     return unicodedata.normalize('NFD', t).encode('ascii', 'ignore').decode().lower()
 
+def nome_pub(p):
+    """nome principal mostrado (Tiago 18/12): o nome completo de casada/casado, quando a pessoa o tem (nv com t «casada»); senão o nome de base"""
+    c = [v.get('v') for v in p.get('nv') or [] if v.get('t') in ('casada', 'casado') and v.get('v')]
+    return c[-1].strip() if c else p.get('n')
+
 def relacoes(fam):
     """arvore_rel no Supabase: pais, cônjuges, filhos e irmãos de cada pessoa (âmbito das contribuições) e, para o diálogo inicial
     de associação, o nome, as datas, os pais e «vivo» — o servidor filtra a partir daqui"""
@@ -59,9 +64,9 @@ def relacoes(fam):
     for p in fam['pessoas']:
         a = ano(p); nb, nm = p.get('nb') or '', p.get('nm') or ''
         out.append({'pessoa_id': str(p['id']), 'pa': S(p.get('pa')), 'cj': sorted(set(S(p.get('cj')) + [str(m['c']) for m in p.get('fm') or [] if m.get('c')])),
-                    'fl': S(p.get('fl')), 'ir': S(p.get('ir')), 'nome': p.get('n'), 'busca': _busca(p) + ' ' + str(p['id']),
+                    'fl': S(p.get('fl')), 'ir': S(p.get('ir')), 'nome': nome_pub(p), 'busca': _busca(p) + ' ' + str(p['id']),
                     'datas': f'{nb} – {nm}' if nb and nm else f'n. {nb}' if nb else f'† {nm}' if nm else '',
-                    'pais': ' e '.join(BY[i]['n'] for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p)),
+                    'pais': ' e '.join(nome_pub(BY[i]) for i in p.get('pa') or [] if i in BY), 'vivo': bool(a and a >= ANO_VIVO and not morta(p)),
                     **dict(zip(('nasc_dia', 'nasc_mes', 'nasc_ano'), nasc(p) if a and a >= ANO_VIVO and not morta(p) else (None, None, None)))})
     return out
 
