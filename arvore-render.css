@@ -453,3 +453,10 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 /* capturas nos factos: só o recorte; sem recorte, só a legenda (Tiago 18/12) */
 .capsem{font-size:.85rem;margin:4px 0}
 .webcap.recorte .frame{cursor:pointer}
+/* nome da ficha nunca parte palavras; em ecrã estreito fica por baixo da foto, a toda a largura (Tiago 18/12) */
+.hdt h2{hyphens:manual;overflow-wrap:normal;word-break:normal}
+@media (max-width:600px){
+  .hd{flex-direction:column;align-items:stretch;gap:10px}
+  .hd>.foto,.hd>.fotof{align-self:flex-start}
+  .hdt h2{font-size:clamp(1.3rem,6.2vw,1.7rem)}
+}

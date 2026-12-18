@@ -147,3 +147,7 @@ exceções de componentes já existentes. Código novo não cria outras.
 Título = nome curto do site (`SITES` em arvore-render.js: «Página do IST (Fénix)», «Perfil Scholar (IST, ULisboa)»…) e não o `<title>` cru. Por baixo da imagem, `.prova` em letra normal: «Prova: <facto> — <valor>» (os factos da pessoa que citam o URL ou têm realce próprio); sem facto, «Fonte sem facto associado» em itálico atenuado. A seguir, numa linha atenuada: site · data da captura · trecho realçado. Nunca monoespaçado nem o URL cru como texto principal.
 
 Nos FACTOS («Fontes deste facto») só aparece o RECORTE da captura (imagem própria do facto, `c.fx[item].img`). Tocar no recorte leva à captura completa na secção Fontes (abre, rola e destaca); «página completa» abre-a no visualizador. Sem recorte, o facto mostra só a linha `.capsem` (site · data — «ver captura»), nunca a página inteira.
+
+## Cabeçalho da ficha
+
+Em ecrã ≤ 600px: foto, depois o nome a toda a largura (`clamp(1.3rem, 6.2vw, 1.7rem)`), depois «Árvore». Em ecrã largo, o nome fica ao lado da foto, porque cabe numa linha. O nome nunca parte palavras (`hyphens:manual`, `overflow-wrap:normal`).
