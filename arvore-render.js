@@ -15,7 +15,7 @@ let D=null,BY={},CUR=null,EGO=1000003,ANCORA=null,ANC0=null;const ROOT0=1000003;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nrm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const pill=s=>INT?`<span class="pill s-${s||'info'}">${LBL[s]||esc(s)}</span>`:'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
+const pill=s=>INT&&s!=='no_mh'?`<span class="pill s-${s||'info'}">${LBL[s]||esc(s)}</span>`:'';   // a webapp é só visualizador: sem estados do MyHeritage nem de decisões (Tiago 08/12)
 const pend=p=>PEND.reduce((a,k)=>a+(p.cnt[k]||0),0);
 const genLbl=g=>g===null||g===undefined?'—':(g>0?`+${g} (acima)`:g<0?`${g} (abaixo)`:`0 (${ancNome()})`);
 const hk=id=>String(id).replace(/[^A-Za-z0-9-]/g,'-');
@@ -1047,7 +1047,7 @@ function show(p){
   H.push(`<div class="sec">${INT?`<div class="meta"><span class="mono">${typeof p.id==='number'?'id MyHeritage '+p.id:'por criar no MyHeritage'}</span>${p.cd?'<span class="pill s-info">criada depois de 12/11</span>':''}${p.pc?pill('por_gravar'):''}</div>`:p.mh_id||typeof p.id==='number'?`<div class="meta g-only"><span class="mono">id MyHeritage ${esc(typeof p.id==='number'?p.id:p.mh_id)}</span></div>`:''}
    <div class="hd">${fotoBox(p)}<div class="hdt">${INT&&p.del?`<div class="delban">${pill(p.del.estado_mh==='no_mh'?'no_mh':'por_gravar')} <b>${p.del.estado_mh==='no_mh'?'Apagada no MH':'A apagar no MH'}</b> (${esc(p.del.did)}). Fora da árvore: não conta como antepassado nem como notável.${p.del.nota?`<div class="muted">${esc(p.del.nota)}</div>`:''}</div>`:''}<h2${p.del?' class="del"':''}>${esc(p.n)}${p.ns?` <span class="npfx">${esc(p.ns)}</span>`:''}${medalha(p)}</h2>${notaveis(p)}<div class="ancrow">${ancA()===p.id?`<span class="ancc cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="ancc" data-anc="${esc(p.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}<button type="button" class="anc-tree" data-arv="${esc(p.id)}" title="Abrir a árvore ${CPERFIL?'centrada ':''}nesta pessoa">Árvore</button></div></div></div>
    <div class="meta"><span><strong>${esc(p.pr)}</strong></span>${GESTOR?`<span>Âmbito: <strong>${esc(p.c)}</strong></span>`:''}<span>Geração: <strong>${genLbl(p.g)}</strong></span>${p.r.length?`<span>Ramo: <strong>${esc(p.r.join(' · '))}</strong></span>`:''}<span>Sexo: <strong>${esc(p.s||'?')}</strong></span></div>
-   ${INT?`<div class="meta">${['no_mh',...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
+   ${INT?`<div class="meta">${[...PEND].filter(k=>c[k]).map(k=>`<span class="pill s-${k}">${c[k]} ${LBL[k]}</span>`).join('')}${p.cr&&(p.cr.confirmadas||p.cr.por_aplicar)?`<span>Correspondências: ${p.cr.confirmadas||0} confirmadas, ${p.cr.rejeitadas||0} rejeitadas, ${p.cr.por_aplicar||0} por aplicar</span>`:''}</div>`:''}
    ${p.nv.length?`<div class="kv"><b>Outros nomes:</b> ${p.nv.map(x=>`${esc(x.v)} <span class="muted">(${esc(x.t)})</span>`).join('; ')}</div>`:''}</div>`);
   H.push(sec('linha','Linha de parentesco',linha(p)));
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
@@ -1057,7 +1057,8 @@ function show(p){
    <div><h3>Filhos (${p.fl.length})</h3>${p.fl.map(i=>plk(i,'',ligPa(i,p.id))).join('')||'<span class="muted">—</span>'}</div>
    <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
-  H.push(sec('factos',`Factos (${p.f.length+famFacts.length})`,fgroups([...p.f,...famFacts])));
+  {/* «Notável» não é um facto em si: o distintivo no cabeçalho já o mostra e o que o sustenta (condecoração, cargo) é facto próprio (Tiago 18/12) */
+  const FF=[...p.f,...famFacts].filter(f=>!/^not[áa]vel$/i.test(f.tipo||''));H.push(sec('factos',`Factos (${FF.length})`,fgroups(FF)));}
   if(INT&&p.sl)H.push(`<div class="kv"><span class="pill s-local">só fonte local</span> ${p.sl} facto${p.sl>1?'s':''} desta pessoa só ${p.sl>1?'têm':'tem'} como fonte um documento das pastas Mota/Albuquerque.</div>`);
   if(INT&&p.dc.length)H.push(`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`);
   if(window.APP&&APP.podeContribuir&&APP.podeContribuir(p.id))H.push(sec('contrib','Contribuir',`<div class="contrib" data-pid="${esc(p.id)}"></div>`));   /* contribuições dos utilizadores (Tiago 13/12) */
