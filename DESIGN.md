@@ -141,3 +141,7 @@ exceções de componentes já existentes. Código novo não cria outras.
 ## Texto conforme o ecrã
 
 `.so-rato` (rato: «passe o rato…») e `.so-toque` (ecrã tátil: «toque…»), trocados por `@media (hover:none)`. Nunca «passe o rato» sozinho.
+
+## Capturas web na ficha
+
+Título = nome curto do site (`SITES` em arvore-render.js: «Página do IST (Fénix)», «Perfil Scholar (IST, ULisboa)»…) e não o `<title>` cru. Por baixo da imagem, `.prova` em letra normal: «Prova: <facto> — <valor>» (os factos da pessoa que citam o URL ou têm realce próprio); sem facto, «Fonte sem facto associado» em itálico atenuado. A seguir, numa linha atenuada: site · data da captura · trecho realçado. Nunca monoespaçado nem o URL cru como texto principal.

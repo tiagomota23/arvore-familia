@@ -446,3 +446,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);z-index:1300;max-width:calc(100vw - 32px);padding:8px 16px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font-size:.85rem;font-weight:600;box-shadow:var(--sh-pop);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (min-width:821px){.toast{bottom:24px}}
+/* «Prova:» nas capturas web (Tiago 18/12) */
+.webcap .prova{font-weight:600;color:var(--ink);margin:2px 0}
+.webcap .prova.sem{font-weight:400;color:var(--muted);font-style:italic}
+.webcap .capsrc a{word-break:break-word}
