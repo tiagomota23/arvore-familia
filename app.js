@@ -77,8 +77,13 @@
     if (error) $('#login-msg').textContent = 'Erro: ' + error.message;
   };
   async function sair(msg) {
-    try { if (sb) await sb.auth.signOut(); } catch (e) {}
-    await cache.clear();
+    // ===== OFFLINE (PWA parte 2): sem rede, o signOut do supabase-js devolve erro e deixa a sessão guardada → apaga-a à mão;
+    // «Sair» apaga a camada guardada, as fichas, o acesso (ME) e a cache de imagens (a âncora por email fica, como antes)
+    let saiu = false;
+    try { if (sb) { const { error } = await sb.auth.signOut(); saiu = !error; } } catch (e) {}
+    if (sb && !saiu) apagaSessaoLocal();
+    await limpaPessoal();
+    // ===== fim OFFLINE
     ME = null; gate(msg);
   }
   function conta() {
@@ -86,17 +91,166 @@
     $('#sair').onclick = () => sair(DEMO ? 'Modo de demonstração: recarregue a página para voltar.' : 'Sessão terminada.');
   }
 
-  // ---------- cópia local dos dados (IndexedDB; apagada ao sair)
+  // ===== OFFLINE (PWA parte 2, 18/12; avaliacao_app_iphone.md §2.2) =====================================================
+  // Cópia local dos dados (IndexedDB «arvore», store «kv»): «<email>:<camada>» = { versao, dados } (o núcleo), «<email>:<camada>:em» =
+  // quando foi confirmada atual pela última vez, «fichas» (blocos das fichas, arvore-render.js), «me» (meu_acesso, para arrancar sem rede),
+  // «dono» (email a quem pertence tudo isto). Fica enquanto a sessão Supabase for válida; apaga-se ao «Sair», quando o Supabase dá a sessão
+  // por inválida (SIGNED_OUT), quando o acesso deixa de existir, ou quando entra outra conta. NUNCA vai para a Cache Storage do service worker.
+  let CONN = null;   // uma só ligação (antes abria uma por pedido e o deleteDatabase ficava bloqueado por elas)
+  const idbFim = t => new Promise(ok => { t.oncomplete = t.onerror = t.onabort = () => ok(); });
   const cache = {
-    db() { return new Promise((ok, ko) => { const r = indexedDB.open('arvore', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); },
-    async get(k) { try { const db = await this.db(); return await new Promise(ok => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch (e) { return null; } },
-    async set(k, v) { try { const db = await this.db(); db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch (e) {} },
-    async clear() { try { indexedDB.deleteDatabase('arvore'); } catch (e) {} },
+    db() {
+      if (!CONN) CONN = new Promise((ok, ko) => { const r = indexedDB.open('arvore', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); CONN = null; }; ok(db); }; r.onerror = () => { CONN = null; ko(r.error); }; });
+      return CONN;
+    },
+    async get(k) { try { const db = await this.db(); return await new Promise(ok => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => ok(null); }); } catch (e) { return null; } },
+    async set(k, v) { try { const db = await this.db(); const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); await idbFim(t); } catch (e) {} },
+    async clear() {
+      try { const db = await this.db(); const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); await idbFim(t); db.close(); } catch (e) {}
+      CONN = null; try { indexedDB.deleteDatabase('arvore'); } catch (e) {}
+    },
   };
+
+  // Imagens vistas (IndexedDB «arvore-img»): as últimas IMG_MAX, CHAVE = caminho do objeto no bucket (img/…), nunca o URL assinado.
+  // Guarda-se exatamente o objeto servido (o mesmo que a app mostra; os docid_* já vêm com os números tapados): nada derivado, nenhum token.
+  // Store «b»: caminho → Blob · store «t»: caminho → última vez vista (LRU).
+  const IMG_MAX = 200;
+  const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="#ecebe7"/><path d="M52 84l20-26 14 17 11-12 15 21z" fill="#cfcdc6"/><circle cx="102" cy="44" r="8" fill="#cfcdc6"/></svg>');
+  let ICONN = null;
+  const imgDb = () => ICONN || (ICONN = new Promise((ok, ko) => {
+    const r = indexedDB.open('arvore-img', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('b'); r.result.createObjectStore('t'); };
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); ICONN = null; }; ok(db); };
+    r.onerror = () => { ICONN = null; ko(r.error); };
+  }));
+  const imgCache = {
+    async get(p) {   // devolve o Blob e marca-o como visto agora
+      try {
+        const db = await imgDb(), t = db.transaction(['b', 't'], 'readwrite'); let b = null;
+        const r = t.objectStore('b').get(p); r.onsuccess = () => { b = r.result || null; if (b) t.objectStore('t').put(Date.now(), p); };
+        await idbFim(t); return b;
+      } catch (e) { return null; }
+    },
+    async put(p, blob) {
+      try {
+        const db = await imgDb(); let t = db.transaction(['b', 't'], 'readwrite');
+        t.objectStore('b').put(blob, p); t.objectStore('t').put(Date.now(), p); await idbFim(t);
+        // poda: fora as menos vistas recentemente além de IMG_MAX
+        t = db.transaction(['b', 't'], 'readwrite'); const st = t.objectStore('t'), ks = st.getAllKeys(), vs = st.getAll();
+        vs.onsuccess = () => {
+          if (ks.result.length <= IMG_MAX) return;
+          const L = ks.result.map((k, i) => [k, vs.result[i]]).sort((a, b) => a[1] - b[1]);
+          for (const [k] of L.slice(0, L.length - IMG_MAX)) { st.delete(k); t.objectStore('b').delete(k); const u = OBJ.get(k); if (u) { OBJ.delete(k); setTimeout(() => URL.revokeObjectURL(u), 60e3); } }
+        };
+        await idbFim(t);
+      } catch (e) {}
+    },
+    async clear() {
+      try { const db = await imgDb(); const t = db.transaction(['b', 't'], 'readwrite'); t.objectStore('b').clear(); t.objectStore('t').clear(); await idbFim(t); db.close(); } catch (e) {}
+      ICONN = null; try { indexedDB.deleteDatabase('arvore-img'); } catch (e) {}
+    },
+  };
+  const OBJ = new Map(), EM_CURSO = new Map();   // caminho → object URL (desta página) · caminho → descarga em curso
+  const ehImg = p => /^img\//.test(String(p || ''));
+  const SIMULA_OFFLINE = DEMO && Q.has('offline');   // só para testar em localhost: ?demo&offline
+  const semRede = () => SIMULA_OFFLINE || navigator.onLine === false;
+  const ehErroRede = e => semRede() || /fetch|network|load failed|rede|timeout|aborted|offline/i.test(String(e && (e.message || e)));
+  async function imagemLocal(p) {
+    if (OBJ.has(p)) { imgCache.get(p); return OBJ.get(p); }   // (o get só atualiza o LRU)
+    const b = await imgCache.get(p); if (!b) return null;
+    if (OBJ.has(p)) return OBJ.get(p);
+    const u = URL.createObjectURL(b); OBJ.set(p, u); return u;
+  }
+  function imagemRede(p, u) {   // descarrega o objeto servido tal e qual, guarda-o pelo caminho e devolve um object URL (ou null)
+    if (EM_CURSO.has(p)) return EM_CURSO.get(p);
+    const pr = (async () => {
+      try {
+        const r = await fetch(u, { credentials: 'omit', cache: 'no-store' }); if (!r.ok) return null;
+        const b = await r.blob(); if (!b.size || /^(text|application\/json)/.test(b.type)) return null;
+        await imgCache.put(p, b);
+        if (!OBJ.has(p)) OBJ.set(p, URL.createObjectURL(b));
+        return OBJ.get(p);
+      } catch (e) { return null; } finally { EM_CURSO.delete(p); }
+    })();
+    EM_CURSO.set(p, pr); return pr;
+  }
+  // tudo o que é pessoal neste dispositivo (a âncora por email, arv-anc-u:*, fica: preferência do utilizador)
+  async function limpaPessoal() {
+    for (const u of OBJ.values()) { try { URL.revokeObjectURL(u); } catch (e) {} }
+    OBJ.clear(); EM_CURSO.clear(); signed.clear(); for (const k in VER) delete VER[k];
+    await Promise.all([cache.clear(), imgCache.clear()]);
+  }
+  // os dados guardados pertencem a uma só conta: se entrar outra (ou não se souber de quem são), apagam-se primeiro
+  async function donoConfere(email) {
+    const d = await cache.get('dono');
+    if (d !== email) { await limpaPessoal(); await cache.set('dono', email); }
+  }
+  // sessão Supabase sem ir à rede: getSession() lê o localStorage; se o token de acesso expirou e não há rede, o supabase-js
+  // devolve erro (sem apagar a sessão) → lê-se a sessão guardada (refresh token presente = sessão ainda não revogada que se saiba)
+  const chaveSessao = () => { try { return Object.keys(localStorage).find(k => /^sb-.+-auth-token$/.test(k)) || null; } catch (e) { return null; } };
+  async function sessaoLocal() {
+    let r = null; try { r = await sb.auth.getSession(); } catch (e) { r = { error: e }; }
+    if (r && r.data && r.data.session) return r.data.session;
+    if (!r || !r.error || !ehErroRede(r.error)) return null;
+    try {
+      const k = chaveSessao(); const s = k && JSON.parse(localStorage.getItem(k)); if (!s || !s.refresh_token) return null;
+      const u = s.user || JSON.parse(localStorage.getItem(k + '-user') || 'null'); const user = u && (u.user || u);
+      return user && user.email ? { ...s, user } : null;
+    } catch (e) { return null; }
+  }
+  function apagaSessaoLocal() { try { Object.keys(localStorage).filter(k => /^sb-.+-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  // camada guardada (núcleo) e data em que foi confirmada atual
+  const chaveCamada = c => `${ME.email}:${c}`;
+  async function camadaGuardada(camada) {
+    const c = await cache.get(chaveCamada(camada)); if (!c || !c.dados) return null;
+    return { ...c, em: await cache.get(chaveCamada(camada) + ':em') };
+  }
+  // aviso discreto ao lado da conta: «sem rede · dados de <data>»
+  let OFFLINE_ATIVO = false;
+  function avisoRede(em) {
+    OFFLINE_ATIVO = true;
+    let a = $('#aviso-rede'); const c = $('#conta');
+    if (!a && c) { a = document.createElement('span'); a.id = 'aviso-rede'; a.className = 'muted'; a.setAttribute('role', 'status'); c.insertBefore(a, c.firstChild); }
+    if (a) a.textContent = 'sem rede · dados de ' + (em ? new Date(em).toLocaleDateString('pt-PT') : 'data desconhecida') + ' · ';
+  }
+  function avisoRedeFora() { OFFLINE_ATIVO = false; const a = $('#aviso-rede'); if (a) a.remove(); }
+  // pedir armazenamento persistente (o Safari pode apagar dados de sites pouco usados) — uma vez, depois de entrar
+  function persistir() {
+    try {
+      if (localStorage.getItem('arvore.persist') || !navigator.storage || !navigator.storage.persist) return;
+      localStorage.setItem('arvore.persist', '1'); navigator.storage.persist().catch(() => {});
+    } catch (e) {}
+  }
+  const SEM_REDE_MSG = 'Sem rede, e ainda não há dados guardados neste dispositivo. Ligue-se à Internet para abrir a árvore.';
+  let GATE_SEM_REDE = false;
+  async function arrancarSemRede(email) {   // sessão válida guardada, sem servidor: arranca com o acesso e a camada guardados
+    const me = await cache.get('me');
+    if (!me || me.email !== email || !me.papel) {
+      GATE_SEM_REDE = true;
+      gate(SEM_REDE_MSG, false, '<div class="gbtns entr"><button class="dbtn" id="e-rede">Tentar de novo</button></div>');
+      $('#e-rede').onclick = () => location.reload();
+      return;
+    }
+    ME = me; return arrancar();
+  }
+  // voltou a rede: confirma o acesso (pode ter sido retirado) e deixa o vigia da versão trazer dados novos
+  window.addEventListener('online', async () => {
+    if (DEMO) return;
+    if (GATE_SEM_REDE && !ME) { GATE_SEM_REDE = false; return entrar(); }
+    if (!OFFLINE_ATIVO || !ME) return;
+    try {
+      const a = await rpc('meu_acesso');
+      if (!a || !a.papel) { await limpaPessoal(); ME = null; return gate('Já não tem acesso a esta árvore.'); }
+      ME = a; await cache.set('me', a);
+    } catch (e) {}
+  });
+  // ===== fim OFFLINE ========================================================================================================
 
   // ---------- dados da árvore: camada «gestor» (completa) ou «familia» (sem o trabalho interno)
   const VER = {};   // versão das camadas já carregadas (arvore_export.versao; no demo, o Last-Modified do export)
   async function versaoServidor(camada) {
+    if (semRede()) throw new Error('sem rede');   // OFFLINE
     if (DEMO) { const r = await fetch(`export/${camada}.json`, { method: 'HEAD', cache: 'no-cache' }); return r.ok ? (r.headers.get('last-modified') || r.headers.get('etag')) : null; }
     const { data, error } = await sb.from('arvore_export').select('versao').eq('camada', camada).maybeSingle();
     if (error) throw error;
@@ -111,6 +265,7 @@
       AVER = true;
       try {
         const v = await versaoServidor(camada);
+        if (v && OFFLINE_ATIVO) avisoRedeFora();   // OFFLINE: o servidor respondeu → fora o aviso «sem rede»
         if (v && VER[camada] && v !== VER[camada]) { const d = await carregarDados(camada); if (window.ARV && ARV.reload) ARV.reload(d); }
       } catch (e) { console.warn('versão da árvore:', e); } finally { AVER = false; }
     };
@@ -119,17 +274,20 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ver(); });
   }
   async function carregarDados(camada) {
-    if (DEMO) { const r = await fetch(`export/${camada}.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error('Falta export/' + camada + '.json — corra tools/exportar.py'); VER[camada] = r.headers.get('last-modified') || r.headers.get('etag'); return r.json(); }
+    if (semRede()) throw new Error('sem rede');   // OFFLINE: nem tenta (o arranque usa a camada guardada)
+    if (DEMO) { const r = await fetch(`export/${camada}.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error('Falta export/' + camada + '.json — corra tools/exportar.py'); VER[camada] = r.headers.get('last-modified') || r.headers.get('etag');
+      const d = await r.json(); await cache.set(chaveCamada(camada), { versao: VER[camada], dados: d }); await cache.set(chaveCamada(camada) + ':em', Date.now()); return d; }   // OFFLINE: guardada também no demo, para testar
     const { data: v, error: e1 } = await sb.from('arvore_export').select('versao').eq('camada', camada).maybeSingle();
     if (e1) throw e1;
     if (!v) throw new Error('A árvore ainda não foi exportada para o Supabase.');
     VER[camada] = v.versao;
     const key = `${ME.email}:${camada}`, c = await cache.get(key);
-    if (c && c.versao === v.versao) return c.dados;
+    if (c && c.versao === v.versao) { await cache.set(key + ':em', Date.now()); return c.dados; }   // OFFLINE: «:em» = confirmada atual agora
     const { data, error } = await sb.from('arvore_export').select('versao,dados').eq('camada', camada).single();
     if (error) throw error;
     const dados = await desembrulhar(data.dados);
     await cache.set(key, { versao: data.versao, dados });
+    await cache.set(key + ':em', Date.now());
     return dados;
   }
   // o exportar.py envia «dados» como string "gz:" + base64(gzip(JSON)) — o upsert de 8 MB em jsonb dava statement timeout (57014)
@@ -140,34 +298,44 @@
   }
 
   // ---------- imagens (bucket privado «arvore», URLs assinados de 1 hora)
+  // ===== OFFLINE (PWA parte 2): primeiro a cache local das imagens (pelo caminho img/…); sem ela, URL assinado → descarga → cache.
+  // Sem rede e sem cópia: imagem neutra (PLACEHOLDER). Os links (data-mh) usam a cópia local se houver, senão o URL assinado.
   const signed = new Map();
+  async function assina(paths) {
+    const falta = paths.filter(p => !signed.has(p)); if (!falta.length || semRede()) return;
+    if (DEMO) { for (const p of falta) signed.set(p, 'export/' + p); return; }
+    try {
+      const { data } = await sb.storage.from('arvore').createSignedUrls(falta, 3600);
+      for (const x of data || []) if (x.signedUrl) signed.set(x.path, x.signedUrl);
+      setTimeout(() => falta.forEach(p => signed.delete(p)), 50 * 60e3);
+    } catch (e) {}
+  }
   async function media(root) {
     const els = [...root.querySelectorAll('[data-m],[data-mh]')];
     if (!els.length) return;
     const paths = [...new Set(els.map(e => e.dataset.m || e.dataset.mh))];
-    if (DEMO) { for (const p of paths) signed.set(p, 'export/' + p); }
-    else {
-      const falta = paths.filter(p => !signed.has(p));
-      if (falta.length) {
-        const { data } = await sb.storage.from('arvore').createSignedUrls(falta, 3600);
-        for (const x of data || []) if (x.signedUrl) signed.set(x.path, x.signedUrl);
-        setTimeout(() => falta.forEach(p => signed.delete(p)), 50 * 60e3);
-      }
-    }
+    const loc = new Map();
+    await Promise.all(paths.map(async p => { const u = await imagemLocal(p); if (u) loc.set(p, u); }));
+    await assina(paths.filter(p => !loc.has(p)));
     for (const e of els) {
-      const u = signed.get(e.dataset.m || e.dataset.mh); if (!u) continue;
-      if (e.dataset.m) e.src = u; else e.href = u;
+      const p = e.dataset.m || e.dataset.mh, l = loc.get(p), u = signed.get(p);
+      if (e.dataset.m) {
+        if (l) e.src = l;
+        else if (u) imagemRede(p, u).then(o => { if (e.dataset.m === p) e.src = o || u; });
+        else e.src = PLACEHOLDER;
+      } else if (l || u) e.href = l || u;
     }
   }
 
-  async function url(p) {   // URL assinado de uma imagem (visor dos assentos)
-    if (DEMO) return 'export/' + p;
-    if (!signed.has(p)) {
-      const { data } = await sb.storage.from('arvore').createSignedUrl(p, 3600);
-      if (data && data.signedUrl) { signed.set(p, data.signedUrl); setTimeout(() => signed.delete(p), 50 * 60e3); }
-    }
-    return signed.get(p);
+  async function url(p) {   // URL de uma imagem (visor dos assentos) ou de um bloco de fichas (fichas/…: sem cache de imagens)
+    if (ehImg(p)) { const l = await imagemLocal(p); if (l) return l; }
+    await assina([p]);
+    const u = signed.get(p);
+    if (!ehImg(p)) return u;
+    if (!u) return PLACEHOLDER;
+    return (await imagemRede(p, u)) || u;
   }
+  // ===== fim OFFLINE (imagens)
 
   // ---------- API de gestão (RPCs no Supabase; em demonstração, localStorage)
   const demoStore = { get: k => { try { return JSON.parse(localStorage.getItem('arvore.demo.' + k)) ?? null; } catch (e) { return null; } }, set: (k, v) => localStorage.setItem('arvore.demo.' + k, JSON.stringify(v)) };
@@ -748,6 +916,7 @@
         catch (e) { return associar(d, 'Erro: ' + esc(e.message || e)); }
         await notificar();   // (b) entrada com código + pessoa escolhida → email ao gestor (um por pedido)
         ME = await rpc('meu_acesso');
+        if (ME && ME.papel) await cache.set('me', ME);   // OFFLINE: acesso guardado para arrancar sem rede
         arrancar();
       });
     }
@@ -761,11 +930,22 @@
       titulo(ME.familia_nome);
       if (!ME.pessoa_id && ME.papel !== 'gestor') return associar(null);   // ninguém entra na árvore sem pessoa escolhida
       gate('A carregar a árvore…', false);
-      const d = await carregarDados(camada);
+      // ===== OFFLINE: sem rede (ou a descarga falhou por rede) → a camada guardada, com o aviso «sem rede · dados de <data>»
+      let d, guardada = null;
+      try { d = await carregarDados(camada); }
+      catch (e) {
+        if (!ehErroRede(e)) throw e;
+        guardada = await camadaGuardada(camada);
+        if (!guardada) { GATE_SEM_REDE = true; return gate(SEM_REDE_MSG, false); }
+        d = guardada.dados; VER[camada] = guardada.versao;
+      }
+      // ===== fim OFFLINE
       $('#view-login').hidden = true; $('#view-app').hidden = false;
       conta();
+      if (guardada) avisoRede(guardada.em); else avisoRedeFora();   // OFFLINE
       ARV.start(d, { gestor: ME.papel === 'gestor', pessoa: ME.pessoa_id, ancora: ME.ancora, titulo: ME.familia_nome, porConfirmar: ME.associacao === 'por_confirmar', email: ME.email });
       vigiarVersao(camada);
+      persistir();   // OFFLINE: navigator.storage.persist(), uma vez
     } catch (e) { console.error(e); gate('Não foi possível carregar a árvore: ' + esc(e.message || e), false); }
   }
   async function entrar() {
@@ -774,14 +954,22 @@
       const m = Q.get('membro');
       ME = m ? { email: 'membro@demo', nome: 'Membro (demo)', papel: 'membro', pessoa_id: m === 'nenhum' ? null : m, associacao: 'por_confirmar', familia_nome: 'Família de Tiago e Catarina Mota', ancora: '1000003' }
              : { email: 'gestor@demo', nome: 'Tiago (demo)', papel: 'gestor', pessoa_id: '1000003', associacao: 'confirmada', familia_nome: 'Família de Tiago e Catarina Mota', ancora: '1000003' };
+      await donoConfere(ME.email);   // OFFLINE: outra conta → apaga os dados guardados da anterior
       return arrancar();
     }
     if (!sb) return gate('A app ainda não está ligada ao Supabase (config.js).', false);
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) return gate();
+    // ===== OFFLINE: sessão lida localmente (getSession, não getUser); sem sessão, nada pessoal fica; outra conta → apaga a anterior;
+    // sem servidor (rede) → arranca com o acesso e a camada guardados
+    const session = await sessaoLocal();
+    if (!session) { await limpaPessoal(); return gate(); }
+    await donoConfere(session.user.email);
+    if (semRede()) return arrancarSemRede(session.user.email);
     let acesso;
-    try { acesso = await rpc('meu_acesso'); } catch (e) { return gate('Sem ligação ao servidor. Tente de novo.'); }
-    if (acesso && acesso.papel) { esqueceLink(); CONVITE_ANTIGO = false; ME = acesso; return arrancar(); }
+    try { acesso = await Promise.race([rpc('meu_acesso'), new Promise((_, ko) => setTimeout(() => ko(new Error('timeout')), 15000))]); }
+    catch (e) { if (ehErroRede(e)) return arrancarSemRede(session.user.email); return gate('Sem ligação ao servidor. Tente de novo.'); }
+    if (acesso && acesso.papel) { esqueceLink(); CONVITE_ANTIGO = false; ME = acesso; await cache.set('me', acesso); return arrancar(); }
+    await limpaPessoal();   // sem acesso (retirado ou ainda por dar): os dados guardados deixam de lhe pertencer
+    // ===== fim OFFLINE
     const email = esc(session.user.email);
     await FAMILIA_PRONTA;
     if (linkFamilia()) {
@@ -807,7 +995,8 @@
     if (ME && !DEMO && escondidaEm && Date.now() - escondidaEm >= 30 * 60 * 1000) rpc('meu_acesso').catch(() => {});
     escondidaEm = 0;
   });
-  if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && ME) { ME = null; gate('Sessão terminada.'); } });
+  // OFFLINE: SIGNED_OUT = sessão terminada ou dada por inválida pelo Supabase (não acontece só por falta de rede) → apaga os dados guardados
+  if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { limpaPessoal(); if (ME) { ME = null; gate('Sessão terminada.'); } } });
   // atualização automática (30/11): procura versão nova ao voltar à app e de 30 em 30 min; quando o service worker novo assume, recarrega uma vez
   if ('serviceWorker' in navigator && !DEMO) {
     const tinha = !!navigator.serviceWorker.controller; let recarregou = false;
