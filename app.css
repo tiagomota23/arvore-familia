@@ -102,7 +102,18 @@ body.com-a2hs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 @keyframes a2salto{50%{transform:translate(-50%,8px)}}
 @media (prefers-reduced-motion:reduce){#a2folha .a2seta{animation:none}}
 .a2btn{white-space:nowrap}
-#view-login .gate-box>.a2btn{display:block;margin:10px auto 0}
+/* instalar antes de entrar (Tiago 18/12): bloco por cima do «Entrar com Google» */
+.login-instalar{width:100%;text-align:left;border:1px solid var(--line);border-radius:var(--r-m);background:var(--accent-soft);padding:12px 14px;font-size:.92rem;line-height:1.45}
+.login-instalar[hidden]{display:none}
+.login-instalar .a2h{display:flex;gap:12px;align-items:center}
+.login-instalar .a2h img{border-radius:10px}
+.login-instalar .a2p{margin:10px 0 4px;padding-left:1.4em}
+.login-instalar .a2p li{margin:0 0 8px}
+.login-instalar .a2n{margin:4px 0 0;font-size:.8rem;color:var(--muted)}
+.login-instalar .ico{width:1.3em;height:1.3em;vertical-align:-.28em;color:var(--accent);fill:currentColor}
+.login-instalar .ico path,.login-instalar .ico rect{fill:none}
+.login-instalar .a2ok2{display:block;width:100%;margin-top:10px;padding:10px 14px;font-weight:600}
+.login-instalar .a2br{display:block;margin:6px auto 0;font-size:.82rem;color:var(--muted)}
 .versao{margin:14px 0 0;font-size:.7rem;color:var(--muted);opacity:.75;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 body:has(#a2folha) #a2hs{display:none}
 #a2folha .ico.pag rect{fill:currentColor}

@@ -151,3 +151,7 @@ Nos FACTOS («Fontes deste facto») só aparece o RECORTE da captura (imagem pr�
 ## Cabeçalho da ficha
 
 Em ecrã ≤ 600px: foto, depois o nome a toda a largura (`clamp(1.3rem, 6.2vw, 1.7rem)`), depois «Árvore». Em ecrã largo, o nome fica ao lado da foto, porque cabe numa linha. O nome nunca parte palavras (`hyphens:manual`, `overflow-wrap:normal`).
+
+## Instalar antes de entrar (padrão 6, 18/12)
+
+No ecrã de entrada (não autenticado, fora do modo standalone) `#login-instalar` aparece ACIMA de «Entrar com Google»: Android/computador → botão «Instalar» (beforeinstallprompt); iPhone/iPad → os passos do Safari (ícone ≡ → Partilhar → Adicionar ao ecrã principal) ou do Chrome/Firefox/Edge; dentro de apps (Gmail, Instagram, WhatsApp…) → «Abrir no Safari». No iOS há um link discreto «continuar no browser», que esconde o bloco nesta sessão. Na app instalada só há o login. O cartão fixo de baixo não aparece no ecrã de entrada.

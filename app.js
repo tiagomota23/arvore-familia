@@ -933,9 +933,30 @@
       f.onclick = ev => { if (ev.target === f || ev.target.closest('.a2x')) f.remove(); };
       const s = $('#a2safari'); if (s) s.onclick = () => { location.href = 'x-safari-' + location.href; };
     }
-    function fecharTudo() { const c = $('#a2hs'); if (c) c.remove(); document.body.classList.remove('com-a2hs'); document.querySelectorAll('.a2btn').forEach(b => b.remove()); }
+    // INSTALAR ANTES DE ENTRAR (Tiago 18/12, padrão 6): no iOS a app instalada tem sessão própria; entrar primeiro no browser obriga a entrar outra vez.
+    // No ecrã de entrada os passos aparecem ANTES do «Entrar com Google»: Android/computador → botão «Instalar»; iPhone/iPad → passos (Safari ou outro
+    // browser); dentro de apps (Gmail, Instagram, WhatsApp…) → «Abrir no Safari». No iPhone há um link discreto «continuar no browser» para quem não quer instalar.
+    // Na app instalada (standalone) esta IIFE nem chega aqui: só o login.
+    const KEY_BR = 'arvore.a2hs.browser';
+    function loginInstalar() {
+      const el = $('#login-instalar'); if (!el) return;
+      let br = false; try { br = sessionStorage.getItem(KEY_BR) === '1'; } catch (e) {}
+      if (!ios && !pedidoAndroid) { el.hidden = true; el.innerHTML = ''; return; }
+      if (ios && br && !inapp) { el.hidden = true; el.innerHTML = ''; return; }
+      const chave = ios ? (inapp ? 'inapp' : outro ? 'outro' : ipad ? 'ipad' : 'iphone') : 'bip';
+      if (el.dataset.k === chave && !el.hidden) return;
+      el.dataset.k = chave; el.hidden = false;
+      el.innerHTML = `<div class="a2h"><img src="icons/icon-180.png?v=2" alt="" width="44" height="44"><div><b>Instale a árvore no ecrã principal</b><br><span class="muted">${ios ? 'Antes de entrar: a app instalada guarda a sua própria sessão.' : 'Abre com um toque, como uma app.'}</span></div></div>`
+        + (ios ? passos() : `<button type="button" class="dbtn d-aprovado a2ok2" id="a2ok-login">Instalar</button>`)
+        + (ios && !inapp ? `<button type="button" class="linkbtn a2br" id="a2browser">continuar no browser</button>` : '');
+      const s = $('#a2safari'); if (s) s.onclick = () => { location.href = 'x-safari-' + location.href; };
+      const i = $('#a2ok-login'); if (i) i.onclick = abrirFolha;
+      const b = $('#a2browser'); if (b) b.onclick = () => { try { sessionStorage.setItem(KEY_BR, '1'); } catch (e) {} loginInstalar(); };
+    }
+    function fecharTudo() { const l = $('#login-instalar'); if (l) { l.hidden = true; l.innerHTML = ''; } const c = $('#a2hs'); if (c) c.remove(); document.body.classList.remove('com-a2hs'); document.querySelectorAll('.a2btn').forEach(b => b.remove()); }
     // cartão no fundo do ecrã (fechado há menos de 14 dias → não aparece; o botão na barra fica)
     function cartao() {
+      if (!$('#view-login').hidden) return;   // no ecrã de entrada os passos já estão no próprio ecrã (login-instalar)
       let ate = 0; try { ate = +localStorage.getItem(KEY) || 0; } catch (e) {}
       if (ate === 1) ate = 0;   // valor antigo («fechado para sempre») → volta a mostrar
       if ($('#a2hs') || (Date.now() < ate && !forcar)) return;
@@ -951,7 +972,8 @@
     }
     // botão permanente «Instalar app»: no ecrã de entrada e na barra da conta (reposto quando a barra é redesenhada)
     function botoes() {
-      const alvos = [$('#login-extra') && $('#view-login .gate-box'), $('#conta')].filter(Boolean);
+      loginInstalar(); if ($('#view-login').hidden) cartao(); else { const c = $('#a2hs'); if (c) { c.remove(); document.body.classList.remove('com-a2hs'); } }
+      const alvos = [$('#conta')].filter(Boolean);
       for (const a of alvos) if (!a.querySelector('.a2btn')) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn a2btn'; b.textContent = '📲 Instalar app'; b.onclick = abrirFolha;
         a.id === 'conta' ? a.prepend(b) : a.appendChild(b);
