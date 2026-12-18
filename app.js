@@ -799,6 +799,63 @@
   const cacheFichas = { get: () => cache.get('fichas'), set: v => cache.set('fichas', v) };
   window.APP = { media, url, gestao, podeContribuir, contribFicha, cacheFichas };
 
+  // ===== SEPARADORES (Tiago 18/12): Árvore · Pessoas · Gestão (só gestor), um de cada vez. Estado no URL: #arvore, #pessoas,
+  // #gestao; a ficha (#p<id>) abre por cima do separador atual (ecrã estreito: folha inteira com «‹ Voltar»; largo: Pessoas =
+  // lista + ficha). Lembra o último separador neste dispositivo (por omissão a Árvore). Só casca: o arvore-render.js não muda.
+  (() => {
+    const KEY = 'arvore.aba';
+    const HASH0 = location.hash;   // o endereço com que a app abriu (antes de a árvore pôr #arvore)
+    const ICO = {
+      arvore: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.3"/><circle cx="5" cy="19.5" r="2.3"/><circle cx="12" cy="19.5" r="2.3"/><circle cx="19" cy="19.5" r="2.3"/><path d="M12 7v6M5 17v-4h14v4M12 13v4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+      pessoas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6z"/><circle cx="17" cy="9" r="2.6" opacity=".6"/><path d="M15.8 14.6c2.9-.3 5.1 1.5 5.7 4.8h-4" opacity=".6"/></svg>',
+      gestao: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 5-1.9-.3a6.8 6.8 0 0 1-.6 1.5l1.1 1.6-1.9 1.9-1.6-1.1c-.5.3-1 .5-1.5.6l-.3 1.9h-2.8l-.3-1.9a6.8 6.8 0 0 1-1.5-.6l-1.6 1.1-1.9-1.9 1.1-1.6c-.3-.5-.5-1-.6-1.5L3.6 13.5v-2.8l1.9-.3c.1-.5.3-1 .6-1.5L5 7.3l1.9-1.9 1.6 1.1c.5-.3 1-.5 1.5-.6l.3-1.9h2.8l.3 1.9c.5.1 1 .3 1.5.6l1.6-1.1 1.9 1.9-1.1 1.6c.3.5.5 1 .6 1.5l1.9.3z" fill-rule="evenodd"/></svg>',
+    };
+    const NOMES = { arvore: 'Árvore', pessoas: 'Pessoas', gestao: 'Gestão' };
+    const abaDe = h => { h = (h || '').replace(/^#/, ''); if (h === 'pessoas') return 'pessoas';
+      if (/^p[\w-]+$/.test(h)) return null;   // ficha (#p<id>)
+      if (h === 'gestao' || h.startsWith('gestao-')) return 'gestao'; return 'arvore'; };
+    let ABA = 'arvore'; try { ABA = localStorage.getItem(KEY) || 'arvore'; } catch (e) {}
+    let gestor = false, entrou = false;
+    function desenhar() {
+      const nav = $('#abas'); if (!nav) return;
+      const L = ['arvore', 'pessoas'].concat(gestor ? ['gestao'] : []);
+      nav.innerHTML = L.map(a => `<button type="button" class="aba" data-a="${a}" aria-label="${NOMES[a]}" aria-current="${a === ABA ? 'page' : 'false'}">${ICO[a]}<span>${NOMES[a]}</span></button>`).join('');
+      nav.hidden = false;
+      nav.querySelectorAll('.aba').forEach(b => b.onclick = () => {
+        const a = b.dataset.a;
+        if (a === ABA && abaDe(location.hash) === a) { window.scrollTo({ top: 0, behavior: 'smooth' }); if (a === 'pessoas') { const q = $('#q'); if (q) q.focus(); } return; }
+        location.hash = a;
+      });
+    }
+    function aplicar() {
+      const a = abaDe(location.hash), ficha = a === null;
+      if (!ficha) { if (a === 'gestao' && !gestor) return; ABA = a; try { localStorage.setItem(KEY, a); } catch (e) {} }
+      const B = document.body.classList;
+      ['arvore', 'pessoas', 'gestao'].forEach(x => B.toggle('aba-' + x, x === ABA));
+      B.toggle('com-ficha', ficha);
+      const v = $('#fvoltar'); if (v) v.hidden = !ficha;
+      document.querySelectorAll('#abas .aba').forEach(b => b.setAttribute('aria-current', b.dataset.a === ABA ? 'page' : 'false'));
+      if (ficha && matchMedia('(max-width:820px)').matches) { const m = $('#main'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); }
+    }
+    // «‹ Voltar» na ficha: volta ao que estava antes dentro da app; aberta por aviso ou link direto, vai para o separador atual
+    let passos = 0;
+    window.addEventListener('hashchange', () => { passos++; aplicar(); });
+    const vb = $('#fvoltar-b'); if (vb) vb.onclick = () => { if (passos > 0) history.back(); else location.hash = ABA; };
+    if (window.ARV && typeof ARV.start === 'function') {
+      const start0 = ARV.start;
+      ARV.start = function (d, ctx) {
+        gestor = !!(window.ME_PAPEL_GESTOR || (ctx && ctx.gestor) || (typeof ME !== 'undefined' && ME && ME.papel === 'gestor'));
+        // abertura sem destino → último separador; com destino (#p…, #gestao, aviso, atalho) → esse
+        if (!entrou && (!HASH0 || HASH0 === '#' || HASH0 === '#arvore') && ABA !== 'arvore' && (ABA !== 'gestao' || gestor))
+          history.replaceState(null, '', location.pathname + location.search + '#' + ABA);
+        entrou = true;
+        const r = start0.apply(this, arguments);
+        desenhar(); aplicar();
+        return r;
+      };
+    }
+  })();
+
   // ---------- PWA, instalação (18/12): atalhos do manifest e aviso «Adicionar ao ecrã principal» no Safari do iPhone/iPad.
   // Bloco autónomo: não mexe no resto da app.
   (() => {
@@ -809,7 +866,7 @@
     const resolver = () => {
       const h = location.hash;
       if (h === '#eu') { history.replaceState(null, '', location.pathname + location.search + (CTX_ATALHO && CTX_ATALHO.pessoa ? '#p' + hkey(CTX_ATALHO.pessoa) : '#arvore')); return 'eu'; }
-      if (h === '#pesquisar') { history.replaceState(null, '', location.pathname + location.search + '#arvore'); return 'pesquisar'; }
+      if (h === '#pesquisar') { history.replaceState(null, '', location.pathname + location.search + '#pessoas'); return 'pesquisar'; }
       return null;
     };
     const pesquisar = () => {
