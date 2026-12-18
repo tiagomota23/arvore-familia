@@ -1208,7 +1208,7 @@ function provaPais(p){
     let img=r.img,aviso='';if(img&&r.e&&r.e.noimg){aviso='<div class="muted">Imagem não publicada (sem autorização do arquivo).</div>';img=null}
     const zona=okBox(r.box)||okBoxes(r.boxes).length;
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
-    return `<div class="fxi fx-${esc(r.nivel.replace(/\s+/g,'-'))}">${quem(q)}<span class="fxt">${esc(r.nivel)}</span>${r.link?ligar(r.link,r.titulo||r.link):comLigas(r.titulo)}${r.ref?` <span class="mono muted">${esc(r.ref)}</span>`:''}${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box:r.box,boxes:r.boxes,cap,excerto:r.excerto,trecho:r.trecho,trans:r.trans||undefined,bold})}</div>`}).join('');
+    return `<div class="fxi fx-${esc(r.nivel.replace(/\s+/g,'-'))}">${quem(q)}<span class="fxt">${esc(r.nivel)}</span>${r.link?ligar(r.link,fxTit(r)||r.link):comLigas(fxTit(r))}${r.ref?` <span class="mono muted">${esc(r.ref)}</span>`:''}${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box:r.box,boxes:r.boxes,cap,excerto:r.excerto,trecho:r.trecho,trans:r.trans||undefined,bold})}</div>`}).join('');
   const semH=sem.length?`<div>${quem(sem)}<span class="pill semf">filiação sem fonte</span></div>`:'';
   // recolhível, fechada por omissão; fechada mostra o título e o tipo da prova (Tiago 13/12)
   const tipos=[...new Set([...G.values()].map(x=>x.r.nivel))].map(n=>`<span class="fxt fx-${esc(n.replace(/\s+/g,'-'))}">${esc(n)}</span>`).join(' ');
@@ -1275,12 +1275,15 @@ const imgTit=()=>{if(IMGT&&IMGT_D===D)return IMGT;IMGT={};IMGT_D=D;for(const q o
 const LIVRO={'001':'batismos','002':'casamentos','003':'óbitos','004':'registos mistos'};
 const cotaTit=img=>{let m=/^PT-([A-Z]+)-PRQ-([A-Z]+\d+)-(\d{3})-([A-Z0-9]+)_(m\d{4})/.exec(img||'');
   if(m)return `${m[1]}, livro de ${LIVRO[m[3]]||'registos'} ${m[2]}/${m[3]}/${m[4]}, img. ${m[5]}`;
-  m=/^PT-([A-Z]+)-(.+?)_(m\d{4})\.\w+$/.exec(img||'');if(m)return `${m[1]}, ${m[2].replace(/-(?=\d)/g,'/')}, img. ${m[3]}`;return null};
+  m=/^PT-([A-Z]+)-(.+?)_(m?\d{4})\.\w+$/.exec(img||'');if(m)return `${m[1]}, ${m[2].replace(/-(?=\d)/g,'/')}, img. ${m[3]}`;return null};
 /* título de uma fonte de facto: nunca o nome do ficheiro — o do registo de documentos, senão o lido da cota (Tiago 18/12) */
 const locTit=s=>{const m=/^\s*(?:[^—]*\/)?([^\/—]+?)\.(pdf|jpe?g|png|webp|heic)\s*(?:—\s*([^]*))?$/i.exec(s||'');if(!m)return s;   /* fonte local «pasta/ficheiro.ext — descrição» */
   if(/^pdf$/i.test(m[2]))return m[1].replace(/_/g,', ').replace(/\s+/g,' ').trim()+(m[3]?' — '+m[3]:'');
   return m[3]||'Fotografia de documento (cópia da família)'};
-const fxTit=x=>{const s0=x&&x.titulo||'';const s=x&&!x.img?locTit(s0):s0;if(!x||!x.img||!(/\.(jpe?g|png|webp|gif|pdf)$/i.test(s.trim())||s.trim()===x.img))return s;return imgTit()[x.img]||cotaTit(x.img)||s};
+const legCod=s=>String(s||'').replace(/\b(PT-[A-Z]+-(?:PRQ|PAR|TSO)-[\w-]+?_m?\d{4})(?:\.(?:jpe?g|png))?\b/g,(c,k)=>{const im=k+'.jpg';const r=imgTit()[im]||cotaTit(im);return r||c});   /* códigos de imagem citados no texto → cota legível */
+const fxTit=x=>legCod(fxTit0(x)).replace(/^\s*novo:\S+\s*/,'').replace(/\s*\(auditoria [^)]*\)/gi,'');
+const fxTit0=x=>{const s0=x&&x.titulo||'';const s=x&&!x.img?locTit(s0):s0;
+  {const c=/^\s*((?:PT|CRC)-[\w-]+?_(?:m|p)\d{1,4})(\.\w+)?\s*$/.exec(s);if(c){const im=c[1]+(c[2]||'.jpg');return imgTit()[im]||cotaTit(im)||s}}if(!x||!x.img||!(/\.(jpe?g|png|webp|gif|pdf)$/i.test(s.trim())||!/\s/.test(s.trim())))return s;return imgTit()[x.img]||cotaTit(x.img)||s};
 const drTit=(p,g)=>{const t=(p&&p.dr&&p.dr.t)||{},G=imgTit();for(const d of g.pags){if(t[d.img])return t[d.img]}for(const d of g.pags){if(G[d.img])return G[d.img]}
   const fic=s=>!s||/\.(jpe?g|png|webp|gif|pdf)\b/i.test(s)||!/\s/.test(String(s).trim());const e=g.pags[0].e;
   if(e&&e.titulo&&!fic(e.titulo))return null;const c=g.pags.map(d=>cotaTit(d.img)).filter(Boolean);
@@ -1362,10 +1365,10 @@ function fxList(f){
     const dD=DOCS&&img?DOCS.M.get(img):null,zD=dD?docZona(dD,zonaBs(x,e),false):null;
     if(img){const k=img+JSON.stringify([box||null,x.boxes||null]);if(feitas.has(k))img=null;else feitas.add(k)}
     const zona=okBox(box)||okBoxes(x.boxes).length;
-    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
+    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,fxTit(x)||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
       ${aviso}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:null,bold,crop:true,zn:zD&&zD.n})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`;
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
-    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,x.titulo||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,fxTit(x)||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
       ${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`}).join('');
   const citadasH=cit.map(c=>`<div class="fxi"><span class="fxt">${nivel(c.u)}</span>${ligar(c.u,c.t||c.u)}${c.c?' <span class="muted">'+esc(c.c)+'</span>':''}${caps(c.u)}</div>`).join('');
   /* outros endereços citados no facto: a captura da página */
