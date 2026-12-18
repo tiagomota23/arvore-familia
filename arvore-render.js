@@ -333,10 +333,9 @@ function applyEgo(){
   $('#egoq').value=BY[EGO]?.n||'';
   $('#egonote').innerHTML=EGO===ROOT0?'Parentescos, âmbito, geração e ramo em relação ao Tiago.':`Parentescos, linhas, âmbito, geração e ramo em relação a ${esc(egoNome())}. <button class="linkbtn" id="egoreset">Voltar ao Tiago</button>`;
   const r=$('#egoreset');if(r)r.onclick=()=>setEgo(ROOT0);return}
-  /* caixa «Pessoa associada» (Tiago 13/12): o nome e o botão «O meu perfil», que abre a ficha dela; muda-se só na Gestão */
-  const w=$('#whoami'),tem=!!(CTX.pessoa&&BY[CTX.pessoa]);
-  w.innerHTML=`<span class="wl">Pessoa associada</span>${tem?`<b class="wn">${esc(BY[EGO].n)}</b><a class="home" id="home" href="#p${esc(hk(EGO))}" title="Abrir a ficha de ${esc(BY[EGO].n)}">⌂ O meu perfil</a>${CTX.porConfirmar?'<div class="egonote">Associação por confirmar pelo gestor.</div>':''}<div class="egonote">Parentescos, geração, ramo e linha de parentesco em relação a ${esc(egoNome())}.</div>`:'<span class="muted">sem pessoa associada</span><button type="button" class="home" disabled title="sem pessoa associada">⌂ O meu perfil</button>'}`;
-  const h=$('#home');if(h)h.onclick=()=>{CUR=EGO;if(location.hash==='#p'+hk(EGO))route()};
+  /* a caixa «Pessoa associada» saiu da webapp (Tiago 18/12): a ficha própria abre no separador Pessoas e no «⚓ centrar na âncora».
+     Fica só o aviso de associação por confirmar, quando é o caso. */
+  const w=$('#whoami');w.innerHTML=CTX.porConfirmar&&CTX.pessoa&&BY[CTX.pessoa]?'<div class="egonote">Associação por confirmar pelo gestor.</div>':'';w.hidden=!w.innerHTML;
 }
 
 // ---------- âncora da árvore: âmbito, geração e ramo calculados a partir de uma pessoa (porta de build.py: kinship, âmbito)

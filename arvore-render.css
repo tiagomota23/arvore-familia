@@ -427,3 +427,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .lmais span{color:var(--muted);font-weight:400}
 .lmais:hover,.lmais:focus-visible{background:var(--accent-soft)}
 .tancl{margin:4px 0 6px}
+.whoami[hidden]{display:none}
