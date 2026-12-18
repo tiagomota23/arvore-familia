@@ -649,6 +649,7 @@ function renderTree(){
   // vista compacta (Tiago 30/11, 2.ª versão): todas as caixas começam fechadas (também a âncora); clicar numa fechada abre-a; o × fecha-a; várias abertas ao mesmo tempo
   tin0.addEventListener('click',ev=>{if(!TREE_COMPACT)return;const e=ev.target.closest('.tb');if(!e||e.closest('.sibrow'))return;const tk=e.dataset.tk;if(!tk)return;
     if(ev.target.closest('.tbx')){ev.stopPropagation();tin0.querySelector('.sibrow .sibx')?.click();TREE_CXS.delete(tk);e.classList.remove('cx')}   /* fechar a caixa fecha também as janelas abertas por cima (irmãos, cônjuges, descendentes…) (Tiago 05/12) */
+    else if(ev.target.closest('[data-anc]'))return;   /* âncora a vazio numa caixa fechada: só muda a âncora, não abre a caixa (Tiago 18/12) */
     else if(!e.classList.contains('cx')){ev.preventDefault();ev.stopPropagation();TREE_CXS.add(tk);e.classList.add('cx')}
     else return;
     tin0._draw&&tin0._draw()},true);
@@ -1303,15 +1304,9 @@ function docTitulos(p,L){const usadas=new Set(),src=[...new Set((p.src||[]).map(
   L.usadas=usadas}
 
 /* imagens dos documentos sem margens brancas: lê os píxeis, recorta a zona com conteúdo e reposiciona as zonas (Tiago 18/12) */
-function aparaImg(im){try{const W=im.naturalWidth,H=im.naturalHeight;if(!W||!H)return null;const s=Math.min(1,240/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s));
-  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);const d=g.getImageData(0,0,w,h).data;
-  const fun=(x,y)=>{const i=(y*w+x)*4;return d[i]<232||d[i+1]<232||d[i+2]<232};
-  const lin=y=>{let n=0;for(let x=0;x<w;x++)if(fun(x,y))n++;return n>w*.01},col=x=>{let n=0;for(let y=0;y<h;y++)if(fun(x,y))n++;return n>h*.01};
-  let y0=0,y1=h-1,x0=0,x1=w-1;while(y0<y1&&!lin(y0))y0++;while(y1>y0&&!lin(y1))y1--;while(x0<x1&&!col(x0))x0++;while(x1>x0&&!col(x1))x1--;
-  const m=.015,b=[Math.max(0,x0/w-m),Math.max(0,y0/h-m),Math.min(1,(x1+1)/w+m),Math.min(1,(y1+1)/h+m)];
-  return (b[2]-b[0])*(b[3]-b[1])<.85&&(b[2]-b[0])>.1&&(b[3]-b[1])>.1?b:null}catch(e){return null}}   // canvas «tainted» ou falha → fica a imagem inteira
+/*APARAR-INI (gerado por tools/aparar.py; não editar à mão)*/const APARAR={"CRC-GVA-NASC-0067-2026_p2.jpg":[0.0767,0.0941,1,0.9786],"docid_1000001_CC.jpg":[0.1026,0.0683,0.9209,0.8483],"docid_1000002_CC_p1.jpg":[0,0,0.4562,0.3108],"docid_1000002_CC_p2.jpg":[0,0,0.4738,0.2317],"docid_1000003_CC.jpg":[0.0877,0.085,0.615,0.5608],"docid_1000005_CC.jpg":[0.085,0.3725,0.9738,0.6025],"docid_1000010_CC.jpg":[0.1262,0.0767,0.7268,0.665],"docid_1000011_CC.jpg":[0.0615,0.435,0.9503,0.6733],"docid_1000013_CC.jpg":[0.085,0.4017,0.9797,0.6233]};/*APARAR-FIM*/
 function aparaDocs(root){(root||document).querySelectorAll('.asimg.doc .frame').forEach(fr=>{const im=fr.querySelector('img');if(!im||fr.dataset.ap)return;
-  const vai=()=>{if(fr.dataset.ap||!im.naturalWidth)return;fr.dataset.ap='1';const b=aparaImg(im);if(!b)return;const bw=b[2]-b[0],bh=b[3]-b[1];
+  const vai=()=>{if(fr.dataset.ap||!im.naturalWidth)return;fr.dataset.ap='1';const b=APARAR[String(im.dataset.m||'').replace(/^img\//,'')];if(!b)return;   /* zona pré-calculada (tools/aparar.py): igual no artifact e na webapp */const bw=b[2]-b[0],bh=b[3]-b[1];
     const tw=document.createElement('div'),ti=document.createElement('div');tw.className='tw';ti.className='ti';
     tw.style.aspectRatio=(bw*im.naturalWidth)+' / '+(bh*im.naturalHeight);
     Object.assign(ti.style,{width:(100/bw)+'%',left:(-b[0]/bw*100)+'%',top:(-b[1]/bh*100)+'%'});

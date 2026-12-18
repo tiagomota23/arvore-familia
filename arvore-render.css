@@ -409,3 +409,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .asimg.doc .frame.aparada{overflow:visible}.frame.aparada>.tw{position:relative;overflow:hidden;width:100%;border-radius:6px}.frame.aparada .ti{position:absolute}.frame.aparada .ti>img{display:block;width:100%;height:auto}
 .fontes>.fg.fonte>summary{font-weight:400;line-height:1.4}.fontes>.fg.fonte>summary .fxt{margin-right:6px}.fontes .fbody{padding:6px 0 10px 18px}.fontes .fbody .asimg{margin:6px 0}
 .fontes>.fg.fonte>summary{flex-wrap:nowrap;align-items:baseline}.fontes>.fg.fonte>summary::before{flex:none;align-self:center}.fontes .ftit{flex:1;min-width:0}
+/* âncora a vazio numa caixa fechada: botão real (clicável) no lugar do distintivo; só muda a âncora (Tiago 18/12) */
+.tin.compact .tb.ancj:not(.cx)::before{display:none}
+.tin.compact .tb.ancj:not(.cx)>.tba.cj{display:flex;align-items:center;justify-content:center;position:absolute;z-index:3;top:-12px;right:-10px;width:26px;height:26px;padding:0;border-radius:50%;background:var(--panel);color:var(--ink);border:1.5px solid var(--ink);box-sizing:border-box;font:300 16px/1 var(--f-body);cursor:pointer}
+.tin.compact .tb.ancj:not(.cx)>.tba.cj:hover{background:var(--bg)}
