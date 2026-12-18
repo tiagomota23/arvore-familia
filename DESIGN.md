@@ -125,7 +125,8 @@ exceções de componentes já existentes. Código novo não cria outras.
 | **Barra de separadores** | `.abas` / `.aba` (webapp), `.tabs` (artifact) | ≤ 820px: barra fixa em baixo, ícone + rótulo, zona segura, fundo `--panel` translúcido com desfoque. Em ecrã largo: pills em cima. Ativo: em cima, pill `--accent` + `--on-accent`; em baixo, pill `--tab-on-bg` atrás do ícone, ícone e rótulo `--accent` a negrito (700); inativos `--muted`. Transição .15s. `aria-current="page"` só no ativo. |
 | **Ficha** | `#main` com `h2`, `.kv`, secções `details` | uma pessoa: cabeçalho (foto, nome, ⚓, «Árvore»), linhas `.kv`, secções recolhíveis com `h3`. É o conteúdo do separador Pessoas, com o mesmo cabeçalho dos outros separadores e sem barra de voltar: volta-se pela barra de baixo ou pelo voltar do sistema. |
 | **Caixa da árvore** | `.tb` (`.cur` = centro, `.compact`) | `--panel`, `--r-s`; confirmada → borda `--okl` + `--okfill`; emblemas com `--sh-badge`. |
-| **Legenda das cores** | `.oklg` atrás de `.tinfo` (ⓘ) | não fica sempre visível: o botão ⓘ junto ao Compact (aria-label «Legenda das cores») abre um popover (`--panel`, `--r-m`, `--sh-pop`) que fecha com ×, Esc ou toque fora. Cada estilo da árvore tem uma entrada. |
+| **Legenda das cores** | `.oklg` atrás de `.tinfo` (ⓘ) | não fica sempre visível: o botão ⓘ na linha do «Compacto | Expandido» (aria-label «Legenda das cores») abre um popover (`--panel`, `--r-m`, `--sh-pop`) que fecha com ×, Esc ou toque fora. Cada estilo da árvore tem uma entrada. |
+| **Controlo segmentado** | `.tseg` (ex.: «Compacto \| Expandido») | escolha entre 2–3 modos de ver a mesma coisa. Botões com `aria-pressed` num `role="group"` com `aria-label`; a opção ativa usa o estilo do separador ativo (`--tab-on-bg` + `--accent`, 700). |
 | **Popover** | `.oklg`, `.egosug` | informação curta ancorada a um botão; sem véu; foco entra no primeiro botão e volta ao botão que o abriu. |
 | **Modal / folha** | `.pmodal`, `#a2folha` | atrás `--scrim(-strong)`, caixa `--panel`, `--r-l`, `--sh-modal`/`--sh-sheet`. Fecha com ×, Esc e toque fora. |
 | **Visualizador de imagem** | `#lb` | sempre escuro (`--lb-*`), zonas em `--zone`. |
@@ -135,3 +136,7 @@ exceções de componentes já existentes. Código novo não cria outras.
 
 `prefers-color-scheme: dark` (ou `data-theme="dark"` no `<html>`) troca só os tokens das tabelas «superfícies» e
 «estados». As constantes ficam iguais. Não se escrevem regras `@media (prefers-color-scheme)` fora do `:root`.
+
+## Texto conforme o ecrã
+
+`.so-rato` (rato: «passe o rato…») e `.so-toque` (ecrã tátil: «toque…»), trocados por `@media (hover:none)`. Nunca «passe o rato» sozinho.

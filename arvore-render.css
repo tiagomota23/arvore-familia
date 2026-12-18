@@ -317,13 +317,6 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .sibrow[data-side="u"]::before{bottom:-14px;left:var(--bico,16px);border-top-color:var(--accent)}
 .sibrow{z-index:3}   /* a coluna dos rótulos (z 4/5) fica sempre por cima */
 .tm-ro{color:var(--muted);border-color:var(--muted)}.tm-ro:hover,.tm-ro.on{background:var(--muted);color:var(--bg)}.sibrow .rorel{color:var(--muted);font-style:italic}
-.tsw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem;font-weight:600;color:var(--ink);user-select:none}
-.tsw input{position:absolute;opacity:0;width:1px;height:1px}
-.tsl{position:relative;width:38px;height:22px;border-radius:11px;background:var(--line);border:1px solid var(--muted);transition:background .15s,border-color .15s;flex:0 0 auto}
-.tsl::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--panel);box-shadow:var(--sh-knob);transition:transform .15s}
-.tsw input:checked+.tsl{background:var(--accent);border-color:var(--accent)}
-.tsw input:checked+.tsl::after{transform:translateX(16px)}
-.tsw input:focus-visible+.tsl{outline:2px solid var(--accent);outline-offset:2px}.tn1,.tbx{display:none}
 /* caixa aberta: × e ⚓ redondos no canto superior direito (Tiago 30/11); o texto quebra antes dos ícones */
 .tin.compact .tb.cx{--ib:24px;padding-right:calc(2 * var(--ib) + 12px)}
 .tin.compact .tb.cx>.tbx,.tin.compact .tb.cx>.tba{display:flex;align-items:center;justify-content:center;position:absolute;top:3px;width:var(--ib);height:var(--ib);padding:0;border-radius:50%;font:700 14px/1 var(--f-body);cursor:pointer;z-index:3;box-sizing:border-box}
@@ -437,3 +430,13 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tvsw .oklg{position:absolute;top:calc(100% + 6px);left:0;z-index:30;flex-direction:column;align-items:flex-start;gap:8px;margin:0;padding:12px 36px 12px 14px;min-width:250px;max-width:min(340px,calc(100vw - 48px));background:var(--panel);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--sh-pop);color:var(--ink)}
 .oklgx{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);font-size:1.2rem;line-height:1;cursor:pointer}
 .oklgx:hover{background:var(--accent-soft)}
+/* sem título «Árvore de …» visível (Tiago 18/12; fica para leitores de ecrã) e dica da legenda conforme o ecrã */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.so-toque{display:none}
+@media (hover:none){.so-rato{display:none}.so-toque{display:inline}}
+/* «Compacto | Expandido» (Tiago 18/12): controlo segmentado; a opção ativa com o mesmo estilo do separador ativo */
+.tseg{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel)}
+.tseg button{border:0;border-radius:var(--r-pill);background:none;color:var(--muted);font:inherit;font-size:.85rem;font-weight:600;padding:5px 14px;cursor:pointer;transition:background-color .15s,color .15s}
+.tseg button[aria-pressed="true"]{background:var(--tab-on-bg);color:var(--accent);font-weight:700}
+.tseg button:hover:not([aria-pressed="true"]){color:var(--ink)}
+.tseg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
