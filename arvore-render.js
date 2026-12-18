@@ -106,7 +106,7 @@ function init(){
   if(!location.hash)history.replaceState(null,'','#arvore');
   applyEgo();CUR=ancA();}   // webapp: abre centrada na âncora guardada, como o artifact (30/11)
   try{const s=JSON.parse(localStorage.getItem('arv-filtros')||'{}');for(const k in s){const el=$('#'+k);if(el){el.type==='checkbox'?el.checked=s[k]:el.value=s[k]}}}catch(e){}
-  for(const id of INT?['q','fnot','fsl','fpend','fest','fcat','framo','fgen']:['q','fnot','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
+  for(const id of INT?['q','fnot','fest','fcat','framo','fgen']:['q','fnot','fcat','framo','fgen'])$('#'+id).addEventListener('input',list);
   window.addEventListener('hashchange',route);
   list();route();if(INT)initDb();
 }
@@ -120,8 +120,9 @@ let NOTSC=null;const notScope=()=>{const a=ancA();if(!NOTSC||NOTSC.a!==a||NOTSC.
 const datasCurtas=p=>p.nb&&p.nm?`${p.nb} – ${p.nm}`:p.nb?`n. ${p.nb}`:p.nm?`† ${p.nm}`:'sem datas';
 function list(){
   const q=nrm($('#q').value.trim()), nt=$('#fnot').checked, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
-  const pe=INT&&$('#fpend').checked, sl=INT&&$('#fsl').checked, es=INT?$('#fest').value:'';
-  try{localStorage.setItem('arv-filtros',JSON.stringify(INT?{fnot:nt,fsl:sl,fpend:pe,fest:es,fcat:ca,framo:ra,fgen:ge}:{fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
+  const pe=false, sl=false,   /* «Só com pendentes» e «Só fonte local» saíram (Tiago 18/12) */
+        es=INT?$('#fest').value:'';
+  try{localStorage.setItem('arv-filtros',JSON.stringify(INT?{fnot:nt,fest:es,fcat:ca,framo:ra,fgen:ge}:{fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
   const terms=q.split(/\s+/).filter(Boolean);
   if(!terms.length&&!nt&&!sl&&!pe&&!es&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
   let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!sl||p.sl>0)&&(!pe||pend(p)>0)&&(!es||(p.cnt[es]||0)>0)&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
@@ -1071,20 +1072,20 @@ function show(p){
   /* «Fontes» (Tiago 18/12): documentos, capturas e outras fontes debaixo de um só separador */
   if(DOCS)docTitulos(p,DOCS.L);
   /* documentos e capturas dos sites numa só secção (Tiago 18/12) */
-  {const W=p.wc||[],nD=DOCS?DOCS.L.length:0;if(nD||W.length)H.push(sec('documentos',`Documentos (${nD+W.length})`,`${nD?`<div class="muted">As zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`:''}${W.length?`<div class="gal">${W.map(c=>{
+  {const W=p.wc||[],nD=DOCS?DOCS.L.length:0;if(nD||W.length)H.push(sec('documentos',`Documentos (${nD+W.length})`,`${nD?DOCS.L.map(d=>docFig(p,d)).join(''):''}${W.length?`${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
-    return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
-      <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`}).join('')}</div>`:''}`))}
+    return fonteIt('cap:'+c.img,`${esc(c.titulo||c.u||'')}${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}`,`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
+      <figcaption><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`,'captura')}).join('')}`:''}`))}
   {const h=outrasFontes(p);if(h)H.push(h)}
   /* decisões no fim, recolhidas, só na vista do Tiago (Tiago 18/12) */
   if(INT&&p.dc&&p.dc.length)H.push(sec('decisoesP',`Decisões (${p.dc.length})`,`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`,true));   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
   $('#main').innerHTML=montaFicha(H);aparaDocs($('#main'));
-  $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
+  $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;for(let s=f.closest('details');s;s=s.parentElement&&s.parentElement.closest('details'))s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
-  $('#main').querySelectorAll('[data-godoc]').forEach(b=>b.onclick=()=>{const f=document.getElementById('doc-'+b.dataset.godoc);if(!f)return;const s=f.closest('details');if(s)s.open=true;
+  $('#main').querySelectorAll('[data-godoc]').forEach(b=>b.onclick=()=>{const f=document.getElementById('doc-'+b.dataset.godoc);if(!f)return;for(let s=f.closest('details');s;s=s.parentElement&&s.parentElement.closest('details'))s.open=true;
     const Zm=b.dataset.goz?f.querySelector(`.mark[data-z="${b.dataset.goz}"]`):null,alvo=Zm||f,vai=sm=>alvo.scrollIntoView({behavior:sm?'smooth':'auto',block:'center'});vai(true);[700,1500].forEach(ms=>setTimeout(()=>vai(false),ms));   /* imagens preguiçosas acima mudam a posição: repetir */
     const Z=b.dataset.goz?f.querySelectorAll(`[data-z="${b.dataset.goz}"]`):[];const el=Z.length?[...Z]:[f];el.forEach(x=>x.classList.add('flash'));setTimeout(()=>el.forEach(x=>x.classList.remove('flash')),1800)});
-  $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
+  $('#main').querySelectorAll('[data-goigf]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-igf]')].find(x=>x.dataset.igf===b.dataset.goigf);if(!f)return;for(let s=f.closest('details');s;s=s.parentElement&&s.parentElement.closest('details'))s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   bindPl($('#main'));bindSecs($('#main'));bindFg($('#main'));bindLinha(p);window.APP.media($('#main'));if(window.APP.contribFicha)window.APP.contribFicha($('#main'),p);
   $('#main').querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>setAnchor(BY[b.dataset.anc].id));
   $('#main').querySelectorAll('[data-arv]').forEach(b=>b.onclick=CPERFIL?()=>{const q=BY[b.dataset.arv];if(q)CUR=q.id;location.hash='arvore'}:()=>{setAnchor(BY[b.dataset.arv].id,true);location.hash='arvore'});   /* «Árvore» ao lado do ⚓: abre a árvore centrada nesta pessoa (artifact v320) */
@@ -1106,7 +1107,10 @@ function outrasFontes(p){
   const loc=[],visto=new Set();for(const r of p.flp||[]){const k=[r.c,r.ca,r.d,r.t,r.pg].join('|');if(!visto.has(k)&&!foraS31(r.t||'')){visto.add(k);loc.push(r)}}
   const lk=(p.lk||[]).filter(l=>!ja(l.u)&&!src.some(x=>x.includes(l.u)));
   const n=src.length+loc.length+lk.length;if(!n)return '';
-  return sec('outras',`Outras fontes (${n})`,`${src.length?`<ul>${src.map(x=>`<li>${comLigas(x)}${capBtn(x)}</li>`).join('')}</ul>`:''}${lk.length?`<div class="kv"><b>Ligações:</b> ${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n)}</a>${capBtn(l.u)}`).join(' · ')}</div>`:''}${loc.length?`<div class="kv"><b>Fontes locais</b></div><div class="items">${loc.map(r=>`<div class="item"><span class="pill s-local">${esc(r.c)}</span><div>${r.ca?`<b>${esc(r.ca)}</b>${r.d?' '+esc(r.d):''}: `:''}${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div></div>`).join('')}</div>`:''}`,true);
+  const hs=x=>{let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
+  return sec('outras',`Outras fontes (${n})`,src.map(x=>fonteIt('src:'+hs(x),comLigas(fonteTit(x)),`<div>${comLigas(x)}${capBtn(x)}</div>`,'')).join('')
+    +lk.map(l=>fonteIt('lk:'+hs(l.u),esc(l.n||l.u),`<div><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.u)}</a>${capBtn(l.u)}</div>`,'ligação')).join('')
+    +loc.map(r=>fonteIt('loc:'+hs([r.c,r.ca,r.d,r.t,r.pg].join('|')),esc(r.ca?r.ca+(r.d?' '+r.d:''):fonteTit(r.t||r.c)),`<div>${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div>`,r.c||'local')).join(''),true);
 }
 // ---- sem referências internas na ficha (Tiago 13/12: «Nos factos, não faças referências a decisões»): filtro geral sobre o que é mostrado; a vista «Decisões» fica como está
 const INTERNO=/\bD\d{4,}\b|\blotes? ?\d|por_gravar|(pelo|do|ao) (Arquiteto|Decidor|Operador)\b|\bDecidor\b|local_[0-9a-f]{6}|sessão local|\.(jsonl|md|py|ged)\b|\b(arvore|work|biografias|assentos|staging)\/|§ ?\d|pedido do Tiago|enviad[oa]s? pelo Tiago|NÃO guardados|\bMOTA-(HIST|LISTA)\b|subagente|delegad[oa] pelo Tiago/i;
@@ -1265,7 +1269,9 @@ function montaFicha(H){const M=new Map(),extra=[];
   H.forEach((h,i)=>{const m=/^<details class="sec" data-k="([^"]+)"/.exec(h);const k=m?m[1]:i===0?'cabecalho':null;if(k&&!M.has(k))M.set(k,h);else extra.push(h)});
   const ve=s=>!s.so||(s.so==='tiago'&&INT),out=[];
   for(const s of FICHA_MODELO){if(!ve(s))continue;
-    if(s.filhos){const sub=s.filhos.map(k=>M.get(k)).filter(Boolean);s.filhos.forEach(k=>M.delete(k));if(sub.length)out.push(sec(s.k,s.titulo,`<div class="subsecs">${sub.join('')}</div>`));continue}
+    if(s.filhos){const corpo=h=>{const i=h.indexOf('<div class="body">');return i<0?h:h.slice(i+18,h.length-'</div></details>'.length)};
+      const sub=s.filhos.map(k=>M.get(k)).filter(Boolean).map(corpo).join('');s.filhos.forEach(k=>M.delete(k));
+      const n=(sub.match(/<details class="fg fonte"/g)||[]).length;if(sub)out.push(sec(s.k,`${s.titulo}${n?` (${n})`:''}`,`<div class="fontes">${sub}</div>`));continue}
     if(M.has(s.k)){out.push(M.get(s.k));M.delete(s.k)}}
   return out.concat([...M.values()],extra).join('')}   /* o que não estiver no modelo vai para o fim (nunca se perde) */
 /* registo de documentos (documentos.json → p.dr = {t:{imagem:título completo}, abs:[fontes do perfil que são esse documento]}) */
@@ -1311,6 +1317,9 @@ function aparaDocs(root){(root||document).querySelectorAll('.asimg.doc .frame').
     Object.assign(ti.style,{width:(100/bw)+'%',left:(-b[0]/bw*100)+'%',top:(-b[1]/bh*100)+'%'});
     while(fr.firstChild)ti.appendChild(fr.firstChild);tw.appendChild(ti);fr.appendChild(tw);fr.classList.add('aparada')};
   if(im.complete&&im.naturalWidth)vai();else im.addEventListener('load',vai)})}
+/* cada fonte é um item recolhido, como os factos: título no resumo; ao abrir, a descrição, a imagem e a legenda (Tiago 18/12) */
+function fonteIt(key,tit,body,kind,id){const k='fo:'+key,closed=k in CLOSED?CLOSED[k]:true;return `<details class="fg fonte" data-k="${esc(k)}"${id?` id="${esc(id)}"`:''} ${closed?'':'open'}><summary>${kind?`<span class="fxt">${esc(kind)}</span>`:''}<span class="ftit">${tit}</span></summary><div class="fbody">${body}</div></details>`}
+const fonteTit=s=>{s=String(s||'').trim();const a=s.split(/\s+—\s+/)[0];const t=a.length>=8&&a.length<=140?a:s;return t.length>140?t.slice(0,t.lastIndexOf(' ',130)>60?t.lastIndexOf(' ',130):130)+'…':t};
 function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a,b)=>a.n-b.n);
   const fic=s=>/\.(jpe?g|png|webp|gif|pdf)$/i.test(String(s||'').trim());
   const cps=String(d0.cap||'').split(' · '),ref=(cps[1]||'').replace(/,?\s*img\.?\s*p?\d+\s*$/i,'').trim();
@@ -1320,9 +1329,9 @@ function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a
   const what=[...new Set(g.pags.map(d=>d.e&&d.e.what).filter(w=>w&&!/^fonte\s*\(origem\)$/i.test(w)))];
   const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
   const est=INT?g.pags.map(d=>d.e&&d.e.estado_mh).filter(Boolean):[];
-  return `<figure class="asimg doc" id="doc-${g.n}">
-    <figcaption><div><strong>Documento ${g.n}</strong> — ${esc(tit)}${!g.ft&&what.length===1&&what[0]!==tit?' <span class="muted">('+esc(what[0])+')</span>':''}${est.length?' '+(est.every(s=>s==='no_mh')?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(fich)}</div>${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>
-    ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`}
+  const sub=!g.ft&&what.length===1&&what[0]!==tit?what[0]:'';
+  return fonteIt('doc-'+g.n,`<strong>Documento ${g.n}</strong> — ${esc(tit)}`,`<figure class="asimg doc">${sub||e&&e.cit?`<figcaption>${sub?`<div class="muted">${esc(sub)}</div>`:''}${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>`:''}
+    ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`,'','doc-'+g.n)}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}${capCopia(c)}</figcaption></figure>`;
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
