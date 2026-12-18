@@ -1316,7 +1316,9 @@ const FXV_INTEIRA=true,FXV_INTEIRA_G=FXV_INTEIRA;   // experiência do Tiago apr
 function fxvFit(img){const a=img.closest('.fxv');if(!a||a.classList.contains('full'))return;let b=null;try{b=JSON.parse(a.dataset.box)}catch(e){}if(!b)return;const FXV_INTEIRA=!a.classList.contains('crop')&&FXV_INTEIRA_G;
   const iw=img.naturalWidth||1,ih=img.naturalHeight||1,x0=b[0]*iw,y0=b[1]*ih,bw=(b[2]-b[0])*iw,bh=(b[3]-b[1])*ih,mx=bw*.1,my=Math.max(bh*.1,ih*.02);
   const X=FXV_INTEIRA?0:Math.max(0,x0-mx),Y=FXV_INTEIRA?0:Math.max(0,y0-my),W=FXV_INTEIRA?iw:Math.min(iw,x0+bw+mx)-X,H=FXV_INTEIRA?ih:Math.min(ih,y0+bh+my)-Y,P=v=>v*100+'%';
-  a.style.aspectRatio=W+' / '+H;Object.assign(img.style,{width:P(iw/W),left:P(-X/W),top:P(-Y/H)});
+  a.style.aspectRatio=W+' / '+H;
+  if(a.classList.contains('crop'))a.style.maxWidth='min(100%, '+Math.round(W)+'px)';   /* recortes nunca ampliados: no máximo ao tamanho natural (Tiago 18/12) */
+  Object.assign(img.style,{width:P(iw/W),left:P(-X/W),top:P(-Y/H)});
   let bs=null;try{bs=JSON.parse(a.dataset.boxes||'null')}catch(e){}if(!Array.isArray(bs)||!bs.length)bs=[b];
   a.querySelectorAll('.mark').forEach((m,i)=>{const q=bs[i];if(!q)return;Object.assign(m.style,{left:P((q[0]*iw-X)/W),top:P((q[1]*ih-Y)/H),width:P((q[2]-q[0])*iw/W),height:P((q[3]-q[1])*ih/H)})})}
 document.addEventListener('load',ev=>{if(ev.target.tagName==='IMG'&&ev.target.parentElement&&ev.target.parentElement.classList.contains('fxv'))fxvFit(ev.target)},true);
