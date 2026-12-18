@@ -165,3 +165,7 @@ O nome mostrado (caixa expandida, ficha, Pesquisa, linha de parentesco, avisos d
 ### Nome de casada só com prova do apelido; nomes até 3 linhas (Tiago 18/12)
 
 O nome de casada só passa a principal se estiver REGISTADO na base («Outros nomes» casada, também o da árvore MH do Tiago) e contiver QUALQUER apelido do marido (sem partículas nem apelidos de 1-2 letras) que a mulher não tinha de solteira; nomes mal formados do GEDCOM (nome próprio a acabar em partícula) não se aceitam; nunca se constrói juntando apelidos; sem prova, fica o de base e sem «nascida». Nomes compridos: máximo 3 linhas (caixa da árvore `.nw1`–`.nw4`: primeiro alarga até 360px, depois letra .74rem, depois reticências; ficha: toque mostra inteiro; Pesquisa), nome completo em title e aria-label.
+
+### Recortes de apresentação (Arquiteto/Tiago 18/12)
+
+As imagens dos assentos e documentos mostram-se recortadas à página (sem o preto do scanner, as etiquetas do arquivo e as margens brancas), SÓ na apresentação: os ficheiros não mudam. `tools/recortes_docs.py` gera `recortes.json` e o bloco RECORTES de arvore-render.js (recortes manuais da revisão visual primeiro; sem recorte se tirar mais de 35 % da área: `recortes_pendentes.txt`). `aparaDocs()` embrulha a figura (`.tw`/`.ti`) e as zonas acompanham; o visualizador abre o recorte, remapeia as caixas verdes e tem «Ver imagem inteira».
