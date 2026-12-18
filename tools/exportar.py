@@ -224,22 +224,22 @@ def enviar(camadas, img_dir, paths, fichas=None, R=None):
     if fichas:
         print(f'fichas: {limpa_fichas(sb, k, set(fichas))} blocos antigos apagados')
     # imagens: envia só as que faltam (lista do bucket por pasta)
-    existe = set()
+    existe = {}   # caminho → tamanho no bucket (imagem refeita com o mesmo nome muda de tamanho: reenvia)
     for pasta in sorted({p.rsplit('/', 1)[0] for p in paths}):
         off = 0
         while True:
             L = pedido('POST', f'{sb}/storage/v1/object/list/arvore', k, json.dumps({'prefix': pasta, 'limit': 1000, 'offset': off}).encode()) or []
-            existe |= {f'{pasta}/{x["name"]}' for x in L}
+            existe.update({f'{pasta}/{x["name"]}': (x.get('metadata') or {}).get('size') for x in L})
             if len(L) < 1000:
                 break
             off += 1000
-    novas = [p for p in paths if p not in existe and (img_dir / p[4:]).is_file()]
+    novas = [p for p in paths if (img_dir / p[4:]).is_file() and (p not in existe or (existe[p] is not None and existe[p] != (img_dir / p[4:]).stat().st_size))]
     for i, p in enumerate(novas, 1):
         f = img_dir / p[4:]
         tipo = 'image/png' if f.suffix.lower() == '.png' else 'image/jpeg'
         pedido('POST', f'{sb}/storage/v1/object/arvore/{urllib.parse.quote(p)}', k, f.read_bytes(), tipo, {'x-upsert': 'true'})
         print(f'  imagem {i}/{len(novas)}: {p}')
-    print(f'imagens: {len(novas)} novas, {len(paths) - len(novas)} já lá estavam')
+    print(f'imagens: {len(novas)} novas ou alteradas (tamanho), {len(paths) - len(novas)} já lá estavam')
 
 def hidrata_trans(d, site):
     """Transcrições separadas (Árvore 29/11): data.json tem ig[].tid e site/trans.json = {tid: texto}. Repõe ig[].trans para a webapp não mudar."""
