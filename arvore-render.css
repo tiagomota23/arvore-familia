@@ -440,3 +440,8 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tseg button[aria-pressed="true"]{background:var(--tab-on-bg);color:var(--accent);font-weight:700}
 .tseg button:hover:not([aria-pressed="true"]){color:var(--ink)}
 .tseg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* «repor âncora original» e aviso curto (Tiago 18/12) */
+.trepor{margin:0 0 6px;font-size:.85rem}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);z-index:1300;max-width:calc(100vw - 32px);padding:8px 16px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font-size:.85rem;font-weight:600;box-shadow:var(--sh-pop);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (min-width:821px){.toast{bottom:24px}}
