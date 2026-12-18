@@ -79,6 +79,9 @@
   async function sair(msg) {
     // ===== OFFLINE (PWA parte 2): sem rede, o signOut do supabase-js devolve erro e deixa a sessão guardada → apaga-a à mão;
     // «Sair» apaga a camada guardada, as fichas, o acesso (ME) e a cache de imagens (a âncora por email fica, como antes)
+    // avisos: o telemóvel deixa de os receber ao «Sair» (trazem o email de quem pede acesso); apaga a linha enquanto a sessão vale (18/12)
+    try { const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); const s = reg && reg.pushManager && await reg.pushManager.getSubscription();
+      if (s) { const ep = s.endpoint; await s.unsubscribe().catch(() => {}); if (sb) await sb.from('push_subscricoes').delete().eq('endpoint', ep).then(() => {}, () => {}); } } catch (e) {}
     let saiu = false;
     try { if (sb) { const { error } = await sb.auth.signOut(); saiu = !error; } } catch (e) {}
     if (sb && !saiu) apagaSessaoLocal();
