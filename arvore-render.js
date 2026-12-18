@@ -193,11 +193,15 @@ function plk(id,extra,lig){const p=BY[id];if(!p)return '';
   const lg=lig?`<span class="lig${lig.ok?'':' nob'}" title="${esc((lig.ok?'Ligação confirmada por assento — ':'Ligação em nobiliário publicado — ')+(lig.ok||lig.nob))}">✓</span>`:'';
   return `<button class="pl${p.del?' del':''}${lk}${anc}" data-id="${esc(id)}"${tt?` title="${esc(tt)}"`:''}><span title="${esc(p.n)}">${esc(nomeCurto(p))}${p.nc?' <span class="pill s-info">nome por confirmar</span>':''}</span><small>${esc(p.pr)}${extra?' · '+extra:''}</small>${lg}</button>`}
 function bindPl(root){root.querySelectorAll('.pl').forEach(b=>b.onclick=()=>go(b.dataset.id))}
+const estimado=f=>{const L=f.fx||[];if(!/^\s*(c\.|ca\.|antes|depois|entre)/i.test(f.data||'')||!L.length||L.some(x=>!naoFonte(x)))return '';const d=L.find(x=>/^\s*dedução/i.test(x.titulo||''));if(!d)return '';
+  let t=String(d.titulo).replace(/^\s*dedução( a partir das datas da família)?\s*[:\-–]?\s*/i,'').replace(/\(([^)]*(_m\d+|\bm\d{3,4}\b|\bD\d{4}\b|lote|por_gravar)[^)]*)\)/gi,'').replace(/\bD\d{4,5}\b|\blote\s*\w+|por_gravar\S*|coer[eê]ncia( da árvore)?|Arquiteto|Decidor|Operador/gi,'').replace(/\s{2,}/g,' ').replace(/\s+([;,.])/g,'$1').trim().replace(/[;:,\s]+$/,'');
+  return /[A-Za-zÀ-ú]{3,}/.test(t)&&t.length>=8?t:''};
 function fbox(f,sub){
   const k=[];
   const txt=f.valor||(/aprovado pelo Tiago|^Correção proposta/.test(f.desc||'')?'':f.desc);   /* sem valor, a descrição é o texto do facto (Tiago 13/12) */
   if(txt)k.push(`<div>${comLigas(textoFacto(f,txt))}</div>`);
   k.push(`<div class="when">${esc(f.data||'sem data')}${f.local?' · '+esc(f.local):''}${f.morada?' · '+esc(f.morada):''}</div>`);
+  {const e=estimado(f);if(e)k.push(`<div class="estim muted"><i>estimado: ${esc(e)}</i></div>`)}   /* dedução real: não é fonte; explica o «c.»/«antes de» (Arquiteto 18/12, §32) */
   for(const [a,b] of [['padrinhos','Padrinhos'],['celebrante','Celebrante'],['testemunhas','Testemunhas'],['causa','Causa']]) if(f[a])k.push(`<div class="kv"><b>${b}:</b> ${esc(f[a])}</div>`);
   if(f.cotas)k.push(`<div class="kv"><b>Cota:</b> <span class="mono">${esc(f.cotas.join(', '))}</span>${f.imagens_assento?` <span class="mono">img. ${esc(f.imagens_assento.join(', '))}</span>`:''}</div>`);
   /* havendo fonte oficial, as fontes locais das pastas Mota/Albuquerque não se mostram; fica só a imagem do próprio assento (Tiago 18/12) */

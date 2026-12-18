@@ -479,3 +479,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .asimg .frame.aparada>.tw{border-radius:var(--r-s)}
 .webcap.reduzida .frame{max-height:240px}
 .fxl .webcap.recorte .frame,.webcap.recorte .frame{max-height:none}.webcap.recorte .frame.aparada{overflow:visible}
+.estim{font-size:.85rem;margin:2px 0}
