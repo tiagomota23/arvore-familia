@@ -1059,8 +1059,6 @@ function show(p){
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
   {/* «Notável» não é um facto em si: o distintivo no cabeçalho já o mostra e o que o sustenta (condecoração, cargo) é facto próprio (Tiago 18/12) */
   const FF=[...p.f,...famFacts].filter(f=>!/^not[áa]vel$/i.test(f.tipo||''));H.push(sec('factos',`Factos (${FF.length})`,fgroups(FF)));}
-  if(INT&&p.sl)H.push(`<div class="kv"><span class="pill s-local">só fonte local</span> ${p.sl} facto${p.sl>1?'s':''} desta pessoa só ${p.sl>1?'têm':'tem'} como fonte um documento das pastas Mota/Albuquerque.</div>`);
-  if(INT&&p.dc.length)H.push(`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`);
   if(window.APP&&APP.podeContribuir&&APP.podeContribuir(p.id))H.push(sec('contrib','Contribuir',`<div class="contrib" data-pid="${esc(p.id)}"></div>`));   /* contribuições dos utilizadores (Tiago 13/12) */
   if(p.q.length)H.push(sec('questoes',`Questões dos assentos (${p.q.length})`,`<div class="items">${p.q.map(q=>`<div class="item">${pill(q.s)}<div>${esc(q.t)}${q.nt?` <em class="muted">— ${esc(q.nt)}</em>`:''} <span class="mono muted">${escOrig(q.o)}</span></div></div>`).join('')}</div>`));
   if(INT&&p.ex.length)H.push(sec('extracoes',`Extrações de correspondências (${p.ex.length})`,`<div class="items">${p.ex.map(e=>`<div class="item">${pill(e.s)}<div>j${e.j}, lote ${e.l}: ${esc(e.n)}${e.d?`<details><summary>Dados da correspondência</summary><div class="box">${esc(e.d)}</div></details>`:''} <span class="mono muted">${esc(e.o)}</span></div></div>`).join('')}</div>`,true));
@@ -1068,13 +1066,18 @@ function show(p){
   // dupla confirmação (Arquiteto 26/11): assentos que confirmam esta pessoa (campo cf do build, de confirmacoes.jsonl)
   if(p.cf&&p.cf.length){const nA=new Set(p.cf.map(c=>c.f)).size,lig=t=>esc(t).replace(/\b1\d{6}\b/g,i=>BY[+i]?esc(BY[+i].n):i);
     H.push(sec('confirmacoes',`Confirmado por ${nA} assento${nA>1?'s':''}`,`<div class="items">${p.cf.map(c=>`<div class="item"><span class="pill s-${c.g==='confirma'?'no_mh':'por_validar'}">${c.g==='confirma'?'confirma':'confirma em parte'}</span><div>${c.p?`<b>${esc(c.p)}</b> em `:''}${esc(c.a)}${c.b?` <span class="muted">· ${lig(c.b)}</span>`:''} <button class="linkbtn" data-goigf="${esc(c.f)}">ver imagem</button></div></div>`).join('')}</div>`))}
-  if(DOCS&&DOCS.L.length)H.push(sec('documentos',`Documentos (${DOCS.L.length})`,`<div class="muted">As zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`));
-  {const W=p.wc||[];if(W.length)H.push(sec('capturas',`Capturas dos sites (${W.length})`,`<div class="gal">${W.map(c=>{
+  if(INT&&p.cri.length)H.push(sec('corresp',`Correspondências por aplicar no site (${p.cri.length})`,`<div class="muted">${p.cri.map(x=>`${x.a==='confirm'?'confirmar':'rejeitar'} j${x.j} (lote ${x.l})`).join(' · ')}</div>`,true));
+  /* «Fontes» (Tiago 18/12): documentos, capturas e outras fontes debaixo de um só separador */
+  const H0=H.length;if(DOCS)docTitulos(p,DOCS.L);
+  /* documentos e capturas dos sites numa só secção (Tiago 18/12) */
+  {const W=p.wc||[],nD=DOCS?DOCS.L.length:0;if(nD||W.length)H.push(sec('documentos',`Documentos (${nD+W.length})`,`${nD?`<div class="muted">As zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`:''}${W.length?`<div class="gal">${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
-      <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`}).join('')}</div>`))}
-  if(INT&&p.cri.length)H.push(sec('corresp',`Correspondências por aplicar no site (${p.cri.length})`,`<div class="muted">${p.cri.map(x=>`${x.a==='confirm'?'confirmar':'rejeitar'} j${x.j} (lote ${x.l})`).join(' · ')}</div>`,true));
-  {const h=outrasFontes(p);if(h)H.push(h)}   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
+      <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`}).join('')}</div>`:''}`))}
+  {const h=outrasFontes(p);if(h)H.push(h)}
+  if(H.length>H0){const sub=H.splice(H0);H.push(sec('fontes','Fontes',`<div class="subsecs">${sub.join('')}</div>`))}
+  /* decisões no fim, recolhidas, só na vista do Tiago (Tiago 18/12) */
+  if(INT&&p.dc&&p.dc.length)H.push(sec('decisoesP',`Decisões (${p.dc.length})`,`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`,true));   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
   $('#main').innerHTML=H.join('');
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
@@ -1090,7 +1093,7 @@ function show(p){
 
 /* «Outras fontes» (Tiago 13/12): fontes do perfil, fontes locais e ligações; §31 e sem repetir o que os factos já mostram */
 const semDec=s=>String(s||'').replace(/\s*\(decisão D\d[^()]*(?:\([^()]*\))*[^()]*\)\s*$/,'').replace(/\s*\((?:imagens? em assentos\/|imagem em )[^()]*\)/gi,'').trim();
-const foraS31=s=>/^\s*(GEDCOM\b|biografias?\b|dedução|correção\b|nome próprio \(|leitura do perfil)|staging|auditoria|pelo Operador|do Operador|busca às cegas|sessão local_|pedido do Tiago|artifact|arvore\/|work\/|\.(py|jsonl)\b|tagphoto|Web Site — Tiago Mota\b|mota-family-tree|árvore (MH |MyHeritage )?do Tiago/i.test(s);
+const foraS31=s=>/^\s*(GEDCOM\b|biografias?\b|dedução|correção\b|nome próprio \(|leitura do perfil)|staging|auditoria|pelo Operador|do Operador|busca às cegas|sessão local_|pedido do Tiago|artifact|arvore\/|work\/|\.(py|jsonl)\b|tagphoto|Web Site — Tiago Mota\b|mota-family-tree|árvore (MH |MyHeritage )?do Tiago|^\s*Decisão do Tiago\b/i.test(s);
 /* a mesma cota + imagem já citada num facto conta como repetida */
 const cotasDe=t=>String(t||'').match(/PT\/[A-Z]+(?:\/[A-Z0-9-]+)+|\b[A-Z]{3,}\d{2}\/\d{3}\/\d{4,5}\b|\bm\d{4}\b|ALB-IMG-\d+/g)||[];
 function outrasFontes(p){
@@ -1098,7 +1101,8 @@ function outrasFontes(p){
   const blob=facts.map(f=>[f.valor,f.desc,...(f.fx||[]).filter(x=>!naoFonte(x)).map(x=>[x.titulo,x.ref,x.link,x.copia].join(' '))].join(' ')).join(' ');
   const chave=u=>u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''),J=new Set(urls(blob).map(chave)),nb=nrm(blob).replace(/[^a-z0-9]+/g,'');
   const ja=t=>{const u=urls(t);if(u.length)return u.every(x=>J.has(chave(x)));const c=cotasDe(t);if(c.length&&c.every(k=>blob.includes(k)))return true;const n=nrm(t).replace(/[^a-z0-9]+/g,'');return n.length>11&&nb.includes(n)};
-  const src=[...new Set((p.src||[]).filter(x=>!foraS31(x)).map(semDec))].filter(x=>x&&!ja(x));
+  const usadas=DOCS&&DOCS.L&&DOCS.L.usadas||new Set();
+  const src=[...new Set((p.src||[]).filter(x=>!foraS31(x)).map(semDec))].filter(x=>x&&!ja(x)&&!usadas.has(x));
   const loc=[],visto=new Set();for(const r of p.flp||[]){const k=[r.c,r.ca,r.d,r.t,r.pg].join('|');if(!visto.has(k)&&!foraS31(r.t||'')){visto.add(k);loc.push(r)}}
   const lk=(p.lk||[]).filter(l=>!ja(l.u)&&!src.some(x=>x.includes(l.u)));
   const n=src.length+loc.length+lk.length;if(!n)return '';
@@ -1246,11 +1250,17 @@ function docPagFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,to
   const ex=d.z.flatMap(z=>z.ex),tr=e&&e.trans?`<details class="dtr"${ex.length?'':' open'}><summary>Transcrição</summary><div class="trans">${fxMarca(e.trans,ex,bt,btF)}</div></details>`:'';
   const multi=d.g.pags.length>1;
   return `<div class="docpag" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${multi?`<div class="muted">Página ${d.g.pags.indexOf(d)+1}${/_m\d+\.\w+$/.test(d.img)?' <span class="mono">('+esc(d.img.replace(/^.*_(m\d+)\.\w+$/,'$1'))+')</span>':''}</div>`:''}${im}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</div>`}
+/* fontes do perfil que descrevem um documento já mostrado: dão-lhe o título completo e saem de «Outras fontes» (Tiago 18/12) */
+function docTitulos(p,L){const usadas=new Set(),src=[...new Set((p.src||[]).map(semDec))];
+  for(const g of L){const txt=g.pags.map(d=>[d.cap,d.e&&d.e.ref,d.e&&d.e.titulo].join(' ')).join(' ');
+    const rx=[];for(const m of txt.matchAll(/\b[A-Z]{2,4}\/[A-Z]{3,5}\/0*(\d+)\/(\d{4})\b/g))rx.push(new RegExp('n\\.?\\s*º\\s*'+m[1]+'\\s*\\/\\s*'+m[2]+'\\b'));
+    const ms=src.filter(s=>rx.some(r=>r.test(s)));g.ft=ms.length?ms.reduce((a,b)=>b.length<a.length?b:a):null;ms.forEach(s=>usadas.add(s))}
+  L.usadas=usadas}
 function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a,b)=>a.n-b.n);
   const fic=s=>/\.(jpe?g|png|webp|gif|pdf)$/i.test(String(s||'').trim());
   const cps=String(d0.cap||'').split(' · '),ref=(cps[1]||'').replace(/,?\s*img\.?\s*p?\d+\s*$/i,'').trim();
-  let tit=e&&e.titulo&&!fic(e.titulo)?e.titulo:cps[0]&&!fic(cps[0])?cps[0]:ref||d0.img;
-  if(g.pags.length>1)tit=tit.replace(/,?\s*(img\.?|p\.?|página)\s*\d+\s*$/i,'');
+  let tit=g.ft?g.ft:e&&e.titulo&&!fic(e.titulo)?e.titulo:cps[0]&&!fic(cps[0])?cps[0]:ref||d0.img;
+  if(g.pags.length>1&&!g.ft)tit=tit.replace(/,?\s*(img\.?|p\.?|página)\s*\d+\s*$/i,'');
   const fich=g.pags.map(d=>d.img).join(' · ');
   const what=[...new Set(g.pags.map(d=>d.e&&d.e.what).filter(w=>w&&!/^fonte\s*\(origem\)$/i.test(w)))];
   const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';

@@ -401,3 +401,6 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .asimg.doc>figcaption{margin-bottom:6px}
 .docpag{margin:0 0 10px}
 .docpag>.muted{font-size:.85em;margin:4px 0 2px}
+
+/* «Fontes» com subsecções (Tiago 18/12) */
+.subsecs{padding-left:12px;border-left:2px solid var(--line)}
