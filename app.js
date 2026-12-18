@@ -627,6 +627,51 @@
   const cacheFichas = { get: () => cache.get('fichas'), set: v => cache.set('fichas', v) };
   window.APP = { media, url, gestao, podeContribuir, contribFicha, cacheFichas };
 
+  // ---------- PWA, instalação (18/12): atalhos do manifest e aviso «Adicionar ao ecrã principal» no Safari do iPhone/iPad.
+  // Bloco autónomo: não mexe no resto da app.
+  (() => {
+    // Atalhos (manifest.json «shortcuts»): #eu → ficha da Pessoa associada; #pesquisar → painel de pesquisa com o cursor na caixa.
+    // #gestao já existe (a árvore manda quem não é gestor para #arvore). Sem pessoa associada, #eu abre a árvore.
+    const hkey = id => String(id).replace(/[^A-Za-z0-9-]/g, '-');   // = hk() de arvore-render.js
+    let CTX_ATALHO = null;
+    const resolver = () => {
+      const h = location.hash;
+      if (h === '#eu') { history.replaceState(null, '', location.pathname + location.search + (CTX_ATALHO && CTX_ATALHO.pessoa ? '#p' + hkey(CTX_ATALHO.pessoa) : '#arvore')); return 'eu'; }
+      if (h === '#pesquisar') { history.replaceState(null, '', location.pathname + location.search + '#arvore'); return 'pesquisar'; }
+      return null;
+    };
+    const pesquisar = () => {
+      const w = $('#wrap'), b = $('#sidetg'), q = $('#q');
+      if (w && b && w.classList.contains('noside')) b.click();
+      if (q) { q.scrollIntoView({ block: 'center' }); q.focus(); }
+    };
+    if (window.ARV && typeof ARV.start === 'function') {
+      const start0 = ARV.start;
+      ARV.start = function (d, ctx) { CTX_ATALHO = ctx || {}; const a = resolver(); const r = start0.apply(this, arguments); if (a === 'pesquisar') pesquisar(); return r; };
+    }
+    // com a app já aberta (o atalho só muda o #): este ouvinte corre antes do route() da árvore (registado depois), que já lê o destino
+    window.addEventListener('hashchange', () => { if (CTX_ATALHO && resolver() === 'pesquisar') setTimeout(pesquisar, 0); });
+
+    // Aviso de instalação: só no Safari do iOS/iPadOS, fora do modo app; fechar (×) fica guardado neste dispositivo.
+    // Em localhost, ?demo&a2hs mostra-o em qualquer browser (para testar).
+    const KEY = 'arvore.a2hs.fechado';
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // iPadOS pede o site de computador
+    const safari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|DuckDuckGo|GSA\/|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter/.test(ua);
+    const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    let fechado = false; try { fechado = localStorage.getItem(KEY) === '1'; } catch (e) {}
+    const forcar = DEMO && Q.has('a2hs');
+    if (!forcar && (!ios || !safari || standalone || fechado)) return;
+    const el = document.createElement('div');
+    el.id = 'a2hs'; el.setAttribute('role', 'note');
+    el.innerHTML = `<img src="icons/icon-180.png?v=2" alt="" width="36" height="36">
+      <p><b>Instalar no ecrã principal</b> Toque em Partilhar <svg viewBox="0 0 24 24" aria-label="Partilhar" role="img"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      (ou primeiro em «···») e escolha «Adicionar ao ecrã principal».</p>
+      <button type="button" class="a2x" aria-label="Fechar o aviso" title="Fechar">×</button>`;
+    el.querySelector('.a2x').onclick = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} el.remove(); document.body.classList.remove('com-a2hs'); };
+    document.body.appendChild(el); document.body.classList.add('com-a2hs');
+  })();
+
   // ---------- avisar o gestor por email (função notify, pedido pendente)
   async function notificar() {
     if (DEMO || !sb) return;

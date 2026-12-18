@@ -68,3 +68,20 @@ details.gk > summary h3{display:inline}
 details.gk.fam{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--panel)}
 details.gk.usr{border-top:1px solid var(--line);padding:6px 0}
 details.gk.usr > .body{margin-top:4px}
+
+/* PWA, instalação (18/12): zonas seguras do iPhone (entalhe, Dynamic Island, barra inicial) com viewport-fit=cover.
+   arvore-render.css já trata a esquerda/direita do body e o topo do painel lateral; aqui o resto, só por cima (sem mexer no módulo comum). */
+body{padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+.gate{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.pmodal{padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+#lb .lbbar{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));max-width:calc(100% - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}
+#lb .lbcap{padding:6px calc(12px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+/* aviso «Adicionar ao ecrã principal» (só Safari do iOS, fora do modo app) */
+#a2hs{position:fixed;z-index:900;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));margin:0 auto;max-width:520px;display:flex;align-items:center;gap:10px;padding:10px 8px 10px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:.85rem;line-height:1.35}
+#a2hs img{flex:none;width:36px;height:36px;border-radius:8px}
+#a2hs p{margin:0;flex:1 1 auto}
+#a2hs b{display:block;color:var(--accent)}
+#a2hs svg{width:1.15em;height:1.15em;vertical-align:-.2em;color:var(--accent)}
+#a2hs .a2x{flex:none;align-self:flex-start;width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:1.3rem;line-height:1;cursor:pointer}
+#a2hs .a2x:hover,#a2hs .a2x:focus-visible{background:var(--accent-soft);color:var(--ink)}
+body.com-a2hs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
