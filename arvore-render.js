@@ -1068,17 +1068,16 @@ function show(p){
     H.push(sec('confirmacoes',`Confirmado por ${nA} assento${nA>1?'s':''}`,`<div class="items">${p.cf.map(c=>`<div class="item"><span class="pill s-${c.g==='confirma'?'no_mh':'por_validar'}">${c.g==='confirma'?'confirma':'confirma em parte'}</span><div>${c.p?`<b>${esc(c.p)}</b> em `:''}${esc(c.a)}${c.b?` <span class="muted">· ${lig(c.b)}</span>`:''} <button class="linkbtn" data-goigf="${esc(c.f)}">ver imagem</button></div></div>`).join('')}</div>`))}
   if(INT&&p.cri.length)H.push(sec('corresp',`Correspondências por aplicar no site (${p.cri.length})`,`<div class="muted">${p.cri.map(x=>`${x.a==='confirm'?'confirmar':'rejeitar'} j${x.j} (lote ${x.l})`).join(' · ')}</div>`,true));
   /* «Fontes» (Tiago 18/12): documentos, capturas e outras fontes debaixo de um só separador */
-  const H0=H.length;if(DOCS)docTitulos(p,DOCS.L);
+  if(DOCS)docTitulos(p,DOCS.L);
   /* documentos e capturas dos sites numa só secção (Tiago 18/12) */
   {const W=p.wc||[],nD=DOCS?DOCS.L.length:0;if(nD||W.length)H.push(sec('documentos',`Documentos (${nD+W.length})`,`${nD?`<div class="muted">As zonas numeradas são as que sustentam os factos acima.</div><div class="gal">${DOCS.L.map(d=>docFig(p,d)).join('')}</div>`:''}${W.length?`<div class="gal">${W.map(c=>{
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return `<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption><div><strong>${esc(c.titulo||'')}</strong>${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}</div><div class="mono muted"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.u)}</a></div><div class="muted">Captura de ${esc(c.data)}${c.achado?` · marcado onde aparece «${esc(c.achado)}»`:' · nome não encontrado na página (sem marca)'}</div>${capCopia(c)}</figcaption></figure>`}).join('')}</div>`:''}`))}
   {const h=outrasFontes(p);if(h)H.push(h)}
-  if(H.length>H0){const sub=H.splice(H0);H.push(sec('fontes','Fontes',`<div class="subsecs">${sub.join('')}</div>`))}
   /* decisões no fim, recolhidas, só na vista do Tiago (Tiago 18/12) */
   if(INT&&p.dc&&p.dc.length)H.push(sec('decisoesP',`Decisões (${p.dc.length})`,`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`,true));   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
-  $('#main').innerHTML=H.join('');
+  $('#main').innerHTML=montaFicha(H);
   $('#main').querySelectorAll('[data-goimg]').forEach(b=>b.onclick=()=>{const f=[...$('#main').querySelectorAll('[data-imgdec]')].find(x=>x.dataset.imgdec.split(' ').includes(b.dataset.goimg));if(!f)return;const s=f.closest('details');if(s)s.open=true;f.scrollIntoView({behavior:'smooth',block:'center'});f.classList.add('flash');setTimeout(()=>f.classList.remove('flash'),1600)});
   $('#main').querySelectorAll('.webcap .frame').forEach(f=>{const i=f.querySelector('img'),go=()=>{let b=null;try{b=JSON.parse(f.dataset.box||'null')}catch(e){}if(b&&i.offsetHeight)f.scrollTop=Math.max(0,b[1]*i.offsetHeight-80)};i.complete&&i.naturalWidth?go():i.addEventListener('load',go)});   // miniatura deslocada até à marca
   $('#main').querySelectorAll('[data-godoc]').forEach(b=>b.onclick=()=>{const f=document.getElementById('doc-'+b.dataset.godoc);if(!f)return;const s=f.closest('details');if(s)s.open=true;
@@ -1250,11 +1249,42 @@ function docPagFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,to
   const ex=d.z.flatMap(z=>z.ex),tr=e&&e.trans?`<details class="dtr"${ex.length?'':' open'}><summary>Transcrição</summary><div class="trans">${fxMarca(e.trans,ex,bt,btF)}</div></details>`:'';
   const multi=d.g.pags.length>1;
   return `<div class="docpag" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${multi?`<div class="muted">Página ${d.g.pags.indexOf(d)+1}${/_m\d+\.\w+$/.test(d.img)?' <span class="mono">('+esc(d.img.replace(/^.*_(m\d+)\.\w+$/,'$1'))+')</span>':''}</div>`:''}${im}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</div>`}
+/* ===== Modelo da ficha (Tiago 18/12: «uma arquitetura de fichas que aplique este template para todos») =====
+   Todas as fichas saem deste modelo: a ordem das secções, o que fica junto debaixo de um título e o que só o Tiago vê.
+   Cada secção é gerada no show() com sec(<k>,…); o montaFicha arruma-as por esta ordem. Secção nova = uma linha aqui. */
+const FICHA_MODELO=[
+  {k:'cabecalho'},                                   // nome, datas, foto, âmbito
+  {k:'linha'},{k:'familia'},                          // linha de parentesco; pais, cônjuges, filhos, irmãos (+ prova da filiação)
+  {k:'factos'},                                      // factos por ordem cronológica, cada um com o recorte que o sustenta
+  {k:'contrib'},{k:'questoes'},{k:'notas'},{k:'confirmacoes'},
+  {k:'extracoes',so:'tiago'},{k:'corresp',so:'tiago'},
+  {k:'fontes',titulo:'Fontes',filhos:['documentos','outras']},   // documentos (assentos, certidões, capturas dos sites) e as outras fontes que não repetem um documento
+  {k:'decisoesP',so:'tiago'}];                       // decisões da pessoa, recolhidas, só na vista do Tiago
+function montaFicha(H){const M=new Map(),extra=[];
+  H.forEach((h,i)=>{const m=/^<details class="sec" data-k="([^"]+)"/.exec(h);const k=m?m[1]:i===0?'cabecalho':null;if(k&&!M.has(k))M.set(k,h);else extra.push(h)});
+  const ve=s=>!s.so||(s.so==='tiago'&&INT),out=[];
+  for(const s of FICHA_MODELO){if(!ve(s))continue;
+    if(s.filhos){const sub=s.filhos.map(k=>M.get(k)).filter(Boolean);s.filhos.forEach(k=>M.delete(k));if(sub.length)out.push(sec(s.k,s.titulo,`<div class="subsecs">${sub.join('')}</div>`));continue}
+    if(M.has(s.k)){out.push(M.get(s.k));M.delete(s.k)}}
+  return out.concat([...M.values()],extra).join('')}   /* o que não estiver no modelo vai para o fim (nunca se perde) */
+/* registo de documentos (documentos.json → p.dr = {t:{imagem:título completo}, abs:[fontes do perfil que são esse documento]}) */
+let IMGT=null,IMGT_D=null;   /* imagem → título, de todas as fichas: o documento tem o mesmo título em todas as pessoas que o citam */
+const imgTit=()=>{if(IMGT&&IMGT_D===D)return IMGT;IMGT={};IMGT_D=D;for(const q of (D&&D.pessoas)||[]){const t=q.dr&&q.dr.t;if(t)for(const k in t)if(!IMGT[k])IMGT[k]=t[k]}return IMGT};
+/* último recurso: título lido da cota no nome da imagem (nunca o nome do ficheiro): «ADLSB, livro PGVA18/001/B1, img. m0201» */
+const LIVRO={'001':'batismos','002':'casamentos','003':'óbitos','004':'registos mistos'};
+const cotaTit=img=>{let m=/^PT-([A-Z]+)-PRQ-([A-Z]+\d+)-(\d{3})-([A-Z0-9]+)_(m\d{4})/.exec(img||'');
+  if(m)return `${m[1]}, livro de ${LIVRO[m[3]]||'registos'} ${m[2]}/${m[3]}/${m[4]}, img. ${m[5]}`;
+  m=/^PT-([A-Z]+)-(.+?)_(m\d{4})\.\w+$/.exec(img||'');if(m)return `${m[1]}, ${m[2].replace(/-(?=\d)/g,'/')}, img. ${m[3]}`;return null};
+const drTit=(p,g)=>{const t=(p&&p.dr&&p.dr.t)||{},G=imgTit();for(const d of g.pags){if(t[d.img])return t[d.img]}for(const d of g.pags){if(G[d.img])return G[d.img]}
+  const fic=s=>!s||/\.(jpe?g|png|webp|gif|pdf)\b/i.test(s)||!/\s/.test(String(s).trim());const e=g.pags[0].e;
+  if(e&&e.titulo&&!fic(e.titulo))return null;const c=g.pags.map(d=>cotaTit(d.img)).filter(Boolean);
+  return c.length?(c.length>1?c[0].replace(/img\. (m\d{4})$/,(x,a)=>'img. '+a+'–'+g.pags[g.pags.length-1].img.match(/m\d{4}/)[0]):c[0]):null};
 /* fontes do perfil que descrevem um documento já mostrado: dão-lhe o título completo e saem de «Outras fontes» (Tiago 18/12) */
 function docTitulos(p,L){const usadas=new Set(),src=[...new Set((p.src||[]).map(semDec))];
   for(const g of L){const txt=g.pags.map(d=>[d.cap,d.e&&d.e.ref,d.e&&d.e.titulo].join(' ')).join(' ');
     const rx=[];for(const m of txt.matchAll(/\b[A-Z]{2,4}\/[A-Z]{3,5}\/0*(\d+)\/(\d{4})\b/g))rx.push(new RegExp('n\\.?\\s*º\\s*'+m[1]+'\\s*\\/\\s*'+m[2]+'\\b'));
-    const ms=src.filter(s=>rx.some(r=>r.test(s)));g.ft=ms.length?ms.reduce((a,b)=>b.length<a.length?b:a):null;ms.forEach(s=>usadas.add(s))}
+    const ms=src.filter(s=>rx.some(r=>r.test(s)));g.ft=drTit(p,g)||(ms.length?ms.reduce((a,b)=>b.length<a.length?b:a):null);ms.forEach(s=>usadas.add(s))}
+  for(const s of (p.dr&&p.dr.abs)||[])usadas.add(semDec(s));
   L.usadas=usadas}
 function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a,b)=>a.n-b.n);
   const fic=s=>/\.(jpe?g|png|webp|gif|pdf)$/i.test(String(s||'').trim());
@@ -1266,7 +1296,7 @@ function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a
   const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
   const est=INT?g.pags.map(d=>d.e&&d.e.estado_mh).filter(Boolean):[];
   return `<figure class="asimg doc" id="doc-${g.n}">
-    <figcaption><div><strong>Documento ${g.n}</strong> — ${esc(tit)}${what.length===1&&what[0]!==tit?' <span class="muted">('+esc(what[0])+')</span>':''}${est.length?' '+(est.every(s=>s==='no_mh')?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(fich)}</div>${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>
+    <figcaption><div><strong>Documento ${g.n}</strong> — ${esc(tit)}${!g.ft&&what.length===1&&what[0]!==tit?' <span class="muted">('+esc(what[0])+')</span>':''}${est.length?' '+(est.every(s=>s==='no_mh')?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(fich)}</div>${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>
     ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}${capCopia(c)}</figcaption></figure>`;

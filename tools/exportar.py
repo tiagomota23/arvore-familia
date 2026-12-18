@@ -65,7 +65,7 @@ def familia(d):
     for p in d['pessoas']:
         if p['id'] not in vivos:
             continue
-        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'wc', 'ok_assento', 'ok_ref', 'ok_pais', 'prova_pais', 'nob_ref', 'nob_pais')}
+        q = {k: p.get(k) for k in ('id', 'n', 's', 'nb', 'nm', 'gv', 'sn', 'np', 'npg', 'ns', 'pr', 'pt', 'g', 'ga', 'an', 'c', 'r', 'src', 'lk', 'flp', 'mh_id', 'wc', 'dr', 'ok_assento', 'ok_ref', 'ok_pais', 'prova_pais', 'nob_ref', 'nob_pais')}
         q['cf'] = [{k: c.get(k) for k in ('f', 'p', 'a', 'b', 'g')} for c in p.get('cf') or []]   # «Confirmado por N assentos» (Arquiteto 26/11)
         q.update(e='', o='', cnt={}, cr={}, cri=[], q=[], ex=[], h=[], ni=[], fi=[], gd=[], ge='', im=[], del_=None, sl=0, nc=p.get('nc', False), cd=False, pc=False)
         q['del'] = q.pop('del_')
@@ -284,6 +284,15 @@ def main():
             if L:
                 p['wc'] = L; n_wc += len(L)
         print(f'web.json: {n_wc} capturas de sites')
+    # registo de documentos (documentos.json: pessoa → {t: {imagem: título completo}, abs: [fontes do perfil que são esse documento]}), Tiago 18/12
+    dr = site / 'documentos.json'
+    if dr.exists():
+        DR = json.loads(dr.read_text()); n_dr = 0
+        for p in d['pessoas']:
+            r = DR.get(str(p['id']))
+            if r:
+                p['dr'] = r; n_dr += 1
+        print(f'documentos.json: {n_dr} pessoas')
     fam = familia(d)
     REL = relacoes(fam)   # antes da partição: lê os factos (f)
     paths = imagens(fam)   # antes da partição: as imagens referidas estão nas chaves da ficha
