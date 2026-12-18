@@ -396,3 +396,8 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin:not(.compact) .tb.ancj::before,.tin.compact .tb.cx.ancj::before{display:none}
 .tin.compact .tb.ancj:not(.cx){padding-right:18px!important}
 .tb>.tba.cj{border-style:solid!important}
+
+/* documento com várias páginas (Tiago 18/12) */
+.asimg.doc>figcaption{margin-bottom:6px}
+.docpag{margin:0 0 10px}
+.docpag>.muted{font-size:.85em;margin:4px 0 2px}

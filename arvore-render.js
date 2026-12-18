@@ -1215,8 +1215,16 @@ let FXP=null;
    Nos factos: só o recorte da zona que sustenta o facto (como o trecho da transcrição) + ligação «doc. N · zona k».
    Depois dos factos: secção «Documentos», cada imagem uma vez, com todas as zonas contornadas e numeradas. */
 let DOCS=null;
-function docsDe(p){const M=new Map(),L=[];
-  const doc=(img,e,cap)=>{let d=M.get(img);if(!d){d={n:L.length+1,img,e:e||null,cap:cap||'',z:[]};M.set(img,d);L.push(d)}else{if(e&&!d.e)d.e=e;if(cap&&!d.cap)d.cap=cap}return d};
+/* páginas do mesmo documento (…_p1.jpg, …_p2.jpg) juntam-se num só documento: título, as imagens das páginas, uma legenda; zonas numeradas seguidas (Tiago 18/12) */
+/* imagens de um livro digitalizado (…_m0029, …_m0030) só são o mesmo documento quando a descrição diz que são o mesmo registo
+   («n.º 30, início» / «n.º 30, continuação»); registos diferentes do mesmo livro ficam separados */
+const docReg=w=>{w=String(w||'').replace(/\s+—\s+.*$/,'').replace(/[,;]?\s*\b(in[íi]cio|continua[çc][ãa]o|continua|cont\.|fim)\b/gi,'').replace(/\(\s*[,;]?\s*\)/g,'').replace(/,\s*\)/g,')').replace(/\s+/g,' ').trim();return w.length>8?w.toLowerCase():''};
+const docChave=(img,e)=>{img=String(img);const m=/^(.*)_m\d{3,5}(\.\w+)$/.exec(img),k=m&&docReg(e&&e.what);if(k)return m[1]+'_m#'+m[2]+'|'+k;
+  return img.replace(/([_\-\s]p(?:ag)?\.?\s*)\d+(?=\.\w+$)/i,'$1#')};
+const docPag=img=>{const m=/(?:[_\-\s]p(?:ag)?\.?\s*|_m)(\d+)\.\w+$/i.exec(String(img));return m?+m[1]:0};
+function docsDe(p){const M=new Map(),L=[],GM=new Map();
+  const doc=(img,e,cap)=>{let d=M.get(img);if(!d){const k=docChave(img,e);let g=GM.get(k);if(!g){g={n:L.length+1,k,pags:[],zc:0};GM.set(k,g);L.push(g)}
+      d={g,img,pag:docPag(img),e:e||null,cap:cap||'',z:[]};M.set(img,d);g.pags.push(d);g.pags.sort((a,b)=>a.pag-b.pag)}else{if(e&&!d.e)d.e=e;if(cap&&!d.cap)d.cap=cap}return d};
   for(const f of [...(p.f||[]),...(p.fm||[]).flatMap(m=>m.f||[])])for(const x of f.fx||[]){if(naoFonte(x))continue;
     const e=x.ig!=null&&p.ig?p.ig[x.ig]:null,img=x.img||(e&&e.f);if(!img)continue;
     const d=doc(img,e,(x.titulo||'')+(x.ref&&x.ref!==x.titulo?' · '+x.ref:'')),bs=zonaBs(x,e);if(!bs.length)continue;
@@ -1224,21 +1232,31 @@ function docsDe(p){const M=new Map(),L=[];
   for(const e of p.ig||[]){const d=doc(e.f,e,'');if(!d.z.length&&okBox(e.box)){const z=docZona(d,[e.box],true);if(e.what)z.lab.push(e.what)}}
   return {M,L}}
 const zonaBs=(x,e)=>{const bs=okBoxes(x.boxes);if(bs.length)return bs;const b=x.box||(e&&e.box);return okBox(b)?[b]:[]};
-function docZona(d,bs,cria){const k=JSON.stringify(bs);let z=d.z.find(z=>z.k===k);if(!z&&cria){z={n:d.z.length+1,k,bs,lab:[],ex:[]};d.z.push(z)}return z||null}
-const docRef=(d,z)=>d?`<button type="button" class="linkbtn docref" data-godoc="${d.n}"${z?` data-goz="${z.n}"`:''} title="Ver o documento inteiro, na secção «Documentos»">doc. ${d.n}${z?' · zona '+z.n:''}</button>`:'';
+function docZona(d,bs,cria){const k=JSON.stringify(bs);let z=d.z.find(z=>z.k===k);if(!z&&cria){z={n:d.g?++d.g.zc:d.z.length+1,k,bs,lab:[],ex:[]};d.z.push(z)}return z||null}
+const docRef=(d,z)=>d?`<button type="button" class="linkbtn docref" data-godoc="${d.g.n}"${z?` data-goz="${z.n}"`:''} title="Ver o documento inteiro, na secção «Documentos»">doc. ${d.g.n}${z?' · zona '+z.n:''}</button>`:'';
 const markSt=b=>`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`;
-function docFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,todas=d.z.flatMap(z=>z.bs);
+function docPagFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,todas=d.z.flatMap(z=>z.bs);
   const bt0=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e&&e.what||''),e&&e.what||''),
         btF=t=>e&&e.neg?boldNeg(t,e.neg,e.nx):bt0(t),bt=t=>e&&e.dec&&!e.fact?boldPessoa(t,p,false,''):bt0(t);
   const dl=e?(e.dec||[]).map(x=>{const q=p.dc.find(y=>y.did===x);return q?`${esc(x)} «${esc(q.campo)}»`:esc(x)}).join(', '):'';
   const marks=d.z.map(z=>z.bs.map((b,i)=>`<div class="mark zm" data-z="${z.n}" style="${markSt(b)}">${i?'':`<span class="zn">${z.n}</span>`}</div>`).join('')).join('');
   const im=e&&e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`
     :`<a class="frame" data-mh="img/${esc(d.img)}" data-lb="${esc(d.img)}" data-box="${esc(JSON.stringify(todas.length?boxUniao(todas):null))}"${todas.length>1?` data-boxes="${esc(JSON.stringify(todas))}"`:''} data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(d.img)}" loading="lazy" alt="${esc(e&&e.what||cap)}">${marks}</a>`;
-  const leg=d.z.length?`<ol class="zl">${d.z.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
   const ex=d.z.flatMap(z=>z.ex),tr=e&&e.trans?`<details class="dtr"${ex.length?'':' open'}><summary>Transcrição</summary><div class="trans">${fxMarca(e.trans,ex,bt,btF)}</div></details>`:'';
-  return `<figure class="asimg doc" id="doc-${d.n}" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${im}
-    <figcaption><div><strong>Documento ${d.n}</strong>${e&&e.what?' — '+esc(e.what):''}${INT&&e&&e.estado_mh?' '+(e.estado_mh==='no_mh'?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(cap)}</div>${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}</figcaption>
-    ${leg}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</figure>`}
+  const multi=d.g.pags.length>1;
+  return `<div class="docpag" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${multi?`<div class="muted">Página ${d.g.pags.indexOf(d)+1}${/_m\d+\.\w+$/.test(d.img)?' <span class="mono">('+esc(d.img.replace(/^.*_(m\d+)\.\w+$/,'$1'))+')</span>':''}</div>`:''}${im}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</div>`}
+function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a,b)=>a.n-b.n);
+  const fic=s=>/\.(jpe?g|png|webp|gif|pdf)$/i.test(String(s||'').trim());
+  const cps=String(d0.cap||'').split(' · '),ref=(cps[1]||'').replace(/,?\s*img\.?\s*p?\d+\s*$/i,'').trim();
+  let tit=e&&e.titulo&&!fic(e.titulo)?e.titulo:cps[0]&&!fic(cps[0])?cps[0]:ref||d0.img;
+  if(g.pags.length>1)tit=tit.replace(/,?\s*(img\.?|p\.?|página)\s*\d+\s*$/i,'');
+  const fich=g.pags.map(d=>d.img).join(' · ');
+  const what=[...new Set(g.pags.map(d=>d.e&&d.e.what).filter(w=>w&&!/^fonte\s*\(origem\)$/i.test(w)))];
+  const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
+  const est=INT?g.pags.map(d=>d.e&&d.e.estado_mh).filter(Boolean):[];
+  return `<figure class="asimg doc" id="doc-${g.n}">
+    <figcaption><div><strong>Documento ${g.n}</strong> — ${esc(tit)}${what.length===1&&what[0]!==tit?' <span class="muted">('+esc(what[0])+')</span>':''}${est.length?' '+(est.every(s=>s==='no_mh')?'<span class="pill s-no_mh">marcação no MH</span>':'<span class="pill s-por_gravar">marcação por gravar</span>'):''}</div><div class="mono muted">${esc(fich)}</div>${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>
+    ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 const webFig=c=>`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(capCap(c))}${capCopia(c)}</figcaption></figure>`;
 /* §31 (Tiago 12/12): GEDCOM, biografia (staging) e a árvore MH do Tiago não são fontes; nem deduções ou auditorias internas */
@@ -1277,7 +1295,7 @@ const fxOficial=x=>{const t=fxTxt(x);if(/^\s*dedu[çc][ãa]o|\bGEDCOM\b|sem asse
   if(fxFamilia(x)&&!/^\s*Assento n\.º/i.test(x.titulo||''))return false;   /* o dossier/Histórico cita cotas, mas não é o registo */
   return /^(assento|documento oficial)$/.test(x.tipo)||/\bPT[-\/](AD[A-Z]{2,5}|TT)[-\/]PRQ\b|\bAD(BM|BGC)\s+TMC\d|\bCRC\b|registo civil|—\s*Assento:|imagem do assento|^\s*Assento n\.º|\b(batismo|casamento)s?(\s+\d{4},)?\s+n\.º\s*\d+\/\d{4}/i.test(t)};
 const fxFamilia=x=>{const t=[x.titulo,x.ref,x.link].join(' ');
-  return /dossier\s+(mestre\s+)?albuquerque/i.test(t)||/Rui\s+(Manuel\s+de\s+Almeida\s+)?Mota\b[^()]{0,40}(Hist[óo]rico|Lista)|Hist[óo]rico\s+d[eo]s?\s+ascendentes|Rui Mota_/i.test(t)
+  return /dossier\s+(mestre\s+)?albuquerque/i.test(t)||/Rui\s+(Manuel\s+de\s+Almeida\s+)?Mota\b[^()]{0,40}(Hist[óo]rico|Lista)|Hist[óo]rico\s+d[eo]s?\s+ascendentes|Rui Mota_/i.test(t)||(!/^\s*[áa]rvore\s/i.test(x.titulo||'')&&/\(Rui\s+Manuel\s+de\s+Almeida\s+Mota,\s*n\.º\s*\d+\)/i.test(x.titulo||''))
     ||/\bGEDCOM\b|Verifica[çc][ãa]o do Operador|[áa]rvore\s+(MH|MyHeritage)\b/i.test(t)};
 const fxOrdena=L=>L.some(fxOficial)?[...L.filter(fxOficial),...L.filter(x=>!fxOficial(x)&&!fxFamilia(x))]:L;
 function fxList(f){
