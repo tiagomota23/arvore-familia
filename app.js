@@ -841,6 +841,7 @@
     let pedidoAndroid = null;   // evento beforeinstallprompt (Chrome/Edge/Samsung no Android e no computador)
     const ICO_PART = `<svg class="ico" viewBox="0 0 24 24" aria-label="Partilhar" role="img"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     const ICO_MAIS = `<svg class="ico" viewBox="0 0 24 24" aria-label="Mais" role="img"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`;
+    const ICO_PAG = `<svg class="ico pag" viewBox="0 0 24 24" aria-label="ícone da página" role="img"><path d="M4 7h6M4 12h16M4 17h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="13" y="4" width="7" height="5" rx="1.5" fill="currentColor" stroke="none"/></svg>`;
     const ICO_ADD = `<svg class="ico" viewBox="0 0 24 24" aria-label="Adicionar" role="img"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
     function passos() {
       if (inapp) return `<ol class="a2p"><li>Esta página abriu dentro de outra aplicação, que não deixa instalar.</li>
@@ -849,10 +850,15 @@
       if (outro) return `<ol class="a2p"><li>Toque em Partilhar ${ICO_PART} na barra do endereço (em cima, à direita).</li>
         <li>Escolha «Adicionar ao ecrã principal» ${ICO_ADD} (deslize a lista para baixo se não a vir).</li>
         <li>Toque em «Adicionar». A árvore fica com ícone próprio, como uma app.</li></ol>`;
-      return `<ol class="a2p"><li>Toque em ${ICO_MAIS} ou em Partilhar ${ICO_PART} ${ipad ? 'em cima, ao lado do endereço' : 'em baixo, na barra do Safari'}.</li>
-        <li>Se aparecer «Partilhar» ${ICO_PART}, toque nele; depois escolha «Adicionar ao ecrã principal» ${ICO_ADD} (deslize a lista para baixo se não a vir).</li>
+      if (ipad) return `<ol class="a2p"><li>Toque em Partilhar ${ICO_PART}, em cima, ao lado do endereço (ou primeiro no ícone ${ICO_PAG} dentro do endereço).</li>
+        <li>Escolha «Adicionar ao ecrã principal» ${ICO_ADD} (deslize a lista para baixo se não a vir).</li>
+        <li>Toque em «Adicionar». A árvore fica com ícone próprio.</li></ol>`;
+      // iOS 26, barra «Compacta» (a de origem): [‹] [ícone da página · endereço · ↻] [separadores] — o Partilhar está no menu do ícone
+      // à esquerda do endereço (ou atrás de «•••», conforme a versão). Barras «Em baixo»/«Em cima» e iOS antigo: Partilhar na barra de baixo.
+      return `<ol class="a2p"><li>Na barra do Safari, em baixo, toque no ícone ${ICO_PAG} <b>à esquerda do endereço</b> (onde a seta aponta). Se vir ${ICO_MAIS}, pode tocar aí.</li>
+        <li>No menu, toque em «Partilhar» ${ICO_PART}; depois deslize a lista para baixo e escolha «Adicionar ao ecrã principal» ${ICO_ADD}.</li>
         <li>Toque em «Adicionar». A árvore fica com ícone próprio e abre sem as barras do Safari.</li></ol>
-        <p class="a2n">Não vê a opção? Abra este endereço no Safari (não dentro do WhatsApp ou do Gmail).</p>`;
+        <p class="a2n">Se a sua barra mostrar o botão Partilhar ${ICO_PART} diretamente, toque nele e siga do passo 2. Não vê nada disto? Abra este endereço no Safari (não dentro do WhatsApp ou do Gmail).</p>`;
     }
     function abrirFolha() {
       if (pedidoAndroid) { const e = pedidoAndroid; e.prompt(); e.userChoice.then(r => { if (r.outcome === 'accepted') { pedidoAndroid = null; fecharTudo(); } }).catch(() => {}); return; }

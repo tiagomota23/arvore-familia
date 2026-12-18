@@ -98,10 +98,11 @@ body.com-a2hs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 #a2folha .a2n{margin:4px 0 0;font-size:.82rem;color:var(--muted)}
 #a2folha .ico{width:1.3em;height:1.3em;vertical-align:-.28em;color:var(--accent);fill:currentColor}
 #a2folha .ico path,#a2folha .ico rect{fill:none}
-#a2folha .a2seta{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:#fff;font-size:2.4rem;line-height:1;animation:a2salto 1.1s ease-in-out infinite}
+#a2folha .a2seta{position:absolute;left:34%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:#fff;font-size:2.4rem;line-height:1;animation:a2salto 1.1s ease-in-out infinite}
 @keyframes a2salto{50%{transform:translate(-50%,8px)}}
 @media (prefers-reduced-motion:reduce){#a2folha .a2seta{animation:none}}
 .a2btn{white-space:nowrap}
 #view-login .gate-box>.a2btn{display:block;margin:10px auto 0}
 .versao{margin:14px 0 0;font-size:.7rem;color:var(--muted);opacity:.75;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 body:has(#a2folha) #a2hs{display:none}
+#a2folha .ico.pag rect{fill:currentColor}
