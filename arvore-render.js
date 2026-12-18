@@ -118,23 +118,42 @@ function relive(){clearTimeout(RELIVE);RELIVE=setTimeout(()=>{
 let NOTSC=null;const notScope=()=>{const a=ancA();if(!NOTSC||NOTSC.a!==a||NOTSC.d!==D)NOTSC={a,d:D,why:anchorCalc(a,true).why};return NOTSC.why};
 /* datas na lista (Tiago 13/12): nascimento – morte; só uma → «n. …» ou «† …» */
 const datasCurtas=p=>p.nb&&p.nm?`${p.nb} – ${p.nm}`:p.nb?`n. ${p.nb}`:p.nm?`† ${p.nm}`:'sem datas';
-function list(){
+/* lista (Tiago 18/12): sem pesquisa, TODAS as pessoas, das mais próximas da âncora da família para as mais afastadas (passos na árvore:
+   pais, filhos, cônjuges), em lotes de 10 («Mostrar mais», e sozinho ao chegar ao fim). Com pesquisa, o mesmo lote e a distância desempata. */
+const famA=()=>INT?ROOT0:(ANC0!==null?ANC0:EGO);
+let DISTC=null;
+function distFam(){const a=famA();if(DISTC&&DISTC.a===a&&DISTC.d===D)return DISTC.m;
+  const m=new Map([[a,0]]);let fr=[a];
+  while(fr.length){const nx=[];for(const i of fr){const d=m.get(i)+1;for(const j of [...kPa(i),...kFl(i),...kCj(i),...(BY[i]?.fm||[]).map(x=>x.c).filter(kOk)])if(!m.has(j)){m.set(j,d);nx.push(j)}}fr=nx}
+  DISTC={a,d:D,m};return m}
+let NVIS=10,LLAST=[],LNT=false,LOBS=null;
+function list(mais){
+  if(mais!==true)NVIS=10;
   const q=nrm($('#q').value.trim()), nt=$('#fnot').checked, ca=$('#fcat').value, ra=$('#framo').value, ge=$('#fgen').value;
   const pe=false, sl=false,   /* «Só com pendentes» e «Só fonte local» saíram (Tiago 18/12) */
         es=INT?$('#fest').value:'';
   try{localStorage.setItem('arv-filtros',JSON.stringify(INT?{fnot:nt,fest:es,fcat:ca,framo:ra,fgen:ge}:{fnot:nt,fcat:ca,framo:ra,fgen:ge}))}catch(e){}
   const terms=q.split(/\s+/).filter(Boolean);
-  if(!terms.length&&!nt&&!sl&&!pe&&!es&&!ca&&!ra&&ge===''){$('#count').textContent='Escreva um nome ou id, ou escolha um filtro, para ver a lista.';$('#list').innerHTML='';return}
+  const DI=distFam(),dist=p=>DI.has(p.id)?DI.get(p.id):1e9;
   let L=D.pessoas.filter(p=>(!terms.length||terms.every(t=>p._s.includes(t)))&&(!nt||(notavelTxt(p)&&!p.del&&notScope().has(p.id)))&&(!sl||p.sl>0)&&(!pe||pend(p)>0)&&(!es||(p.cnt[es]||0)>0)&&(!ca||p.c===ca)&&(!ra||p.r.includes(ra))&&(ge===''||String(p.g)===ge));
+  L.sort((a,b)=>(a.del?1:0)-(b.del?1:0)||dist(a)-dist(b)||a.n.localeCompare(b.n,'pt'));
   if(pe||es)L.sort((a,b)=>pend(b)-pend(a));
   else if(terms.length){
     // palavras inteiras primeiro (ex.: «rei» encontra o prefixo «Rei» antes de «Ferreira»)
     const sc=p=>{const W=p._s.split(/[^a-z0-9.º]+/);return terms.reduce((n,t)=>n+(W.includes(t)?2:W.some(w=>w.startsWith(t))?1:0),0)};
     L=L.map(p=>[sc(p),p]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
   }
-  $('#count').textContent=`${L.length} pessoas${L.length>300?' (a mostrar 300)':''}`;
-  $('#list').innerHTML=L.slice(0,300).map(p=>`<button class="row" role="listitem" data-id="${esc(p.id)}" ${CUR===p.id?'aria-current="true"':''}><span class="nm">${p.del?`<s class="del">${esc(p.n)}</s>`:esc(p.n)}<span class="rl">${esc(datasCurtas(p))}</span><span class="rl">${esc(nt?notavelTxt(p):p.pr)} · ${esc(p.id)}</span></span><span class="dots">${PEND.filter(k=>p.cnt[k]).map(k=>`<i class="dot d-${k}" title="${p.cnt[k]} ${LBL[k]}"></i>`).join('')}</span></button>`).join('');
+  LLAST=L;LNT=nt;
+  $('#count').textContent=`${L.length} pessoas${terms.length||nt||ca||ra||ge!==''||es?'':' · das mais próximas da âncora para as mais afastadas'}`;
+  listRows();
+}
+function listRows(){
+  const L=LLAST,nt=LNT,n=Math.min(NVIS,L.length);
+  $('#list').innerHTML=L.slice(0,n).map(p=>`<button class="row" role="listitem" data-id="${esc(p.id)}" ${CUR===p.id?'aria-current="true"':''}><span class="nm">${p.del?`<s class="del">${esc(p.n)}</s>`:esc(p.n)}<span class="rl">${esc(datasCurtas(p))}</span><span class="rl">${esc(nt?notavelTxt(p):p.pr)} · ${esc(p.id)}</span></span><span class="dots">${PEND.filter(k=>p.cnt[k]).map(k=>`<i class="dot d-${k}" title="${p.cnt[k]} ${LBL[k]}"></i>`).join('')}</span></button>`).join('');
+  $('#list').insertAdjacentHTML('beforeend',n<L.length?`<button type="button" class="lmais" id="lmais">Mostrar mais ${Math.min(10,L.length-n)} <span>(${n} de ${L.length})</span></button>`:'');
   $('#list').querySelectorAll('.row').forEach(b=>b.onclick=()=>go(b.dataset.id));
+  const m=$('#lmais');if(m){m.onclick=()=>{NVIS+=10;listRows()};
+    if(window.IntersectionObserver){if(LOBS)LOBS.disconnect();LOBS=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){LOBS.disconnect();NVIS+=10;listRows()}},{root:null,rootMargin:'0px 0px 200px 0px'});LOBS.observe(m)}}
 }
 function go(id){location.hash='p'+hk(id)}
 function route(){

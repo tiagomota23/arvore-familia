@@ -413,3 +413,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.compact .tb.ancj:not(.cx)::before{display:none}
 .tin.compact .tb.ancj:not(.cx)>.tba.cj{display:flex;align-items:center;justify-content:center;position:absolute;z-index:3;top:-12px;right:-10px;width:26px;height:26px;padding:0;border-radius:50%;background:var(--panel);color:var(--ink);border:1.5px solid var(--ink);box-sizing:border-box;font:300 16px/1 var(--f-body);cursor:pointer}
 .tin.compact .tb.ancj:not(.cx)>.tba.cj:hover{background:var(--bg)}
+/* lista em lotes de 10 (Tiago 18/12) */
+.lmais{display:block;width:100%;margin:6px 0 2px;padding:10px;border:1px dashed var(--line);border-radius:8px;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+.lmais span{color:var(--muted);font-weight:400}
+.lmais:hover,.lmais:focus-visible{background:var(--accent-soft)}
