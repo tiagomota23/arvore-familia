@@ -84,6 +84,7 @@
   function conta() {
     $('#conta').innerHTML = `<span class="muted">${esc(ME.email)}${ME.papel === 'gestor' ? ' · gestor' : ''}</span> <button class="linkbtn" id="sair" type="button">Sair</button>`;
     $('#sair').onclick = () => sair(DEMO ? 'Modo de demonstração: recarregue a página para voltar.' : 'Sessão terminada.');
+    pushBotao();   // avisos Web Push (bloco «avisos Web Push» mais abaixo)
   }
 
   // ---------- cópia local dos dados (IndexedDB; apagada ao sair)
@@ -708,6 +709,78 @@
     }
     q.focus();
   }
+
+  // ===== INÍCIO: avisos Web Push (18/12) — bloco próprio (o resto da app não depende dele) =====
+  // Botão «Ativar avisos» / «Desligar avisos» na barra da conta: só na app instalada (standalone), por agora só para o gestor,
+  // e só onde há PushManager. Ativar: autorização → subscrição com a chave pública VAPID (config.js) → linha em push_subscricoes
+  // (RLS: cada um só as suas). Desligar: cancela a subscrição e apaga a linha. Os avisos são enviados pela função push (via notify).
+  const PUSH_PUB = CFG.VAPID_PUBLIC_KEY && !/COLOCAR/.test(CFG.VAPID_PUBLIC_KEY) ? String(CFG.VAPID_PUBLIC_KEY).replace(/=+$/, '') : '';
+  const pushInstalada = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  const pushB64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  const pushParaB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const pushPossivel = () => !DEMO && !!sb && !!ME && ME.papel === 'gestor' && !!PUSH_PUB && pushInstalada()
+    && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  let pushSincronizado = false;
+  async function pushGuardar(sub) {
+    const j = sub.toJSON();
+    const { error } = await sb.from('push_subscricoes').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 300) }, { onConflict: 'endpoint' });
+    if (error) throw error;
+  }
+  async function pushBotao() {
+    try {
+      if (!pushPossivel()) return;
+      const caixa = $('#conta'); if (!caixa) return;
+      let b = $('#push-avisos');
+      if (!b) { b = document.createElement('button'); b.id = 'push-avisos'; b.type = 'button'; b.className = 'linkbtn'; caixa.insertBefore(b, $('#sair')); }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      const ligado = !!sub && Notification.permission === 'granted';
+      b.textContent = ligado ? 'Desligar avisos' : 'Ativar avisos';
+      b.title = ligado ? 'Deixar de receber avisos neste dispositivo' : 'Receber neste dispositivo um aviso por cada pedido de acesso e contribuição nova';
+      b.disabled = false;
+      b.onclick = () => (ligado ? pushDesligar(b) : pushAtivar(b));
+      // já ligado: garante a linha no servidor (uma vez por arranque; ex.: depois de reinstalar a base)
+      if (ligado && !pushSincronizado) { pushSincronizado = true; pushGuardar(sub).catch(e => console.warn('push', e)); }
+    } catch (e) { console.warn('push', e); }
+  }
+  async function pushAtivar(b) {
+    b.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { alert('Os avisos não foram autorizados. Pode autorizá-los nas definições do dispositivo, para esta app.'); return; }
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      // subscrição antiga com outra chave VAPID (chaves renovadas): cancela e faz de novo
+      if (sub && (!sub.options || !sub.options.applicationServerKey || pushParaB64u(sub.options.applicationServerKey) !== PUSH_PUB)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64u(PUSH_PUB) });
+      await pushGuardar(sub);
+      pushSincronizado = true;
+    } catch (e) { console.error(e); alert('Não foi possível ativar os avisos: ' + (e.message || e)); }
+    finally { pushBotao(); }
+  }
+  async function pushDesligar(b) {
+    b.disabled = true;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        const ep = sub.endpoint;
+        await sub.unsubscribe().catch(() => {});
+        const { error } = await sb.from('push_subscricoes').delete().eq('endpoint', ep);
+        if (error) throw error;
+      }
+    } catch (e) { console.error(e); alert('Não foi possível desligar os avisos: ' + (e.message || e)); }
+    finally { pushBotao(); }
+  }
+  // toque num aviso com a app já aberta: o service worker manda o endereço; aqui só muda o # (#gestao-c-‹id› recarrega para destacar)
+  if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.addEventListener('message', ev => {
+    const d = ev.data || {};
+    if (d.tipo !== 'push-abrir' || !d.url) return;
+    let h = ''; try { h = new URL(d.url, location.href).hash; } catch (e) { return; }
+    if (!h) return;
+    if (/^#gestao-c-/.test(h)) { location.hash = h; location.reload(); } else location.hash = h;
+  });
+  // ===== FIM: avisos Web Push =====
 
   // ---------- arranque
   async function arrancar() {

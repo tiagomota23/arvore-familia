@@ -54,6 +54,19 @@ async function enviar(subject: string, html: string) {
   return { ok: r.ok, status: r.status, resposta: t.slice(0, 300), para: gestores };
 }
 
+// ---------- Web Push (18/12): depois de cada email que saiu, o mesmo aviso no telemóvel do gestor (função push).
+// Sem esperar pela resposta para decidir nada: erros só no registo; o email nunca depende disto. Só quando o email saiu
+// (um email repetido por nova tentativa daria também avisos repetidos).
+declare const EdgeRuntime: { waitUntil?: (p: Promise<unknown>) => void } | undefined;
+function avisarPush(type: 'pedido' | 'contribuicao', subject: string, url = '#gestao') {
+  const p = fetch(`${SB}/functions/v1/push`, { method: 'POST', headers: HDR, signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ type, body: subject.replace(/^Árvore:\s*/, ''), url }) })
+    .then(async r => { if (!r.ok) console.error('push', r.status, (await r.text()).slice(0, 300)); })
+    .catch(e => console.error('push', String(e)));
+  try { if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) { EdgeRuntime.waitUntil(p); return Promise.resolve(); } } catch (_) { /* fora do Edge Runtime */ }
+  return p;   // sem waitUntil: quem chama espera (p nunca rejeita)
+}
+
 async function onPedido(req: Request) {
   const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SK, Authorization: req.headers.get('authorization') || '' } });
   if (!u.ok) return json({ error: 'sem sessão' }, 401);
@@ -70,6 +83,7 @@ async function onPedido(req: Request) {
     await rest(`pedidos?id=eq.${p.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ notified_at: null }) });
     return json({ error: 'Resend ' + r.status }, 502);
   }
+  await avisarPush('pedido', subject);
   return json({ sent: true });
 }
 
@@ -128,6 +142,7 @@ async function contribLote() {
     const { subject, html } = await montarContrib(marc.sort((x, y) => x.created_at.localeCompare(y.created_at)), m || {});
     const r = await enviar(subject, html);
     if (!r.ok) await rest(`contribuicoes?id=in.(${marc.map(c => c.id).join(',')})`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ notificado_em: null }) });
+    else await avisarPush('contribuicao', subject, marc.length === 1 ? `#gestao-c-${marc[0].id}` : '#gestao');
     res.push({ n: marc.length, ok: r.ok });
   }
   return json({ res });

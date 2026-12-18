@@ -64,6 +64,29 @@ Teste do email (só com a chave service_role; devolve a resposta do Resend e env
 K=$(security find-generic-password -s arvore-familia-service-role -w); curl -s -X POST https://khuybebmdnzttexjdngf.supabase.co/functions/v1/notify -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -d '{"type":"teste"}'
 ```
 
+## Avisos (Web Push)
+Além do email, o gestor pode receber um aviso no telemóvel/computador por cada pedido de acesso e cada contribuição (os mesmos momentos do email: `notify` chama a função `push` logo depois de cada email que saiu; se o push falhar, o email não muda).
+- **Botão «Ativar avisos»** na barra da conta: só aparece na **app instalada** (ecrã principal / «Instalar app»), só ao gestor e só em browsers com Web Push (no iPhone, iOS 16.4+ e só com a app instalada). «Desligar avisos» cancela neste dispositivo.
+- Tabela `push_subscricoes` (uma linha por dispositivo; RLS: cada um só as suas) — `supabase/migracoes/20261218_push.sql`. Destinatários: `push_gestores()` (subscrições cujo dono é gestor em `membros`). Subscrições mortas (404/410) são apagadas no envio.
+- Função `supabase/functions/push` (`npm:web-push`, VAPID + aes128gcm); só aceita a chave service_role.
+
+Instalação (uma vez, por esta ordem):
+1. SQL Editor → correr `supabase/migracoes/20261218_push.sql`.
+2. Chaves VAPID — geradas e gravadas nos segredos **sem aparecerem no ecrã nem em disco**; só a pública vai para `config.js`:
+   ```bash
+   supabase link --project-ref khuybebmdnzttexjdngf     # se ainda não estiver ligado
+   tools/vapid_chaves.sh 'mailto:<email do gestor>'      # grava VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT e escreve a pública em config.js
+   supabase secrets list                                  # confirma os nomes (mostra só resumos, não os valores)
+   ```
+   Gerar de novo invalida as subscrições: o gestor volta a carregar em «Ativar avisos».
+3. Publicar as funções: `supabase functions deploy push` e `supabase functions deploy notify` (a `notify` passou a chamar a `push`).
+4. Publicar o site com o `config.js` novo; abrir a app instalada como gestor → «Ativar avisos» → autorizar.
+
+Teste (só com a chave service_role; responde `{"enviados":N,"removidas":M,"erros":[]}` e mostra «Árvore: teste de avisos» nos dispositivos do gestor):
+```bash
+K=$(security find-generic-password -s arvore-familia-service-role -w); curl -s -X POST https://khuybebmdnzttexjdngf.supabase.co/functions/v1/push -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -d '{"type":"teste"}'
+```
+
 ## Modo de demonstração (localhost)
 ```bash
 python3 tools/exportar.py
@@ -77,6 +100,6 @@ python3 -m http.server 8765 --bind 127.0.0.1
 - `index.html`, `arvore-render.css` + `arvore-render.js` (**código comum**: desenho da árvore e das fichas, o MESMO que o artifact usa — desde 17/12), `arvore-web.js` (arranque da vista na webapp), `app.css`, `app.js` (sessão, acesso, gestão, dados, imagens)
 - O módulo comum serve as duas páginas: `window.PG={interno,centro}` antes de o incluir (webapp: valores por omissão; artifact: `{interno:true,centro:'ancora'}`). Qualquer mudança em `arvore-render.*` tem de ser publicada também no artifact (sessão Páginas).
 - `sw.js` (só a «casca» da app em cache; os dados ficam em IndexedDB, apagado ao sair), `manifest.json`, `icons/`, `privacidade.html`
-- `supabase/schema.sql`, `supabase/functions/notify/` (email do pedido de acesso)
+- `supabase/schema.sql`, `supabase/functions/notify/` (email do pedido de acesso), `supabase/functions/push/` (avisos Web Push), `tools/vapid_chaves.sh` (chaves VAPID)
 - `tools/exportar.py`
 - `backups/respostas_schema_20261208.sql` (esquema da tabela `respostas`, retirada a 08/12)

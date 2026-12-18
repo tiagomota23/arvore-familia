@@ -11,3 +11,26 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; })
     .catch(async () => (await caches.match(req)) || (req.mode === 'navigate' ? caches.match('./') : Response.error())));
 });
+
+// ===== INÍCIO: avisos Web Push (18/12) — bloco próprio; não mexe na cache acima =====
+// A função push manda {title, body, url, tag}; o toque abre (ou traz para a frente) a app em url (ex.: #gestao).
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  const url = new URL(d.url || '#gestao', self.registration.scope).href;
+  e.waitUntil(self.registration.showNotification(d.title || 'Árvore da Família', {
+    body: d.body || '', icon: 'icons/icon-192.png?v=2', badge: 'icons/icon-192.png?v=2', tag: d.tag || undefined, renotify: !!d.tag, data: { url },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil((async () => {
+    const L = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const c = L.find(w => w.url.startsWith(self.registration.scope));
+    // app já aberta: a própria app trata o endereço (só o # muda; #gestao-c-‹id› recarrega para destacar a contribuição)
+    if (c) { try { await c.focus(); } catch (_) {} c.postMessage({ tipo: 'push-abrir', url }); return; }
+    await self.clients.openWindow(url);
+  })());
+});
+// ===== FIM: avisos Web Push =====
