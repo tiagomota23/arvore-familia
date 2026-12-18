@@ -471,6 +471,8 @@ const locCas=v=>{const el=String(v).split(',').map(x=>x.replace(/\s*\([^)]*\)\s*
 const cjLocId=(a0,b0)=>{for(const f of cjCas(a0,b0)){if(!f.local)continue;const l=locCas(f.local);if(l)return l}return''};   // local curto do casamento (1.º elemento, sem «Portugal») (Tiago 05/12)
 const cjW=(a0,b0)=>{const t=cjAnoId(a0,b0),l=cjLocId(a0,b0),n=Math.max(t.length,l.length);return n?n*5.8+12:0};   // largura para o ano e o local do casamento entre os cônjuges
 const cjAnoId=(a0,b0)=>{if(a0==null||b0==null)return'';for(const f of cjCas(a0,b0)){if(!f.data)continue;const g=/\b(\d{4})\b/.exec(f.data);if(g)return(/c\.|ant|antes|depois|aprox|\[\?\]/i.test(f.data)?'c. ':'')+g[1]}return''};
+/* casal base: o cônjuge da âncora também leva o ⚓, a vazio (Tiago 18/12) */
+const ancCj=()=>{const a=ancA();return a==null?undefined:kCj(a)[0]};
 function tbox(id,cls,tk){
   const q=id!==undefined&&id!==null?BY[id]:null;
   const k=tk?` data-tk="${tk}"`:'';
@@ -479,7 +481,7 @@ function tbox(id,cls,tk){
   const tx=`<button class="tn" data-go="${esc(q.id)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ${CPERFIL?'ancorar':'centrar'} aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}</span>`;
-  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="tba" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
+  return `<div class="tb ${cls||''}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':q.id===ancCj()?' ancj':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar a caixa" title="Fechar">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="tba${q.id===ancCj()?' cj':''}" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 let tin0=null;

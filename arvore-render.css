@@ -390,3 +390,9 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .zl .zb{display:inline-block;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;margin-right:6px;border-radius:10px;background:#2e9e4f;color:#fff;font:600 12px/20px system-ui,sans-serif;text-align:center}
 .docref{font-size:.85em;margin-left:4px;white-space:nowrap}
 .fxv.crop{max-width:min(100%,80ch);aspect-ratio:4/1}
+
+/* casal base (Tiago 18/12): ⚓ nos dois membros, mesmo nas caixas fechadas — a cheio na âncora, a vazio no cônjuge */
+.tb.ancj::before{content:'\2693\FE0E';position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--panel);color:var(--ink);border:1.5px solid var(--ink);box-sizing:border-box;font-weight:300;line-height:1;pointer-events:none;top:-12px;right:-10px;width:26px;height:26px;font-size:16px}
+.tin:not(.compact) .tb.ancj::before,.tin.compact .tb.cx.ancj::before{display:none}
+.tin.compact .tb.ancj:not(.cx){padding-right:18px!important}
+.tb>.tba.cj{border-style:solid!important}
