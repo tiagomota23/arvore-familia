@@ -919,7 +919,7 @@
       return `<ol class="a2p"><li>Na barra do Safari, em baixo, toque no ícone ${ICO_PAG} <b>à esquerda do endereço</b> (onde a seta aponta).</li>
         <li>No menu, toque em «Partilhar» ${ICO_PART}; depois deslize a lista para baixo e escolha «Adicionar ao ecrã principal» ${ICO_ADD}.</li>
         <li>Toque em «Adicionar». A árvore fica com ícone próprio e abre sem as barras do Safari.</li></ol>
-        <p class="a2n">Se a sua barra mostrar o botão Partilhar ${ICO_PART} diretamente, toque nele e siga do passo 2. Não vê nada disto? Abra este endereço no Safari (não dentro do WhatsApp ou do Gmail).</p>`;
+        <p class="a2n">Se a sua barra mostrar o botão Partilhar ${ICO_PART} diretamente, toque nele e siga do segundo passo da lista. Não vê nada disto? Abra este endereço no Safari (não dentro do WhatsApp ou do Gmail).</p>`;
     }
     function abrirFolha() {
       if (pedidoAndroid) { const e = pedidoAndroid; e.prompt(); e.userChoice.then(r => { if (r.outcome === 'accepted') { pedidoAndroid = null; fecharTudo(); } }).catch(() => {}); return; }
@@ -941,19 +941,21 @@
     function loginInstalar() {
       const el = $('#login-instalar'); if (!el) return;
       let br = false; try { br = sessionStorage.getItem(KEY_BR) === '1'; } catch (e) {}
-      if (!ios && !pedidoAndroid) { el.hidden = true; el.innerHTML = ''; return; }
-      if (ios && br && !inapp) { el.hidden = true; el.innerHTML = ''; return; }
+      const p2 = $('#login-passo2');
+      if (!ios && !pedidoAndroid) { el.hidden = true; el.innerHTML = ''; if (p2) p2.hidden = true; return; }
+      if (ios && br && !inapp) { el.hidden = true; el.innerHTML = ''; if (p2) p2.hidden = true; return; }
+      if (p2) p2.hidden = false;
       const chave = ios ? (inapp ? 'inapp' : outro ? 'outro' : ipad ? 'ipad' : 'iphone') : 'bip';
       if (el.dataset.k === chave && !el.hidden) return;
       el.dataset.k = chave; el.hidden = false;
-      el.innerHTML = `<div class="a2h"><img src="icons/icon-180.png?v=2" alt="" width="44" height="44"><div><b>Instale a árvore no ecrã principal</b><br><span class="muted">${ios ? 'Antes de entrar: a app instalada guarda a sua própria sessão.' : 'Abre com um toque, como uma app.'}</span></div></div>`
+      el.innerHTML = `<p class="a2t"><b>1. Primeiro, instalar a Árvore neste telemóvel</b></p><p class="muted a2e">A app instalada guarda a sua própria sessão: instale primeiro e entre a partir do ícone no ecrã principal.</p>`
         + (ios ? passos() : `<button type="button" class="dbtn d-aprovado a2ok2" id="a2ok-login">Instalar</button>`)
         + (ios && !inapp ? `<button type="button" class="linkbtn a2br" id="a2browser">continuar no browser</button>` : '');
       const s = $('#a2safari'); if (s) s.onclick = () => { location.href = 'x-safari-' + location.href; };
       const i = $('#a2ok-login'); if (i) i.onclick = abrirFolha;
       const b = $('#a2browser'); if (b) b.onclick = () => { try { sessionStorage.setItem(KEY_BR, '1'); } catch (e) {} loginInstalar(); };
     }
-    function fecharTudo() { const l = $('#login-instalar'); if (l) { l.hidden = true; l.innerHTML = ''; } const c = $('#a2hs'); if (c) c.remove(); document.body.classList.remove('com-a2hs'); document.querySelectorAll('.a2btn').forEach(b => b.remove()); }
+    function fecharTudo() { const l = $('#login-instalar'); if (l) { l.hidden = true; l.innerHTML = ''; } const p2 = $('#login-passo2'); if (p2) p2.hidden = true; const c = $('#a2hs'); if (c) c.remove(); document.body.classList.remove('com-a2hs'); document.querySelectorAll('.a2btn').forEach(b => b.remove()); }
     // cartão no fundo do ecrã (fechado há menos de 14 dias → não aparece; o botão na barra fica)
     function cartao() {
       if (!$('#view-login').hidden) return;   // no ecrã de entrada os passos já estão no próprio ecrã (login-instalar)

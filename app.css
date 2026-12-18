@@ -102,6 +102,11 @@ body.com-a2hs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 @keyframes a2salto{50%{transform:translate(-50%,8px)}}
 @media (prefers-reduced-motion:reduce){#a2folha .a2seta{animation:none}}
 .a2btn{white-space:nowrap}
+/* instalar antes de entrar, em passos numerados como no CRM (Tiago 18/12): «1. Primeiro, instalar…» e «2. Depois, entrar» */
+.login-instalar .a2t{margin:0 0 4px;font-size:1rem}
+.login-instalar .a2e{margin:0 0 6px;font-size:.85rem}
+.login-passo2{width:100%;margin:0;text-align:left;font-size:.95rem}
+.login-passo2[hidden]{display:none}
 /* instalar antes de entrar (Tiago 18/12): bloco por cima do «Entrar com Google» */
 .login-instalar{width:100%;text-align:left;border:1px solid var(--line);border-radius:var(--r-m);background:var(--accent-soft);padding:12px 14px;font-size:.92rem;line-height:1.45}
 .login-instalar[hidden]{display:none}
