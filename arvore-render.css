@@ -417,3 +417,4 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .lmais{display:block;width:100%;margin:6px 0 2px;padding:10px;border:1px dashed var(--line);border-radius:8px;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
 .lmais span{color:var(--muted);font-weight:400}
 .lmais:hover,.lmais:focus-visible{background:var(--accent-soft)}
+.tancl{margin:4px 0 6px}
