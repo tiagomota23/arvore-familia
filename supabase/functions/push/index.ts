@@ -1,6 +1,6 @@
 // Árvore da Família — avisos Web Push ao gestor (app instalada), ao lado do email (Tiago 18/12).
 // Chamada pela função notify, depois do email (com a chave de serviço). Também aceita {type:'teste'} — só com a chave de serviço.
-// Corpo: {type:'pedido'|'contribuicao'|'teste'|'aniversarios'|'teste_aniversario', title?, body?, url?, pessoa_id?, forcar?}. Envia a todas as subscrições dos gestores (push_gestores()),
+// Corpo: {type:'pedido'|'contribuicao'|'teste'|'aniversarios'|'teste_aniversario'|'teste_familia', title?, body?, url?, pessoa_id?, forcar?}. Envia a todas as subscrições dos gestores (push_gestores()),
 // apaga as mortas (404/410) e marca ultimo_ok nas que o serviço aceitou.
 // Segredos do projeto (definidos pelo integrador; nunca no código): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (base64url, formato web-push),
 // VAPID_SUBJECT (ex.: mailto:…). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem nas funções do Supabase.
@@ -87,11 +87,16 @@ Deno.serve(async (req) => {
       if (horaLisboa() !== 9 && !(servico && (b as { forcar?: boolean }).forcar)) return json({ enviados: 0, nota: 'fora das 09h de Lisboa' });
       const marca = await rest('push_envios?on_conflict=dia,tipo', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: JSON.stringify({ dia: diaLisboa(), tipo: 'aniversarios' }) });
       if (!marca || !marca.length) return json({ enviados: 0, nota: 'já enviado hoje' });
-      const A: Aniv[] = await rest('rpc/aniversarios_hoje', { method: 'POST', body: '{}' });
-      const L: Sub[] = A.length ? await rest('rpc/push_membros', { method: 'POST', body: '{}' }) : [];
-      const r = A.length && L.length ? await enviar(L, msgsAniv(A)) : { enviados: 0 };
-      await rest(`push_envios?dia=eq.${diaLisboa()}&tipo=eq.aniversarios`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ n: A.length }) });
-      return json({ ...r, aniversarios: A.length, subscricoes: L.length });
+      // só a família próxima de cada utilizador (Tiago 18/12): push_aniversarios() dá, por subscrição, os aniversários de hoje que
+      // estão na família próxima da pessoa associada desse utilizador; cada dispositivo recebe só os seus (agrupados se > 3)
+      const R: (Sub & Aniv)[] = await rest('rpc/push_aniversarios', { method: 'POST', body: '{}' });
+      const G = new Map<string, { s: Sub; A: Aniv[] }>();
+      for (const x of R) { const g = G.get(x.id) || { s: { id: x.id, endpoint: x.endpoint, p256dh: x.p256dh, auth: x.auth }, A: [] }; g.A.push({ pessoa_id: x.pessoa_id, nome: x.nome, anos: x.anos }); G.set(x.id, g); }
+      const res = await Promise.all([...G.values()].map(g => enviar([g.s], msgsAniv(g.A))));
+      const r = { enviados: res.reduce((n, x) => n + x.enviados, 0), dispositivos: res.reduce((n, x) => n + x.dispositivos, 0), removidas: res.reduce((n, x) => n + x.removidas, 0) };
+      const nP = new Set(R.map(x => x.pessoa_id)).size;
+      await rest(`push_envios?dia=eq.${diaLisboa()}&tipo=eq.aniversarios`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ n: nP }) });
+      return json({ ...r, aniversarios: nP, subscricoes: G.size });
     }
     if (!servico) return json({ error: 'só service_role' }, 403);   // ninguém de fora manda os outros avisos
     // teste: um aniversário (pessoa_id dado, ou os de hoje, ou um vivo qualquer com data) SÓ para o gestor
@@ -110,6 +115,15 @@ Deno.serve(async (req) => {
       const L: Sub[] = await rest('rpc/push_gestores', { method: 'POST', body: '{}' });
       if (!L.length) return json({ enviados: 0, nota: 'sem subscrições de gestor' });
       return json({ ...(await enviar(L, msgsAniv(A))), pessoas: A.map(a => a.pessoa_id) });
+    }
+    // teste da família próxima (Tiago 18/12): SÓ ao gestor, quantas pessoas cada utilizador tem na lista (sem nomes nem emails)
+    if (b.type === 'teste_familia') {
+      const C: { n_membro: number; papel: string; com_avisos: boolean; pessoas: number }[] = await rest('rpc/familia_proxima_contagens', { method: 'POST', body: '{}' });
+      const txt = C.map(c => `${c.papel === 'gestor' ? 'gestor' : 'membro ' + c.n_membro}: ${c.pessoas}${c.com_avisos ? '' : ' (sem avisos ligados)'}`).join(' · ');
+      const L: Sub[] = await rest('rpc/push_gestores', { method: 'POST', body: '{}' });
+      if (!L.length) return json({ enviados: 0, nota: 'sem subscrições de gestor', contagens: C });
+      const msg = JSON.stringify({ title: '🎂 Aniversários: família próxima por utilizador', body: (txt || 'nenhum utilizador com pessoa associada').slice(0, 300), url: '#gestao', tag: 'teste-familia' });
+      return json({ ...(await enviar(L, [msg])), contagens: C });
     }
     const base = PADRAO[b.type || ''];
     if (!base) return json({ error: 'tipo desconhecido' }, 400);
