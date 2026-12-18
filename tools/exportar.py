@@ -37,24 +37,28 @@ def _busca(p):
     return unicodedata.normalize('NFD', t).encode('ascii', 'ignore').decode().lower()
 
 _PT = {'de', 'da', 'do', 'das', 'dos', 'e', 'd'}
-def _tk(s):
+def _wd(s):
     t = unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode().lower()
-    return [x for x in re.split(r'[^a-z0-9]+', t) if len(x) > 2 and x not in _PT]
+    return [x for x in re.split(r'[^a-z0-9]+', t) if x]
+def _tk(s): return [x for x in _wd(s) if len(x) > 2 and x not in _PT]
+def _mal(b, c):
+    B, C = _wd(b), _wd(c); k = 0
+    while k < len(B) and k < len(C) and B[k] == C[k]: k += 1
+    return 0 < k < len(C) and k < len(B) and C[k - 1] in _PT
 def nome_pub(p, BY):
-    """nome principal mostrado (Tiago 18/12): o nome de casada REGISTADO na base (nv «casada») só se contém o último apelido do marido,
-    que ela ainda não tinha (prova de adoção); nunca se constrói; senão o nome de base. Igual à regra do módulo arvore-render.js"""
+    """nome principal mostrado (Tiago 18/12): o nome de casada REGISTADO na base (nv «casada») só se contém QUALQUER apelido do marido que ela
+    não tinha (prova de adoção), sem partículas nem apelidos de 1-2 letras; nunca se constrói; nomes mal formados do GEDCOM não se aceitam;
+    senão o nome de base. Igual à regra do módulo arvore-render.js"""
     if p.get('s') != 'F': return p.get('n')
-    base, r = set(_tk(p.get('n'))), None
-    sp = []
+    base, sp = set(_tk(p.get('n'))), []
     for i in [m.get('c') for m in p.get('fm') or []] + list(p.get('cj') or []):
         if i is not None and i in BY and i not in sp: sp.append(i)
     for v in p.get('nv') or []:
-        if v.get('t') != 'casada' or not str(v.get('v') or '').strip(): continue
+        if v.get('t') != 'casada' or not str(v.get('v') or '').strip() or _mal(p.get('n'), v['v']): continue
         tv = set(_tk(v['v']))
         for i in sp:
-            h = _tk(BY[i].get('n'))
-            if h and h[-1] in tv and h[-1] not in base: r = v['v'].strip(); break
-    return r or p.get('n')
+            if any(h in tv and h not in base for h in _tk(BY[i].get('n'))): return v['v'].strip()
+    return p.get('n')
 
 def relacoes(fam):
     """arvore_rel no Supabase: pais, cônjuges, filhos e irmãos de cada pessoa (âmbito das contribuições) e, para o diálogo inicial

@@ -67,11 +67,13 @@ function prep(){
   BY={};
   /* nome principal = nome completo de casada/casado, quando a pessoa o tem (Tiago 18/12); p.n0 guarda o de solteira/base («nascida …» na ficha,
      e a Pesquisa e o realce dos assentos continuam a encontrá-lo). Com mais de um nome de casada, o último (do último casamento). */
-  /* SÓ quando há prova de que a mulher adotou o apelido do marido (Tiago 18/12): um nome de casada REGISTADO na base (nv «casada», que também
-     inclui o da árvore MH do Tiago) que contém o último apelido do marido, e que ela ainda não tinha. Nunca se constrói juntando apelidos. */
-  {const byId={};for(const p of D.pessoas)byId[p.id]=p;const PT=new Set(['de','da','do','das','dos','e','d']),tk=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>2&&!PT.has(t));
+  /* SÓ quando há prova de que a mulher adotou o apelido do marido (Tiago/Decidor 18/12): um nome de casada REGISTADO na base (nv «casada», também o da
+     árvore MH do Tiago) que contém QUALQUER apelido do marido (sem partículas nem apelidos de 1-2 letras) que ela não tinha de solteira. Nunca se constrói
+     juntando apelidos. Nomes mal formados do GEDCOM (nome próprio a acabar em partícula: «Emília de Ferreira» sobre «Emília de Moura») não se aceitam. */
+  {const byId={};for(const p of D.pessoas)byId[p.id]=p;const PT=new Set(['de','da','do','das','dos','e','d']),wd=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),tk=s=>wd(s).filter(t=>t.length>2&&!PT.has(t)),
+    mal=(b,c)=>{const B=wd(b),C=wd(c);let k=0;while(k<B.length&&k<C.length&&B[k]===C[k])k++;return k>0&&k<C.length&&k<B.length&&PT.has(C[k-1])};
    for(const p of D.pessoas){if(p.n0!==undefined)continue;p.n0=p.n;if(p.s!=='F')continue;const base=new Set(tk(p.n)),sp=[...new Set([...(p.fm||[]).map(m=>m.c),...(p.cj||[])].filter(i=>i!=null&&byId[i]))];let r=null;
-    for(const x of p.nv||[]){if(x.t!=='casada'||!String(x.v||'').trim())continue;const tv=new Set(tk(x.v));for(const i of sp){const h=tk(byId[i].n);const L=h[h.length-1];if(L&&tv.has(L)&&!base.has(L)){r=String(x.v).trim();break}}}
+    for(const x of p.nv||[]){if(x.t!=='casada'||!String(x.v||'').trim()||mal(p.n,x.v))continue;const tv=new Set(tk(x.v));for(const i of sp){if(tk(byId[i].n).some(h=>tv.has(h)&&!base.has(h))){r=String(x.v).trim();break}}if(r)break}
     if(r&&r!==p.n)p.n=r}}
   for(const p of D.pessoas){BY[p.id]=p;BY[hk(p.id)]=p;p._s=nrm([p.np,/^d\.?$/i.test(p.np||'')?'dom':'',p.npg,p.n,p.n0,p.ns,p.nv.map(x=>x.v).join(' '),p.id,notavelTxt(p)].filter(Boolean).join(' '))}
   for(const p of D.pessoas){p._pr0=p.pr;p._g0=p.g;p._ln0=p.ln;p._c0=p.c;p._r0=p.r}
