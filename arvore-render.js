@@ -529,6 +529,16 @@ function tbox(id,cls,tk){
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 let tin0=null;
 // «Vista compacta» (experiência, Tiago 30/11): só o 1.º nome nas caixas; a âncora e uma caixa escolhida ficam expandidas. Só no artifact, por agora.
+/* nome curto nas caixas do Compacto (Tiago 20/12): nunca corta uma palavra; 1.º duas linhas (a caixa quebra entre palavras), 2.º letra um pouco menor,
+   3.º abrevia os nomes próprios do meio («Maria J.»), nunca o último apelido */
+function ajustaNomes(root){if(!root||!TREE_COMPACT)return;const PT=new Set(['de','da','do','dos','das','e','d']);
+  const fit=e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1;
+  root.querySelectorAll('.tb:not(.cx) .tn1t').forEach(e=>{const full=e.dataset.full||(e.dataset.full=e.textContent),w=full.split(/\s+/);let ab=0;
+    const mid=w.map((x,i)=>i>0&&i<w.length-1&&!PT.has(x.toLowerCase().replace(/[^a-z]/g,''))?i:-1).filter(i=>i>0);
+    for(let k=0;k<=mid.length;k++){const t=w.map((x,i)=>mid.slice(0,k).includes(i)?x.charAt(0)+'.':x).join(' ');e.textContent=t;e.style.webkitLineClamp='';
+      for(const fs of ['','.72rem','.66rem']){e.style.fontSize=fs;if(fit(e)){e.title=full;return}}}
+    e.style.fontSize='.62rem';e.style.webkitLineClamp='3';e.title=full})}   /* último recurso: 3 linhas, sem cortar palavras */
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{const t=document.getElementById('tin');if(t&&t.classList.contains('compact'))ajustaNomes(t)}catch(e){}});
 let TREE_CX_A=null,TREE_COMPACT=(()=>{try{return localStorage.getItem('arv-compacta2')!=='0'}catch(e){return true}})(),TREE_CXS=new Set();
 // irmã/irmãs só quando todos os irmãos mostrados são do sexo feminino (Tiago, 22/11)
 const irmL=(L,n)=>{const f=L.length>0&&L.every(x=>BY[x]?.s==='F');return n===1?(f?'irmã':'irmão'):(f?'irmãs':'irmãos')};
@@ -675,7 +685,7 @@ function renderTree(){
   const r2=$('#ancreset2');if(r2)r2.onclick=CPERFIL?()=>{CUR=ancA();renderTree()}:()=>stay(null);
   // «mais ascendentes» / «mais descendentes» / «irmãos»: mudam a âncora (Tiago, 22/11)
   window.APP.media($('#main'));
-  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);
+  tin0=$('#tin');if(TREE_EXP_A!==TREE_CX_A){TREE_CXS.clear();TREE_CX_A=TREE_EXP_A}tin0.classList.toggle('compact',TREE_COMPACT);tin0.classList.toggle('narrow',NARROW_Q.matches);ajustaNomes(tin0);
   {const r=$('#ancorig');if(r)r.onclick=()=>{const o=ancOrig();CUR=o;setAnchor(null,true);TREE_KEEP=null;renderTree();toast(`Árvore centrada em ${nomeCurto(BY[o])}`)}}
   /* legenda das cores atrás do ⓘ (Tiago 18/12): abre um popover; fecha com ×, Esc ou toque fora; o foco entra e volta */
   {const b=$('#tinfo'),L=$('#oklg');if(b&&L){const fecha=f=>{L.hidden=true;b.setAttribute('aria-expanded','false');if(f)b.focus()};
