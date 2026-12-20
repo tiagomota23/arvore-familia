@@ -138,6 +138,9 @@ def imagens(d):
         w = (p.get('ft') or {}).get('web')
         if w:
             out.add(w)
+        for c in p.get('fo') or []:   # fotos das pessoas (fotos.json, 20/12)
+            if c.get('img'):
+                out.add('img/' + c['img'])
         for c in p.get('wc') or []:   # capturas de ecrã das fontes que são sites (web.json, Tiago 05/12)
             if c.get('img'):
                 out.add('img/' + c['img'])
@@ -315,6 +318,15 @@ def main():
             if L:
                 p['wc'] = L; n_wc += len(L)
         print(f'web.json: {n_wc} capturas de sites')
+    # fotos das pessoas (fotos.json: pessoa → [{img, ano, data, box}]; uma por ano; Tiago 20/12: vivos permitidos nas duas páginas)
+    fj = site / 'fotos.json'
+    if fj.exists():
+        FJ = json.loads(fj.read_text()); n_fo = 0
+        for p in d['pessoas']:
+            L = FJ.get(str(p['id']))
+            if L:
+                p['fo'] = L; n_fo += len(L)
+        print(f'fotos.json: {n_fo} fotos')
     # registo de documentos (documentos.json: pessoa → {t: {imagem: título completo}, abs: [fontes do perfil que são esse documento]}), Tiago 18/12
     dr = site / 'documentos.json'
     if dr.exists():
