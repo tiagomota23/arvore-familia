@@ -1125,7 +1125,7 @@ function show(p){
     const b=c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:'';
     return fonteIt('cap:'+c.img,`${esc((()=>{const s=siteNome(c),tt=capTitF(p,c),tc=String(tt).split(/\s+[–—|·-]\s+/)[0];return s?(tc&&tc!==s&&!/^(biography|apresenta|home)/i.test(tc)?s+' · '+tc:s):tt})())}${c.tipo==='pdf'?` <span class="pill s-info">PDF · p. ${esc(c.pag)}</span>`:''}`,`<figure class="asimg webcap"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(capCap(c))}" title="Abrir a captura"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(c.titulo||c.u)}">${b}</div></a>
       <figcaption>${(()=>{const fs=capFactos(p,c);return `<div class="prova${fs.length?'':' sem'}">${esc(provaTxt(fs))}</div>`})()}<div class="muted capsrc"><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(siteNome(c)||c.u.replace(/^https?:\/\/(www\.)?([^/]+).*/,'$2'))}</a> · captura de ${esc(c.data)}${c.achado?` · realce em «${esc(c.achado)}»`:' · sem trecho realçado'}</div>${capCopia(c)}</figcaption></figure>`,'captura')}).join('')}`:''}`))}
-  {const FO=p.fo||[];if(FO.length)H.push(sec('fotos',`Fotos (${FO.length})`,FO.map(c=>`<figure class="asimg foto"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(String(c.ano))}" title="Ampliar a foto"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(p.nome||'')} em ${esc(String(c.ano))}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(String(c.ano))}</figcaption></figure>`).join('')))}
+  {const FO=fotosOrd(p);if(FO.length)H.push(sec('fotos',`Fotos (${FO.length})`,(FO.length>1?evoHtml(p,FO)+'<div class="evo-minis">':'')+FO.map(c=>`<figure class="asimg foto"><a class="frame" data-mh="img/${esc(c.img)}" data-lb="${esc(c.img)}" data-box="${esc(JSON.stringify(c.box||null))}" data-cap="${esc(anoFoto(c))}" title="Ampliar a foto"><div class="in"><img data-m="img/${esc(c.img)}" loading="lazy" alt="${esc(p.n||'')}, ${esc(anoFoto(c))}">${c.box?`<div class="mark" style="left:${c.box[0]*100}%;top:${c.box[1]*100}%;width:${(c.box[2]-c.box[0])*100}%;height:${(c.box[3]-c.box[1])*100}%"></div>`:''}</div></a><figcaption class="mono muted">${esc(anoFoto(c))}</figcaption></figure>`).join('')+(FO.length>1?'</div>':'')))}
   {const h=outrasFontes(p);if(h)H.push(h)}
   /* decisões no fim, recolhidas, só na vista do Tiago (Tiago 18/12) */
   if(INT&&p.dc&&p.dc.length)H.push(sec('decisoesP',`Decisões (${p.dc.length})`,`<div class="kv"><a class="muted" href="#decisoes-${esc(hk(p.id))}">Ver as ${p.dc.length} decisões desta pessoa →</a></div>`,true));   /* «Outras fontes» recolhido no fim (artifact v575, Tiago 13/12) */
@@ -1646,6 +1646,61 @@ function lbOpen(src,box,cap,boxes,key){
   el.classList.add('on');LB.prev=document.activeElement;el.querySelector('[data-x]').focus();
 }
 function lbClose(){const el=document.getElementById('lb');if(el)el.classList.remove('on');if(LB.prev&&LB.prev.focus)LB.prev.focus()}
+/* ===== «Evolução»: 1 foto por ano, em apresentação (pedido do Tiago 26/12). fotos.json: {img, ano, data, box?, ret?, ap?}.
+   «ret» = retrato 4:5 já recortado (img é o mesmo ficheiro); sem «ret», enquadra-se pela caixa. Só se carrega a foto à vista e a seguinte. ===== */
+const anoFoto=c=>(c.ap?'c. ':'')+c.ano;
+const fotosOrd=p=>(p.fo||[]).slice().sort((a,b)=>(a.ano-b.ano)||String(a.data||'').localeCompare(String(b.data||'')));
+/* idade só com ano de nascimento certo (4 algarismos, sem «c.», «antes de»…); com as duas datas completas conta o dia */
+function idadeFoto(p,c){const nb=String(p.nb||'').trim();if(!/^\d{4}$/.test(nb))return '';let a=c.ano-+nb;
+  const f=(p.f||[]).find(x=>x.tipo==='Nascimento'),n=f&&/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(String(f.data||'').trim()),d=/^\d{4}-(\d\d)-(\d\d)/.exec(c.data||'');
+  if(!c.ap&&n&&d&&n[3]===nb&&d[1]+d[2]<n[2]+n[1])a--;
+  if(a<0)return '';return (c.ap&&a>0?'c. ':'')+(a===0?'menos de 1 ano':a===1?'1 ano':a+' anos')}
+const legendaFoto=(p,c)=>[anoFoto(c),idadeFoto(p,c)].filter(Boolean).join(' · ');
+const EVO_MS=2800;
+function evoHtml(p,FO){const L=FO.map(c=>({img:c.img,box:c.ret?null:c.box||null,leg:legendaFoto(p,c),ano:anoFoto(c)}));
+  return `<div class="evo" tabindex="0" role="group" aria-roledescription="apresentação" aria-label="Evolução de ${esc(p.n||'')}" data-evo="${esc(JSON.stringify(L))}" data-i="0">`
+   +`<a class="evo-st" data-lb="${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" data-cap="${esc(L[0].leg)}" title="Ampliar a foto"><span class="evo-sl on"><img data-m="img/${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" alt="${esc((p.n||'')+', '+L[0].leg)}"></span><span class="evo-sl"><img alt=""></span></a>`
+   +`<div class="evo-leg mono" aria-live="polite">${esc(L[0].leg)}</div>`
+   +`<div class="evo-ctl"><button type="button" class="btn small" data-evo-go="-1" aria-label="Foto anterior">‹</button><button type="button" class="btn small" data-evo-play aria-pressed="false">▶ Reproduzir</button><button type="button" class="btn small" data-evo-go="1" aria-label="Foto seguinte">›</button></div>`
+   +`<div class="evo-anos">${L.map((x,i)=>`<button type="button" data-evo-i="${i}" ${i?'':'aria-current="true"'} aria-label="${esc(x.leg)}">${esc(x.ano)}</button>`).join('')}</div></div>`}
+/* retrato pela caixa: recorte 4:5 à volta da caixa, dentro da imagem (sem caixa: object-fit cover do CSS) */
+function evoEnquadra(im){let b=null;try{b=JSON.parse(im.dataset.box||'null')}catch(e){}const W=im.naturalWidth,H=im.naturalHeight;
+  if(!b||!W||!H){im.removeAttribute('style');return}
+  let h=Math.max((b[3]-b[1])*H*1.12,(b[2]-b[0])*W*1.12*1.25,Math.min(H,320));h=Math.min(h,Math.max(H,W*1.25));const w=h*.8;
+  const clamp=(v,T,t)=>t>T?(T-t)/2:Math.max(0,Math.min(T-t,v));
+  const x=clamp((b[0]+b[2])/2*W-w/2,W,w),y=clamp((b[1]+b[3])/2*H-h/2,H,h);
+  Object.assign(im.style,{position:'absolute',width:W/w*100+'%',height:'auto',maxWidth:'none',left:-x/w*100+'%',top:-y/h*100+'%',objectFit:'fill'})}
+const evoUrl=img=>Promise.resolve(window.APP.url('img/'+img));
+function evoSeguinte(ev,L,i){const x=L[(i+1)%L.length];if(x&&!ev._pre?.has(x.img)){(ev._pre||=new Map()).set(x.img,1);evoUrl(x.img).then(u=>{if(u){const im=new Image();im.src=u}})}}
+function evoVai(ev,i){const L=JSON.parse(ev.dataset.evo),n=L.length;i=((i%n)+n)%n;const x=L[i],ped=ev._ped=(ev._ped||0)+1;ev.dataset.i=i;
+  ev.querySelector('.evo-leg').textContent=x.leg;
+  ev.querySelectorAll('[data-evo-i]').forEach(b=>{const s=+b.dataset.evoI===i;s?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');
+    if(s){const r=b.parentElement;r.scrollTo({left:b.offsetLeft-r.offsetLeft-r.clientWidth/2+b.offsetWidth/2,behavior:'auto'})}});
+  const st=ev.querySelector('.evo-st');st.dataset.lb=x.img;st.dataset.box=JSON.stringify(x.box);st.dataset.cap=x.leg;
+  return evoUrl(x.img).then(u=>new Promise(res=>{if(!u||ped!==ev._ped)return res();
+    const sl=[...st.querySelectorAll('.evo-sl')],novo=sl.find(s=>!s.classList.contains('on'))||sl[1],im=novo.querySelector('img');
+    const mostra=()=>{if(ped===ev._ped){evoEnquadra(im);sl.forEach(s=>s.classList.toggle('on',s===novo));im.alt=x.leg;sl.forEach(s=>{if(s!==novo)s.querySelector('img').alt=''});evoSeguinte(ev,L,i)}res()};
+    im.removeAttribute('data-m');im.dataset.box=JSON.stringify(x.box);
+    if(im.getAttribute('src')===u&&im.complete)return mostra();
+    im.onload=mostra;im.onerror=()=>res();im.src=u}))}
+function evoPara(ev){clearTimeout(ev._t);ev._on=false;const b=ev.querySelector('[data-evo-play]');if(b){b.textContent='▶ Reproduzir';b.setAttribute('aria-pressed','false')}}
+function evoToca(ev){const n=JSON.parse(ev.dataset.evo).length;ev._on=true;const b=ev.querySelector('[data-evo-play]');b.textContent='❚❚ Pausar';b.setAttribute('aria-pressed','true');
+  const passo=()=>{ev._t=setTimeout(()=>{if(!ev._on)return;if(!ev.isConnected||ev.offsetParent===null)return evoPara(ev);
+    evoVai(ev,+ev.dataset.i+1).then(()=>{if(!ev._on)return;if(+ev.dataset.i===n-1)return evoPara(ev);passo()})},EVO_MS)};
+  if(+ev.dataset.i===n-1)evoVai(ev,0).then(()=>{if(ev._on)passo()});else passo()}
+/* a primeira foto vem pelo data-m (APP.media); ao carregar, enquadra-se e pede-se já a seguinte */
+document.addEventListener('load',e=>{const im=e.target;if(!im.matches||!im.matches('.evo-sl.on img[data-m]'))return;const ev=im.closest('.evo');evoEnquadra(im);evoSeguinte(ev,JSON.parse(ev.dataset.evo),+ev.dataset.i)},true);
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.evo [data-evo-go],.evo [data-evo-play],.evo [data-evo-i]');if(!t)return;const ev=t.closest('.evo');
+  if(t.hasAttribute('data-evo-play'))return ev._on?evoPara(ev):evoToca(ev);
+  evoPara(ev);evoVai(ev,t.hasAttribute('data-evo-i')?+t.dataset.evoI:+ev.dataset.i+ +t.dataset.evoGo)});
+document.addEventListener('keydown',e=>{const ev=e.target.closest&&e.target.closest('.evo');if(!ev||e.altKey||e.ctrlKey||e.metaKey)return;
+  const d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;if(!d)return;e.preventDefault();e.stopPropagation();evoPara(ev);evoVai(ev,+ev.dataset.i+d)});
+let EVO_TQ=null,EVO_DESL=0;
+document.addEventListener('touchstart',e=>{const st=e.target.closest&&e.target.closest('.evo-st');EVO_TQ=st&&e.touches.length===1?{ev:st.closest('.evo'),x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+document.addEventListener('touchend',e=>{const q=EVO_TQ;EVO_TQ=null;if(!q)return;const t=e.changedTouches[0],dx=t.clientX-q.x,dy=t.clientY-q.y;
+  if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy))return;EVO_DESL=Date.now();evoPara(q.ev);evoVai(q.ev,+q.ev.dataset.i+(dx<0?1:-1))},{passive:true});
+/* depois de deslizar, o clique que o telemóvel gera não abre o visor */
+document.addEventListener('click',e=>{if(Date.now()-EVO_DESL<500&&e.target.closest&&e.target.closest('.evo-st')){e.preventDefault();e.stopImmediatePropagation()}},true);
 // imagens privadas: o visor pede o URL assinado ao app.js
 document.addEventListener('click',ev=>{const g=ev.target.closest('[data-rcgo]');if(g){ev.preventDefault();const e=document.getElementById(g.dataset.rcgo);if(e){let d=e.closest('details');while(d){d.open=true;d=d.parentElement&&d.parentElement.closest('details')}e.scrollIntoView({block:'center',behavior:'smooth'})}return}
   const b=ev.target.closest('[data-lb]');if(!b)return;ev.preventDefault();let box=null;try{box=JSON.parse(b.dataset.box||'null')}catch(e){}let bs=null;try{bs=JSON.parse(b.dataset.boxes||'null')}catch(e){}

@@ -480,3 +480,17 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .webcap.reduzida .frame{max-height:240px}
 .fxl .webcap.recorte .frame,.webcap.recorte .frame{max-height:none}.webcap.recorte .frame.aparada{overflow:visible}
 .estim{font-size:.85rem;margin:2px 0}
+
+/* «Evolução» (fotos por ano na ficha, 26/12) */
+.evo{flex:0 0 auto;width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;outline-offset:4px}
+.evo-st{position:relative;display:block;width:min(100%,320px);aspect-ratio:4/5;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);cursor:zoom-in;touch-action:pan-y}
+.evo-sl{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .7s ease}
+.evo-sl.on{opacity:1}
+.evo-sl img{display:block;width:100%;height:100%;object-fit:cover}
+.evo-leg{font-size:.95rem;font-variant-numeric:tabular-nums}
+.evo-ctl{display:flex;gap:8px}.evo-ctl button{min-height:36px;min-width:44px}
+.evo-anos{display:flex;gap:4px;max-width:100%;overflow-x:auto;padding:2px}
+.evo-anos button{flex:0 0 auto;min-height:32px;padding:4px 8px;font:inherit;font-size:.75rem;color:var(--muted);background:none;border:0;border-bottom:2px solid var(--line);cursor:pointer}
+.evo-anos button[aria-current]{color:inherit;border-bottom-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.evo-sl{transition:none}}
+.evo-minis{display:flex;gap:8px;max-width:100%;min-width:0;overflow-x:auto;padding:2px}.evo-minis>.foto{height:auto}
