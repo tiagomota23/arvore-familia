@@ -494,3 +494,17 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .evo-anos button[aria-current]{color:inherit;border-bottom-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.evo-sl{transition:none}}
 .evo-minis{display:flex;gap:8px;max-width:100%;min-width:0;overflow-x:auto;padding:2px}.evo-minis>.foto{height:auto}
+
+/* botão de fotografia nas caixas da árvore e «Evolução» sobreposta (26/12) */
+.tfoto{display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:flex-start;width:28px;height:24px;padding:0;background:var(--panel);color:var(--accent);border:1px solid var(--line);border-radius:var(--r-s);cursor:pointer}
+.tfoto svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.tfoto:hover{border-color:var(--accent)}
+.tn1>.tfoto{align-self:center;margin-left:4px;width:22px;height:20px}
+.tn1>.tfoto svg{width:14px;height:14px}
+.tn1>.tfoto{position:relative}
+.tin.compact .tb:not(.cx):has(>.tn1>.tfoto){max-width:142px}
+@media (pointer:coarse){.tfoto{width:34px;height:28px}.tn1>.tfoto::after{content:'';position:absolute;inset:-7px -5px}}
+#evomodal .pmbox{width:min(480px,100%);max-height:96dvh}
+#evomodal h2{margin-right:40px}
+#evomodal .evo-st{width:min(100%,420px,max(200px,calc((96dvh - 230px) * .8)));cursor:default}
+.evo.um .evo-ctl,.evo.um .evo-anos{display:none}

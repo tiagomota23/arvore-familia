@@ -522,9 +522,9 @@ function tbox(id,cls,tk){
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
   const tx=`<button class="tn" data-go="${esc(q.id)}" title="${esc(q.n)}" aria-label="${esc(q.n)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ${CPERFIL?'ancorar':'centrar'} aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
-  const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}</span>`;
+  const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}${fotoBtn(q)}</span>`;
   const nL=String(q.n||'').length,nw=nL<=32?'':nL<=51?' nw1':nL<=70?' nw2':nL<=90?' nw3':' nw4';   /* nome comprido: 1.º alargar a caixa (até 360px), 2.º letra um pouco menor, 3.º reticências às 3 linhas (Tiago 18/12) */
-  return `<div class="tb ${cls||''}${nw}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':q.id===ancCj()?' ancj':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar caixa" title="Fechar caixa">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="tba${q.id===ancCj()?' cj':''}" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}</div>`;
+  return `<div class="tb ${cls||''}${nw}${q.id===EGO?' ego':''}${q.id===ancA()?' anc':q.id===ancCj()?' ancj':''}${ft?' hasft':''}${ok} sx-${esc(q.s||'')}"${k} data-pid="${esc(q.id)}"${okt}>${n1}<button type="button" class="tbx" aria-label="Fechar caixa" title="Fechar caixa">×</button>${q.id===ancA()?`<span class="tba cur" role="img" aria-label="${ANCL[0]}" title="${ANCL[0]}">⚓\uFE0E</span>`:`<button type="button" class="tba${q.id===ancCj()?' cj':''}" data-anc="${esc(q.id)}" aria-label="${ANCL[1]}" title="${ANCL[1]}">⚓\uFE0E</button>`}${ft?ft+'<div class="tbt">'+tx+'</div>':tx}${fotoBtn(q)}</div>`;
 }
 let TREE_RO=null,TREE_EXP=new Map(),TREE_EXP_A=null,TREE_KEEP=null,TREE_LAST_A=null;   // níveis expandidos na árvore (Tiago, 22/11)
 let tin0=null;
@@ -1314,6 +1314,7 @@ function docPagFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,to
 const FICHA_MODELO=[
   {k:'cabecalho'},                                   // nome, datas, foto, âmbito
   {k:'linha'},{k:'familia'},                          // linha de parentesco; pais, cônjuges, filhos, irmãos (+ prova da filiação)
+  {k:'fotos'},                                       // fotos e «Evolução», antes dos factos (Tiago 26/12)
   {k:'factos'},                                      // factos por ordem cronológica, cada um com o recorte que o sustenta
   {k:'contrib'},{k:'questoes'},{k:'notas'},{k:'confirmacoes'},
   {k:'extracoes',so:'tiago'},{k:'corresp',so:'tiago'},
@@ -1676,7 +1677,7 @@ function evoVai(ev,i){const L=JSON.parse(ev.dataset.evo),n=L.length;i=((i%n)+n)%
   ev.querySelector('.evo-leg').textContent=x.leg;
   ev.querySelectorAll('[data-evo-i]').forEach(b=>{const s=+b.dataset.evoI===i;s?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');
     if(s){const r=b.parentElement;r.scrollTo({left:b.offsetLeft-r.offsetLeft-r.clientWidth/2+b.offsetWidth/2,behavior:'auto'})}});
-  const st=ev.querySelector('.evo-st');st.dataset.lb=x.img;st.dataset.box=JSON.stringify(x.box);st.dataset.cap=x.leg;
+  const st=ev.querySelector('.evo-st');if(!ev.closest('#evomodal'))st.dataset.lb=x.img;st.dataset.box=JSON.stringify(x.box);st.dataset.cap=x.leg;
   return evoUrl(x.img).then(u=>new Promise(res=>{if(!u||ped!==ev._ped)return res();
     const sl=[...st.querySelectorAll('.evo-sl')],novo=sl.find(s=>!s.classList.contains('on'))||sl[1],im=novo.querySelector('img');
     const mostra=()=>{if(ped===ev._ped){evoEnquadra(im);sl.forEach(s=>s.classList.toggle('on',s===novo));im.alt=x.leg;sl.forEach(s=>{if(s!==novo)s.querySelector('img').alt=''});evoSeguinte(ev,L,i)}res()};
@@ -1701,6 +1702,29 @@ document.addEventListener('touchend',e=>{const q=EVO_TQ;EVO_TQ=null;if(!q)return
   if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy))return;EVO_DESL=Date.now();evoPara(q.ev);evoVai(q.ev,+q.ev.dataset.i+(dx<0?1:-1))},{passive:true});
 /* depois de deslizar, o clique que o telemóvel gera não abre o visor */
 document.addEventListener('click',e=>{if(Date.now()-EVO_DESL<500&&e.target.closest&&e.target.closest('.evo-st')){e.preventDefault();e.stopImmediatePropagation()}},true);
+/* botão de fotografia nas caixas da árvore → «Evolução» por cima da árvore (Tiago 26/12); só em quem tem fotos */
+const ICO_FOTO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const fotoBtn=q=>q&&(q.fo||[]).length?`<button type="button" class="tfoto" data-fotos="${esc(q.id)}" title="Ver fotos" aria-label="Ver fotos de ${esc(q.n||'')}" aria-haspopup="dialog">${ICO_FOTO}</button>`:'';
+/* quando o fotos.json chega depois de a árvore estar desenhada (artifact) */
+function marcaFotos(){const tin=document.getElementById('tin');if(!tin)return;let n=0;
+  tin.querySelectorAll('.tb[data-pid]').forEach(b=>{if(b.querySelector('.tfoto'))return;const q=BY[b.dataset.pid],h=fotoBtn(q);if(!h)return;b.insertAdjacentHTML('beforeend',h);b.querySelector(':scope>.tn1')?.insertAdjacentHTML('beforeend',h);n++});
+  if(n&&tin._draw)tin._draw()}
+let EVOM=null;
+function evoFecha(foco){const m=document.getElementById('evomodal');if(!m)return;const ev=m.querySelector('.evo');if(ev)evoPara(ev);m.remove();const o=EVOM;EVOM=null;
+  if(foco!==false&&o){const b=o.el.isConnected?o.el:[...document.querySelectorAll(`#tin [data-fotos="${CSS.escape(o.id)}"]`)].find(x=>x.offsetParent);b&&b.focus({preventScroll:true})}}
+function evoAbre(id,origem){const q=BY[id],FO=q?fotosOrd(q):[];if(!FO.length)return;evoFecha(false);EVOM={el:origem,id:String(id)};
+  const m=document.createElement('div');m.id='evomodal';m.className='pmodal';
+  m.innerHTML=`<div class="pmbox" role="dialog" aria-modal="true" aria-labelledby="evotit"><button type="button" class="mx" aria-label="Fechar">✕</button><h2 id="evotit">${esc(q.n||'')}</h2>${evoHtml(q,FO)}</div>`;
+  const ev=m.querySelector('.evo'),st=ev.querySelector('.evo-st');ev.classList.toggle('um',FO.length<2);st.removeAttribute('data-lb');st.removeAttribute('title');
+  document.body.appendChild(m);if(window.APP&&APP.media)APP.media(m);
+  m.addEventListener('click',e=>{if(e.target===m||e.target.closest('.mx'))evoFecha()});
+  ev.focus({preventScroll:true})}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fotos]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();evoAbre(b.dataset.fotos,b)},true);
+document.addEventListener('keydown',e=>{const m=document.getElementById('evomodal');if(!m)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();return evoFecha()}
+  if(e.key==='Tab'){const F=[...m.querySelectorAll('button,.evo')].filter(x=>x.offsetParent);if(!F.length)return;const i=F.indexOf(document.activeElement),j=i<0?0:(i+(e.shiftKey?-1:1)+F.length)%F.length;e.preventDefault();F[j].focus();return}
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.target.closest?.('.evo')){const ev=m.querySelector('.evo');e.preventDefault();e.stopImmediatePropagation();evoPara(ev);evoVai(ev,+ev.dataset.i+(e.key==='ArrowLeft'?-1:1))}},true);
+window.addEventListener('hashchange',()=>evoFecha(false));
 // imagens privadas: o visor pede o URL assinado ao app.js
 document.addEventListener('click',ev=>{const g=ev.target.closest('[data-rcgo]');if(g){ev.preventDefault();const e=document.getElementById(g.dataset.rcgo);if(e){let d=e.closest('details');while(d){d.open=true;d=d.parentElement&&d.parentElement.closest('details')}e.scrollIntoView({block:'center',behavior:'smooth'})}return}
   const b=ev.target.closest('[data-lb]');if(!b)return;ev.preventDefault();let box=null;try{box=JSON.parse(b.dataset.box||'null')}catch(e){}let bs=null;try{bs=JSON.parse(b.dataset.boxes||'null')}catch(e){}
