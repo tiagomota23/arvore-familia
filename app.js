@@ -159,6 +159,9 @@
     },
   };
   const OBJ = new Map(), EM_CURSO = new Map();   // caminho → object URL (desta página) · caminho → descarga em curso
+  // fotos de perfil (img/fotos/<nome>) mudam de conteúdo com o MESMO nome (27/12): com rede, a 1.ª vez em cada abertura vem do servidor;
+  // a cópia guardada só serve sem rede ou se a descarga falhar. As outras imagens têm nome novo quando mudam.
+  const FRESCAS = new Set(), velha = p => /^img\/fotos\/[^/]+$/.test(p) && !FRESCAS.has(p) && !semRede();
   const ehImg = p => /^img\//.test(String(p || ''));
   const SIMULA_OFFLINE = DEMO && Q.has('offline');   // só para testar em localhost: ?demo&offline
   const semRede = () => SIMULA_OFFLINE || navigator.onLine === false;
@@ -176,7 +179,9 @@
         const r = await fetch(u, { credentials: 'omit', cache: 'no-store' }); if (!r.ok) return null;
         const b = await r.blob(); if (!b.size || /^(text|application\/json)/.test(b.type)) return null;
         await imgCache.put(p, b);
-        if (!OBJ.has(p)) OBJ.set(p, URL.createObjectURL(b));
+        const antes = OBJ.get(p);
+        if (!antes || velha(p)) { OBJ.set(p, URL.createObjectURL(b)); if (antes) setTimeout(() => URL.revokeObjectURL(antes), 60e3); }
+        FRESCAS.add(p);
         return OBJ.get(p);
       } catch (e) { return null; } finally { EM_CURSO.delete(p); }
     })();
@@ -185,7 +190,7 @@
   // tudo o que é pessoal neste dispositivo (a âncora por email, arv-anc-u:*, fica: preferência do utilizador)
   async function limpaPessoal() {
     for (const u of OBJ.values()) { try { URL.revokeObjectURL(u); } catch (e) {} }
-    OBJ.clear(); EM_CURSO.clear(); signed.clear(); for (const k in VER) delete VER[k];
+    OBJ.clear(); EM_CURSO.clear(); FRESCAS.clear(); signed.clear(); for (const k in VER) delete VER[k];
     await Promise.all([cache.clear(), imgCache.clear()]);
   }
   // os dados guardados pertencem a uma só conta: se entrar outra (ou não se souber de quem são), apagam-se primeiro
@@ -322,25 +327,25 @@
     if (!els.length) return;
     const paths = [...new Set(els.map(e => e.dataset.m || e.dataset.mh))];
     const loc = new Map();
-    await Promise.all(paths.map(async p => { const u = await imagemLocal(p); if (u) loc.set(p, u); }));
+    await Promise.all(paths.map(async p => { if (velha(p)) return; const u = await imagemLocal(p); if (u) loc.set(p, u); }));
     await assina(paths.filter(p => !loc.has(p)));
     for (const e of els) {
       const p = e.dataset.m || e.dataset.mh, l = loc.get(p), u = signed.get(p);
       if (e.dataset.m) {
         if (l) e.src = l;
-        else if (u) imagemRede(p, u).then(o => { if (e.dataset.m === p) e.src = o || u; });
+        else if (u) imagemRede(p, u).then(async o => { const s = o || await imagemLocal(p) || u; if (e.dataset.m === p) e.src = s; });
         else e.src = PH();
       } else if (l || u) e.href = l || u;
     }
   }
 
   async function url(p) {   // URL de uma imagem (visor dos assentos) ou de um bloco de fichas (fichas/…: sem cache de imagens)
-    if (ehImg(p)) { const l = await imagemLocal(p); if (l) return l; }
+    if (ehImg(p) && !velha(p)) { const l = await imagemLocal(p); if (l) return l; }
     await assina([p]);
     const u = signed.get(p);
     if (!ehImg(p)) return u;
-    if (!u) return PH();
-    return (await imagemRede(p, u)) || u;
+    if (!u) return (await imagemLocal(p)) || PH();
+    return (await imagemRede(p, u)) || (await imagemLocal(p)) || u;
   }
   // ===== fim OFFLINE (imagens)
 
