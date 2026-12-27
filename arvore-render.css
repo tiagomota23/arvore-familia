@@ -487,7 +487,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .evo-sl{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .25s ease}
 .evo-sl.on{opacity:1}
 .evo-sl img{display:block;width:100%;height:100%;object-fit:cover}
-.evo-leg{font-size:.95rem;font-variant-numeric:tabular-nums}
+.evo-leg{flex:0 0 auto;height:1.4em;line-height:1.4;white-space:nowrap;font-size:.95rem;font-variant-numeric:tabular-nums}   /* por cima da foto, sempre 1 linha: a foto não salta (Tiago 27/12) */
 .evo-ctl{display:flex;gap:8px}.evo-ctl button{min-height:36px;min-width:44px}
 .evo-anos{display:flex;gap:4px;max-width:100%;overflow-x:auto;padding:2px}
 .evo-anos button{flex:0 0 auto;min-height:32px;padding:4px 8px;font:inherit;font-size:.75rem;color:var(--muted);background:none;border:0;border-bottom:2px solid var(--line);cursor:pointer}
@@ -505,6 +505,7 @@ table.op td,table.op th{padding:4px 12px 4px 0;text-align:left;border-bottom:1px
 .tin.compact .tb:not(.cx):has(>.tn1>.tfoto){max-width:142px}
 @media (pointer:coarse){.tfoto{width:34px;height:28px}.tn1>.tfoto::after{content:'';position:absolute;inset:-7px -5px}}
 #evomodal .pmbox{width:min(480px,100%);max-height:96dvh}
-#evomodal h2{margin-right:40px}
-#evomodal .evo-st{width:min(100%,420px,max(200px,calc((96dvh - 230px) * .8)));cursor:default}
+#evomodal h2{margin-right:40px}#evomodal .evo{clear:both}   /* a legenda nunca fica por baixo do × */
+#evomodal .evo-st{width:min(100%,420px,max(200px,calc((96dvh - 245px) * .8)));cursor:default}
+@media (max-width:360px){.evo-leg{font-size:.85rem}}
 .evo.um .evo-ctl,.evo.um .evo-anos{display:none}

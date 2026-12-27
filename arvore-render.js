@@ -1663,8 +1663,8 @@ function evoHtml(p,FO){const tot={},vez={};FO.forEach(c=>tot[c.ano]=(tot[c.ano]|
   /* um botão por ano: vai à 1.ª foto do ano; «c.» só se todas as desse ano forem estimadas */
   const anos=FO.map((c,i)=>i&&FO[i-1].ano===c.ano?'':`<button type="button" data-evo-i="${i}" ${i?'':'aria-current="true"'} aria-label="${esc(legendaFoto(p,c)+(tot[c.ano]>1?`, ${tot[c.ano]} fotos`:''))}">${esc(anoFoto({ano:c.ano,ap:FO.every(o=>o.ano!==c.ano||o.ap)}))}</button>`).join('');
   return `<div class="evo" tabindex="0" role="group" aria-roledescription="apresentação" aria-label="Evolução de ${esc(p.n||'')}" data-evo="${esc(JSON.stringify(L))}" data-i="0">`
-   +`<a class="evo-st" data-lb="${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" data-cap="${esc(L[0].leg)}" title="Ampliar a foto"><span class="evo-sl on"><img data-m="img/${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" alt="${esc((p.n||'')+', '+L[0].leg)}"></span><span class="evo-sl"><img alt=""></span></a>`
    +`<div class="evo-leg mono" aria-live="polite">${esc(L[0].leg)}</div>`
+   +`<a class="evo-st" data-lb="${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" data-cap="${esc(L[0].leg)}" title="Ampliar a foto"><span class="evo-sl on"><img data-m="img/${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" alt="${esc((p.n||'')+', '+L[0].leg)}"></span><span class="evo-sl"><img alt=""></span></a>`
    +`<div class="evo-ctl"><button type="button" class="btn small" data-evo-go="-1" aria-label="Foto anterior">‹</button><button type="button" class="btn small" data-evo-play aria-pressed="false">▶ Reproduzir</button><button type="button" class="btn small" data-evo-go="1" aria-label="Foto seguinte">›</button></div>`
    +`<div class="evo-anos">${anos}</div></div>`}
 /* retrato pela caixa: recorte 4:5 à volta da caixa, dentro da imagem (sem caixa: object-fit cover do CSS) */
