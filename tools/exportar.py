@@ -318,7 +318,7 @@ def main():
             if L:
                 p['wc'] = L; n_wc += len(L)
         print(f'web.json: {n_wc} capturas de sites')
-    # fotos das pessoas (fotos.json: pessoa → [{img, ano, data, box}]; uma por ano; Tiago 20/12: vivos permitidos nas duas páginas)
+    # fotos das pessoas (fotos.json: pessoa → [{img, ano, data, box}]; até duas por ano; Tiago 20/12: vivos permitidos nas duas páginas)
     fj = site / 'fotos.json'
     if fj.exists():
         FJ = json.loads(fj.read_text()); n_fo = 0

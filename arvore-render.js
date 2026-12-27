@@ -1647,7 +1647,7 @@ function lbOpen(src,box,cap,boxes,key){
   el.classList.add('on');LB.prev=document.activeElement;el.querySelector('[data-x]').focus();
 }
 function lbClose(){const el=document.getElementById('lb');if(el)el.classList.remove('on');if(LB.prev&&LB.prev.focus)LB.prev.focus()}
-/* ===== «Evolução»: 1 foto por ano, em apresentação (pedido do Tiago 26/12). fotos.json: {img, ano, data, box?, ret?, ap?}.
+/* ===== «Evolução»: até 2 fotos por pessoa e ano, em apresentação; a fila tem um botão por ano (Tiago 26/12 e 27/12). fotos.json: {img, ano, data, box?, ret?, ap?}.
    «ret» = retrato 4:5 já recortado (img é o mesmo ficheiro); sem «ret», enquadra-se pela caixa. Só se carrega a foto à vista e as 3 seguintes. ===== */
 const anoFoto=c=>(c.ap?'c. ':'')+c.ano;
 const fotosOrd=p=>(p.fo||[]).slice().sort((a,b)=>(a.ano-b.ano)||String(a.data||'').localeCompare(String(b.data||'')));
@@ -1658,12 +1658,15 @@ function idadeFoto(p,c){const nb=String(p.nb||'').trim();if(!/^\d{4}$/.test(nb))
   if(a<0)return '';return (c.ap&&a>0?'c. ':'')+(a===0?'menos de 1 ano':a===1?'1 ano':a+' anos')}
 const legendaFoto=(p,c)=>[anoFoto(c),idadeFoto(p,c)].filter(Boolean).join(' · ');
 const EVO_MS=1000;
-function evoHtml(p,FO){const L=FO.map(c=>({img:c.img,box:c.ret?null:c.box||null,leg:legendaFoto(p,c),ano:anoFoto(c)}));
+function evoHtml(p,FO){const tot={},vez={};FO.forEach(c=>tot[c.ano]=(tot[c.ano]||0)+1);
+  const L=FO.map(c=>({img:c.img,box:c.ret?null:c.box||null,y:c.ano,leg:legendaFoto(p,c)+(tot[c.ano]>1?` · ${vez[c.ano]=(vez[c.ano]||0)+1} de ${tot[c.ano]}`:'')}));
+  /* um botão por ano: vai à 1.ª foto do ano; «c.» só se todas as desse ano forem estimadas */
+  const anos=FO.map((c,i)=>i&&FO[i-1].ano===c.ano?'':`<button type="button" data-evo-i="${i}" ${i?'':'aria-current="true"'} aria-label="${esc(legendaFoto(p,c)+(tot[c.ano]>1?`, ${tot[c.ano]} fotos`:''))}">${esc(anoFoto({ano:c.ano,ap:FO.every(o=>o.ano!==c.ano||o.ap)}))}</button>`).join('');
   return `<div class="evo" tabindex="0" role="group" aria-roledescription="apresentação" aria-label="Evolução de ${esc(p.n||'')}" data-evo="${esc(JSON.stringify(L))}" data-i="0">`
    +`<a class="evo-st" data-lb="${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" data-cap="${esc(L[0].leg)}" title="Ampliar a foto"><span class="evo-sl on"><img data-m="img/${esc(L[0].img)}" data-box="${esc(JSON.stringify(L[0].box))}" alt="${esc((p.n||'')+', '+L[0].leg)}"></span><span class="evo-sl"><img alt=""></span></a>`
    +`<div class="evo-leg mono" aria-live="polite">${esc(L[0].leg)}</div>`
    +`<div class="evo-ctl"><button type="button" class="btn small" data-evo-go="-1" aria-label="Foto anterior">‹</button><button type="button" class="btn small" data-evo-play aria-pressed="false">▶ Reproduzir</button><button type="button" class="btn small" data-evo-go="1" aria-label="Foto seguinte">›</button></div>`
-   +`<div class="evo-anos">${L.map((x,i)=>`<button type="button" data-evo-i="${i}" ${i?'':'aria-current="true"'} aria-label="${esc(x.leg)}">${esc(x.ano)}</button>`).join('')}</div></div>`}
+   +`<div class="evo-anos">${anos}</div></div>`}
 /* retrato pela caixa: recorte 4:5 à volta da caixa, dentro da imagem (sem caixa: object-fit cover do CSS) */
 function evoEnquadra(im){let b=null;try{b=JSON.parse(im.dataset.box||'null')}catch(e){}const W=im.naturalWidth,H=im.naturalHeight;
   if(!b||!W||!H){im.removeAttribute('style');return}
@@ -1675,7 +1678,7 @@ const evoUrl=img=>Promise.resolve(window.APP.url('img/'+img));
 function evoSeguinte(ev,L,i){ev._pre||=new Map();for(let k=1;k<=3;k++){const x=L[(i+k)%L.length];if(x&&!ev._pre.has(x.img)){const im=new Image();ev._pre.set(x.img,im);evoUrl(x.img).then(u=>{if(u){im.src=u;im.decode?.().catch(()=>{})}})}}}
 function evoVai(ev,i){const L=JSON.parse(ev.dataset.evo),n=L.length;i=((i%n)+n)%n;const x=L[i],ped=ev._ped=(ev._ped||0)+1;ev.dataset.i=i;
   ev.querySelector('.evo-leg').textContent=x.leg;
-  ev.querySelectorAll('[data-evo-i]').forEach(b=>{const s=+b.dataset.evoI===i;s?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');
+  ev.querySelectorAll('[data-evo-i]').forEach(b=>{const s=L[+b.dataset.evoI].y===x.y;s?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');
     if(s){const r=b.parentElement;r.scrollTo({left:b.offsetLeft-r.offsetLeft-r.clientWidth/2+b.offsetWidth/2,behavior:'auto'})}});
   const st=ev.querySelector('.evo-st');if(!ev.closest('#evomodal'))st.dataset.lb=x.img;st.dataset.box=JSON.stringify(x.box);st.dataset.cap=x.leg;
   return evoUrl(x.img).then(u=>new Promise(res=>{if(!u||ped!==ev._ped)return res();
