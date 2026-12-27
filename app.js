@@ -322,20 +322,27 @@
       setTimeout(() => falta.forEach(p => signed.delete(p)), 50 * 60e3);
     } catch (e) {}
   }
+  const ehPerfil = p => /^img\/fotos\/[^/]+$/.test(String(p || ''));
   async function media(root) {
     const els = [...root.querySelectorAll('[data-m],[data-mh]')];
     if (!els.length) return;
     const paths = [...new Set(els.map(e => e.dataset.m || e.dataset.mh))];
+    // foto de perfil: nunca sem src enquanto espera (senão vê-se uma imagem partida). Só nelas: nos documentos o recorte lê o 1.º «load»
+    for (const e of els) if (ehPerfil(e.dataset.m) && !e.getAttribute('src')) e.src = PH();
     const loc = new Map();
-    await Promise.all(paths.map(async p => { if (velha(p)) return; const u = await imagemLocal(p); if (u) loc.set(p, u); }));
-    await assina(paths.filter(p => !loc.has(p)));
+    await Promise.all(paths.map(async p => { const u = await imagemLocal(p); if (u) loc.set(p, u); }));
+    for (const e of els) { const l = loc.get(e.dataset.m); if (l) e.src = l; }   // a cópia guardada vê-se já, mesmo que venha outra
+    await assina(paths.filter(p => !loc.has(p) || velha(p)));
     for (const e of els) {
       const p = e.dataset.m || e.dataset.mh, l = loc.get(p), u = signed.get(p);
       if (e.dataset.m) {
-        if (l) e.src = l;
-        else if (u) imagemRede(p, u).then(async o => { const s = o || await imagemLocal(p) || u; if (e.dataset.m === p) e.src = s; });
-        else e.src = PH();
-      } else if (l || u) e.href = l || u;
+        if (u && (!l || velha(p))) imagemRede(p, u).then(o => {
+          if (e.dataset.m !== p) return;
+          if (!o && ehPerfil(p)) e.onerror = () => { e.onerror = null; e.src = PH(); };
+          e.src = o || l || u;
+        });
+        else if (!l) e.src = PH();
+      } else if (u || l) e.href = velha(p) && u ? u : l || u;
     }
   }
 
