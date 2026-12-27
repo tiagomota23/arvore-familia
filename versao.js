@@ -1,3 +1,3 @@
 // Gerado por tools/versao.sh — não editar à mão. Mostra a versão no ecrã de carregamento.
-window.VERSAO = { cache: 'arvore-v219', commit: '0d3120f', em: '26/12/2026 14:21' };
+window.VERSAO = { cache: 'arvore-v220', commit: 'f8694ea', em: '27/12/2026 14:32' };
 (function () { var e = document.getElementById('versao'); if (e) e.textContent = 'versão ' + VERSAO.cache.replace('arvore-', '') + ' · ' + VERSAO.commit; })();
