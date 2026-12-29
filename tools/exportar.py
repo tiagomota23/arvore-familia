@@ -202,6 +202,25 @@ def limpa_fichas(sb, k, atuais, margem=FICHAS_MARGEM):
         pedido('DELETE', f'{sb}/storage/v1/object/arvore', k, json.dumps({'prefixes': velhos[i:i + 100]}).encode())
     return len(velhos)
 
+def por_enviar(paths, img_dir, existe):
+    """Imagens a enviar: as que faltam no bucket e as refeitas com o mesmo nome. «existe»: caminho → (tamanho, eTag) da lista do bucket.
+    Compara o conteúdo (o eTag de um envio simples é o md5), não só o tamanho: uma correção com o mesmo tamanho não seguia (29/12).
+    eTag que não seja um md5 (envio por partes) → só o tamanho."""
+    out = []
+    for p in paths:
+        f = img_dir / p[4:]
+        if not f.is_file():
+            continue
+        if p not in existe:
+            out.append(p)
+            continue
+        tam, tag = existe[p]
+        if tam is not None and tam != f.stat().st_size:
+            out.append(p)
+        elif re.fullmatch(r'[0-9a-f]{32}', tag) and tag != hashlib.md5(f.read_bytes()).hexdigest():
+            out.append(p)
+    return out
+
 def enviar(camadas, img_dir, paths, fichas=None, R=None):
     sb, k = url_supabase(), chave()
     # fichas ANTES da camada: quando a webapp vê a versão nova, os blocos dessa versão já lá estão
@@ -227,22 +246,24 @@ def enviar(camadas, img_dir, paths, fichas=None, R=None):
     if fichas:
         print(f'fichas: {limpa_fichas(sb, k, set(fichas))} blocos antigos apagados')
     # imagens: envia só as que faltam (lista do bucket por pasta)
-    existe = {}   # caminho → tamanho no bucket (imagem refeita com o mesmo nome muda de tamanho: reenvia)
+    existe = {}   # caminho → (tamanho, eTag) no bucket
     for pasta in sorted({p.rsplit('/', 1)[0] for p in paths}):
         off = 0
         while True:
             L = pedido('POST', f'{sb}/storage/v1/object/list/arvore', k, json.dumps({'prefix': pasta, 'limit': 1000, 'offset': off}).encode()) or []
-            existe.update({f'{pasta}/{x["name"]}': (x.get('metadata') or {}).get('size') for x in L})
+            for x in L:
+                md = x.get('metadata') or {}
+                existe[f'{pasta}/{x["name"]}'] = (md.get('size'), str(md.get('eTag') or '').strip('"'))
             if len(L) < 1000:
                 break
             off += 1000
-    novas = [p for p in paths if (img_dir / p[4:]).is_file() and (p not in existe or (existe[p] is not None and existe[p] != (img_dir / p[4:]).stat().st_size))]
+    novas = por_enviar(paths, img_dir, existe)
     for i, p in enumerate(novas, 1):
         f = img_dir / p[4:]
         tipo = 'image/png' if f.suffix.lower() == '.png' else 'image/jpeg'
         pedido('POST', f'{sb}/storage/v1/object/arvore/{urllib.parse.quote(p)}', k, f.read_bytes(), tipo, {'x-upsert': 'true'})
         print(f'  imagem {i}/{len(novas)}: {p}')
-    print(f'imagens: {len(novas)} novas ou alteradas (tamanho), {len(paths) - len(novas)} já lá estavam')
+    print(f'imagens: {len(novas)} novas ou alteradas (conteúdo), {len(paths) - len(novas)} já lá estavam')
 
 def hidrata_trans(d, site):
     """Transcrições separadas (Árvore 29/11): data.json tem ig[].tid e site/trans.json = {tid: texto}. Repõe ig[].trans para a webapp não mudar."""
