@@ -483,7 +483,7 @@
     return '';
   }
   const resumoC = c => {
-    if (c.op === 'nova_pessoa') { const n = c.nova_pessoa || {}; return `${REL[n.relacao] || n.relacao}: ${n.nome || ''}`; }
+    if (c.op === 'nova_pessoa') { const n = c.nova_pessoa || {}; return `${n.relacao === 'conjuge' && (n.sexo === 'M' || n.sexo === 'F') ? (n.sexo === 'M' ? 'marido' : 'mulher') : REL[n.relacao] || n.relacao}: ${n.nome || ''}`; }
     const f = c.facto || c.antes || {}; return [f.tipo, f.data, f.local, f.valor].filter(Boolean).join(' · ');
   };
   const estadoC = c => `<span class="pill cst-${esc(c.estado)}">${esc(ESTADO_C[c.estado] || c.estado)}</span>${c.razao ? ` <span class="muted">— ${esc(c.razao)}</span>` : c.estado === 'bloqueada_revisao' && c.aviso ? ` <span class="muted">— ${esc(c.aviso)}</span>` : ''}`;
@@ -577,6 +577,9 @@
   // Utilizadores agrupados por família, ordenados pela distância de parentesco ao gestor; tocar num nome muda-o.
   const nome1 = id => String(ARV.nome(id) || '').replace(/^D\.\s+/, '').replace(/\(.*?\)/g, '').trim().split(/\s+/);
   const anoCas = m => { const f = (m.f || []).find(x => /casamento|marr/i.test(x.tipo || '') && x.data); const a = f && String(f.data).match(/\d{4}/); return a ? +a[0] : 0; };
+  // «marido»/«mulher» conforme o sexo de quem está na lista; misto ou desconhecido fica «cônjuge» (Tiago 29/12)
+  const conjug = L => { const x = [...new Set((L || []).map(c => (ARV.by(c) || {}).s || ''))]; return x.length === 1 && x[0] === 'M' ? 'marido' : x.length === 1 && x[0] === 'F' ? 'mulher' : 'cônjuge'; };
+  const maiusc = t => t.charAt(0).toUpperCase() + t.slice(1);
   // cônjuges da pessoa, do casamento mais recente para o mais antigo
   const conjuges = id => { const p = ARV.by(id); if (!p) return []; const L = (p.fm || []).map((m, i) => ({ c: m.c && String(m.c), a: anoCas(m), i })).filter(x => x.c);
     return L.sort((x, y) => (y.a - x.a) || (y.i - x.i)).map(x => x.c); };
@@ -654,8 +657,8 @@
       const cjs = conjuges(f.ancora);
       return `<div class="famh" data-fam="${esc(f.id)}">
         <h3>${tap('fnome', f.id, esc(f.nome))}</h3>
-        <div>Âncora: ${tap('fanc', f.ancora, pnome(f.ancora))}${f.casal_b ? ` × ${tap('fcj', f.casal_b, pnome(f.casal_b))}` : cjs.length ? ` <span class="muted">× ${tap('fcj', '', 'sem cônjuge no casal — escolher…')}</span>` : ''}
-          ${cjs.length > 1 ? '<span class="muted"> (vários casamentos: toque no cônjuge para trocar)</span>' : ''}</div>
+        <div>Âncora: ${tap('fanc', f.ancora, pnome(f.ancora))}${f.casal_b ? ` × ${tap('fcj', f.casal_b, pnome(f.casal_b))}` : cjs.length ? ` <span class="muted">× ${tap('fcj', '', `sem ${conjug(cjs)} no casal — escolher…`)}</span>` : ''}
+          ${cjs.length > 1 ? `<span class="muted"> (vários casamentos: toque ${conjug(cjs) === 'mulher' ? 'na' : 'no'} ${conjug(cjs)} para trocar)</span>` : ''}</div>
         <div class="kv"><b>Endereço:</b> <div class="invout"><input readonly value="${esc(urlDe(f))}"> <button class="linkbtn" data-cpu="1">copiar</button> · ${tap('fslug', f.id, 'mudar')}</div>
           ${f.slug_sugerido && f.slug_sugerido !== f.slug ? `<div class="muted">O nome da família mudou: endereço proposto <b>${esc(f.slug_sugerido)}</b> · ${tap('fslugok', f.id, 'usar este')}</div>` : ''}
           ${(f.slugs_antigos || []).length ? `<div class="muted">Endereços antigos (continuam a levar aqui): ${f.slugs_antigos.map(esc).join(', ')}</div>` : ''}</div>
@@ -742,7 +745,7 @@
     function casalENome(box, anc, f, row) {
       const cjs = conjuges(anc); let b = cjs[0] || null;
       box.innerHTML = `<div class="ged"><label>Âncora</label><div><b>${esc(ARV.nome(anc))}</b></div>
-        <label>Cônjuge (casal raiz)</label><div>${cjs.length ? `<select class="ecj">${cjs.map(c => `<option value="${esc(c)}">${esc(ARV.nome(c))}</option>`).join('')}<option value="">— só a âncora —</option></select>` : '<span class="muted">sem cônjuge na árvore</span>'}</div>
+        <label>${cjs.length ? maiusc(conjug(cjs)) : 'Cônjuge'} (casal raiz)</label><div>${cjs.length ? `<select class="ecj">${cjs.map(c => `<option value="${esc(c)}">${esc(ARV.nome(c))}</option>`).join('')}<option value="">— só a âncora —</option></select>` : '<span class="muted">sem cônjuge na árvore</span>'}</div>
         <label>Nome da família</label><input class="enome" type="text" value="${esc(nomeFamilia(anc, b))}">
         <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">${f ? 'Guardar' : 'Criar a família'}</button><button class="linkbtn" data-cx="1">cancelar</button><span class="msg muted"></span></div></div>`;
       const sel = box.querySelector('.ecj'); if (sel) sel.onchange = () => { b = sel.value || null; box.querySelector('.enome').value = nomeFamilia(anc, b); };
@@ -762,7 +765,7 @@
       const cj = row.querySelector('[data-fcj]');
       if (cj) cj.onclick = () => {
         const cjs = conjuges(f.ancora);
-        const box = abre(row, `<div class="ged"><label>Cônjuge no casal raiz</label><select class="ecj">${cjs.map(c => `<option value="${esc(c)}"${c === String(f.casal_b) ? ' selected' : ''}>${esc(ARV.nome(c))}</option>`).join('')}<option value=""${f.casal_b ? '' : ' selected'}>— só a âncora —</option></select>
+        const box = abre(row, `<div class="ged"><label>${cjs.length ? maiusc(conjug(cjs)) : 'Cônjuge'} no casal raiz</label><select class="ecj">${cjs.map(c => `<option value="${esc(c)}"${c === String(f.casal_b) ? ' selected' : ''}>${esc(ARV.nome(c))}</option>`).join('')}<option value=""${f.casal_b ? '' : ' selected'}>— só a âncora —</option></select>
           <div class="gbtns" style="grid-column:1/-1"><button class="dbtn d-aprovado" data-sv="1">Guardar</button><button class="linkbtn" data-cx="1">cancelar</button></div></div>`);
         box.querySelector('[data-cx]').onclick = () => fecha(box);
         box.querySelector('[data-sv]').onclick = () => familia(row, f.id, { casal_b: box.querySelector('.ecj').value });

@@ -277,6 +277,17 @@ function expandLn(ln,e){
 // ---------- «Pessoa base»: parentesco, geração e linha calculados a partir de qualquer pessoa (porta de build.py: kinship/lineage)
 const egoNome=()=>{const p=BY[EGO];if(!p)return 'Tiago';const w=String(p.n0||p.n).replace(/\(.*?\)/g,'').trim().split(/\s+/);return w[0]+(w.length>1?' '+w[w.length-1]:'')};
 const oa=(sx,m,f)=>sx==='F'?f:m;
+/* «marido»/«mulher» em vez de «cônjuge», conforme o sexo de quem leva o rótulo; sem sexo conhecido ou em listas mistas fica o neutro (Tiago 29/12).
+   Os dados e as transcrições não mudam: é só na apresentação. conjTxt = porta de build.py conj_txt (o âmbito por dentro continua «cônjuge de …»). */
+const conj=sx=>sx==='M'?'marido':sx==='F'?'mulher':'cônjuge';
+const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const cjSx=L=>{const s=[...new Set((L||[]).map(i=>BY[i]?.s||''))];return s.length===1?s[0]:''};
+const conjN=(L,n=(L||[]).length)=>{const x=cjSx(L);return conj(x)==='mulher'?(n>1?'mulheres':'mulher'):conj(x)+(n>1?'s':'')};
+function conjTxt(t,sx){const c=conj(sx);if(c==='cônjuge'||!String(t||'').includes('cônjuge'))return t;
+  if(t==='outro cônjuge de cônjuge')return c==='marido'?'outro marido da mulher':'outra mulher do marido';
+  return t.replace('2.º cônjuge',c==='marido'?'2.º marido':'2.ª mulher').replace('cônjuge de ',c+' de ')}
+// campo, papel ou rótulo «cônjuge» vindo dos dados (só a palavra no início, ou depois de «— »)
+const conjRot=(t,sx)=>String(t||'').replace(/(^|— )([Cc])ônjuge(?![\p{L}])/gu,(m,a,c)=>a+(c==='C'?cap1(conj(sx)):conj(sx)));
 function klabel(a,b,sx,half,ssx){
   if(a===0&&b===0)return 'o próprio';
   if(a===0)return ({1:oa(sx,'filho','filha'),2:oa(sx,'neto','neta'),3:oa(sx,'bisneto','bisneta'),4:oa(sx,'trineto','trineta')})[b]||`descendente (${b} gerações)`;
@@ -303,15 +314,15 @@ function egoKin(ego){
   }
   // família de sangue do(s) cônjuge(s) da pessoa base
   for(const sp of kCj(ego)){const nm=egoNome();for(const [i,[a,b]] of kBlood(sp)){if(out.has(i))continue;const sx=BY[i].s||'';
-    out.set(i,{pr:(a===1&&b===0)?oa(sx,'sogro','sogra'):(a===0&&b===0)?'cônjuge':`${klabel(a,b,sx)} ${oa(BY[sp].s,'do','da')} cônjuge (${curto(BY[sp].n)})`,g:a-b})}}
+    out.set(i,{pr:(a===1&&b===0)?oa(sx,'sogro','sogra'):(a===0&&b===0)?conj(sx):`${klabel(a,b,sx)} ${oa(BY[sp].s,'do','da')} ${conj(BY[sp].s)} (${curto(BY[sp].n)})`,g:a-b})}}
   // afinidade: cônjuges de pessoas já rotuladas
-  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id)){const q=out.get(s);if(q&&q.pr){out.set(p.id,{pr:q.pr==='o próprio'?'cônjuge':`cônjuge ${oa(BY[s].s,'do','da')} ${q.pr} ${curto(BY[s].n)}`,g:q.g,af:1});break}}}
+  for(const p of D.pessoas){if(out.has(p.id))continue;for(const s of kCj(p.id)){const q=out.get(s);if(q&&q.pr){out.set(p.id,{pr:q.pr==='o próprio'?conj(p.s):`${conj(p.s)} ${oa(BY[s].s,'do','da')} ${q.pr} ${curto(BY[s].n)}`,g:q.g,af:1});break}}}
   // protegido/a (relação «outros», Tiago 30/11): «protegido dos pais», «protegida dos avós», ou «protegido de X (pai) e Y (…)»
   {const PL={'pai':'pais','mãe':'pais','avô':'avós','avó':'avós','bisavô':'bisavós','bisavó':'bisavós','tio':'tios','tia':'tios','sogro':'sogros','sogra':'sogros'};
    for(const p of D.pessoas){if(out.has(p.id)||!p.ro)continue;const rs=p.ro.filter(r=>/ de$/.test(r.rel));if(!rs.length)continue;const role=rs[0].rel.replace(/ de$/,''),prs=rs.map(r=>out.get(r.id)?.pr||'');
      const pl=[...new Set(prs.map(x=>PL[(x.split(' ')[0])]||''))];let t;
      if(prs.length===2&&pl.length===1&&pl[0])t=`${role} dos ${pl[0]}${/ (paterno|paterna|materno|materna)/.test(prs[0])?' '+(/patern/.test(prs[0])?'paternos':'maternos'):''}`;
-     else if(prs.length&&prs.every(x=>x==='o próprio'||x==='cônjuge'))t=`${role} do casal`;
+     else if(prs.length&&prs.every(x=>/^(o próprio|a própria|marido|mulher|cônjuge)$/.test(x)))t=`${role} do casal`;
      else t=`${role} de ${rs.map((r,i)=>curto(BY[r.id]?.n||'')+(prs[i]?` (${prs[i]})`:'')).join(' e ')}`;
      out.set(p.id,{pr:t,g:null,ro:1})}}
   // (em empate a linha prefere pais/filhos às ligações abreviadas)
@@ -390,7 +401,7 @@ function applyAnchor(){
   const A=EGO;   // a base, não a âncora da árvore (Tiago, 22/11)
   if(A===ROOT0){for(const p of D.pessoas){p.c=p._c0;p.r=p._r0;p.g=p._g0}}
   else{const {why,gen,out}=anchorCalc(A);
-    for(const p of D.pessoas){if(p.del){p.c=p.del.estado_mh==='no_mh'?'apagada no MH':'a apagar no MH';p.r=[];p.g=null;p.an=false;continue}const o=out.get(p.id);p.c=why.get(p.id)||'fora das regras (a partir da pessoa associada)';p.r=o?o.r:[];p.g=o?o.g:null;p.an=gen.has(p.id)&&gen.get(p.id)>0}}
+    for(const p of D.pessoas){if(p.del){p.c=p.del.estado_mh==='no_mh'?'apagada no MH':'a apagar no MH';p.r=[];p.g=null;p.an=false;continue}const o=out.get(p.id);p.c=conjTxt(why.get(p.id),p.s)||'fora das regras (a partir da pessoa associada)';p.r=o?o.r:[];p.g=o?o.g:null;p.an=gen.has(p.id)&&gen.get(p.id)>0}}
   const sel=(id,vals,lbl,first)=>{const el=$('#'+id),cur=el.value;el.innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(lbl(v))}</option>`).join('');if([...el.options].some(o=>o.value===cur))el.value=cur};
   sel('fgen',[...new Set(D.pessoas.map(p=>p.g).filter(g=>g!==null&&g!==undefined))].sort((a,b)=>b-a),g=>'Geração '+genLbl(g),'Todas as gerações');
   sel('fcat',[...new Set(D.pessoas.map(p=>p.c))].sort(),c=>c,'Todo o âmbito');
@@ -520,7 +531,7 @@ function tbox(id,cls,tk){
   const k=tk?` data-tk="${tk}"`:'';
   if(!q)return `<div class="tb empty"${k}>—</div>`;
   const ft=q.ft&&q.ft.web?`<img class="tft" data-m="${esc(q.ft.web)}" alt="" loading="lazy">`:'';
-  const tx=`<button class="tn" data-go="${esc(q.id)}" title="${esc(q.n)}" aria-label="${esc(q.n)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ${CPERFIL?'ancorar':'centrar'} aqui</button>`}`;
+  const tx=`<button class="tn" data-go="${esc(q.id)}" title="${esc(q.n)}" aria-label="${esc(q.n)}">${esc(q.n)}${medalha(q)}</button>${conhecidoPor(q)?`<small class="tkn">${esc(conhecidoPor(q))}</small>`:''}${profCurta(q)?(profSrc(q).length?`<small class="tprof src" data-sp="p" data-a="${esc(q.id)}" role="button" tabindex="0" title="Ver o assento de onde vem a profissão">${esc(profCurta(q))}</small>`:`<small class="tprof">${esc(profCurta(q))}</small>`):''}<small>${evLink(q,'n',q.nb?'n. '+esc(q.nb)+(lcCurto(q,'n')?', '+esc(lcCurto(q,'n')):''):'n. ?')}${q.nm?' · '+evLink(q,'d','† '+esc(q.nm)+(lcCurto(q,'m')?', '+esc(lcCurto(q,'m')):'')):''}</small>${/^(o próprio|a própria|marido|mulher|cônjuge)$/.test(prA(q))?'':`<small>${esc(prA(q))}</small>`}${cls==='root'?`<button class="ta" data-go="${esc(q.id)}">abrir a ficha</button>`:!GESTOR?'':`<button class="ta" data-anc="${esc(q.id)}">⚓ ${CPERFIL?'ancorar':'centrar'} aqui</button>`}`;
   const ok=q.ok_assento?` oka-${q.ok_assento}`:(q.nob_ref?' nob':''),okt=q.ok_assento?` title="${esc((q.ok_assento==='pleno'?'Confirmado por assento — ':'Citado num assento — ')+(q.ok_ref||''))}"`:(q.nob_ref?` title="${esc('Nobiliário publicado — '+q.nob_ref)}"`:'');
   const n1=`<span class="tn1"><span class="tn1t">${esc(nomeCx(q))}</span>${medalha(q)}${fotoBtn(q)}</span>`;
   const nL=String(q.n||'').length,nw=nL<=32?'':nL<=51?' nw1':nL<=70?' nw2':nL<=90?' nw3':' nw4';   /* nome comprido: 1.º alargar a caixa (até 360px), 2.º letra um pouco menor, 3.º reticências às 3 linhas (Tiago 18/12) */
@@ -555,7 +566,7 @@ function showSibs(id,tk,tin,stay,pick,kind){
   if(again||!L.length)return;
   // o próprio botão «irmãos» é a ligação: a faixa abre logo à esquerda dele, à altura da caixa da pessoa
   const el=document.createElement('div');el.className='sibrow';el.dataset.tk=tk;el.dataset.kind=kind;el.style.cssText='left:0;top:0;visibility:hidden';
-  el.innerHTML=`<div class="sibhd"><span>${kind==='ro'?'Outras relações':kind==='as'?'Ascendentes':kind==='ds'?((tin._dso||{})[tk]?'Outros descendentes':'Descendentes'):kind==='cj'?((tin._cjo||{})[tk]?'Outros cônjuges':'Cônjuges'):esc(((tin._sbo||{})[tk]?(L.every(x=>BY[x]?.s==='F')?'Outras ':'Outros '):'')+(L.length&&L.every(x=>BY[x]?.s==='F')?((tin._sbo||{})[tk]?'irmãs':'Irmãs'):((tin._sbo||{})[tk]?'irmãos':'Irmãos')))} de ${esc(nomeCx(q))} (${L.length})</span><button type="button" class="sibx" aria-label="Fechar">✕</button></div><div class="sibcols">${L.map(x=>tbox(x,'')).join('')}</div>`;
+  el.innerHTML=`<div class="sibhd"><span>${kind==='ro'?'Outras relações':kind==='as'?'Ascendentes':kind==='ds'?((tin._dso||{})[tk]?'Outros descendentes':'Descendentes'):kind==='cj'?((tin._cjo||{})[tk]?`${cjSx(L)==='F'?(L.length>1?'Outras':'Outra'):(L.length>1?'Outros':'Outro')} ${conjN(L)}`:cap1(conjN(L))):esc(((tin._sbo||{})[tk]?(L.every(x=>BY[x]?.s==='F')?'Outras ':'Outros '):'')+(L.length&&L.every(x=>BY[x]?.s==='F')?((tin._sbo||{})[tk]?'irmãs':'Irmãs'):((tin._sbo||{})[tk]?'irmãos':'Irmãos')))} de ${esc(nomeCx(q))} (${L.length})</span><button type="button" class="sibx" aria-label="Fechar">✕</button></div><div class="sibcols">${L.map(x=>tbox(x,'')).join('')}</div>`;
   if(kind==='ro'){const rel=(tin._rorel||{})[tk]||{};el.querySelectorAll('.sibcols>.tb').forEach((b,i)=>{const r=rel[String(L[i])];if(r)b.insertAdjacentHTML('beforeend',`<small class="rorel">— ${esc(r)}</small>`)})}   /* protegido/a (Tiago 30/11) */
   if(kind==='sib'){const P0=kPa(id);el.querySelectorAll('.sibcols>.tb').forEach((b,i)=>{const P1=kPa(L[i]),com=P1.filter(v=>P0.includes(v));if(com.length===1&&(P0.length>1||P1.length>1)){const g=BY[com[0]]?.s,fm=BY[L[i]]?.s==='F';b.insertAdjacentHTML('beforeend',`<small class="rorel">(${fm?'meia-irmã':'meio-irmão'}${g==='M'?', por parte do pai':g==='F'?', por parte da mãe':''})</small>`)}})}   /* meios-irmãos (Tiago 30/11) */
   bx.classList.add('sibsel');bt.classList.add('on');tin.appendChild(el);if(window.APP&&APP.media)APP.media(el);
@@ -711,7 +722,7 @@ function renderTree(){
   // «outros cônjuges»: cônjuges de quem está na árvore que a árvore não mostra (os dos pais/avós, dos cônjuges da âncora, dos cônjuges dos filhos e dos netos)
   const cjb=[],cjl={},cjo={};
   const addcj=(tk,x,side)=>{if(x===null||x===undefined)return;const L=kCj(x).filter(y=>!shown.has(y));if(L.length){const ja=kCj(x).some(y=>shown.has(y));   // «outro(s) cônjuge(s)» só se já se mostra algum cônjuge da pessoa
-    cjl[tk]=L;cjo[tk]=ja;cjb.push([tk,x,`${L.length>1?L.length+' ':''}${ja?(L.length>1?'outros cônjuges':'outro cônjuge'):(L.length>1?'cônjuges':'cônjuge')} ${side==='l'?'◀':'▶'}`,side])}};
+    cjl[tk]=L;cjo[tk]=ja;cjb.push([tk,x,`${L.length>1?L.length+' ':''}${ja?(cjSx(L)==='F'?(L.length>1?'outras ':'outra '):(L.length>1?'outros ':'outro ')):''}${conjN(L)} ${side==='l'?'◀':'▶'}`,side])}};
   rows.forEach((r,k)=>r.forEach((x,j)=>addcj(`a${k}_${j}`,x,'r')));sps.forEach((x,i)=>addcj(`s${i}`,x,cjL(i)?'l':'r'));
   fl.forEach((c,i)=>{kCj(c).forEach((x,j)=>addcj(`c${i}s${j}`,x,'r'));kFl(c).forEach((g,j)=>addcj(`g${i}_${j}`,g,'r'))});
   // também as pessoas abertas pelos botões «ascendentes»/«descendentes» (ex.: a mãe do cônjuge de um filho) têm botões de cônjuges e irmãos
@@ -992,7 +1003,7 @@ function treeLines(tin,rows,nsp,fl,upMore,dnMore,sibs,fg,cjb,insb,asb,dsb){
     const lft=tk==='r'&&nsp>=2?R(`s${nsp%2?nsp-2:nsp-1}`):null;void lft;
     BT.push(`<button type="button" class="tmbtn tm-sib" data-act="sib" data-tk="${tk}" data-in="1" data-side="${sd||'l'}" style="${sd==='r'?`left:${b.r-7}px;transform:translateX(-100%)`:`transform:none;left:${b.l+7}px`};top:${b.b-pos(tk,'sib')-2}px" title="Mostrar os irmãos">${sd==='r'?`${n} ▶`:`◀ ${n}`}</button>`)}
   for(const [tk,id] of tin._rob||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;const n=(tin._rol[tk]||[]).length;BT.push(`<button type="button" class="tmbtn tm-ro" data-act="ro" data-tk="${tk}" data-side="r" style="left:${b.r-7}px;top:${b.b-pos(tk,'ro')-2}px;transform:translateX(-100%)" title="Outras relações (não são parentesco)">${n} outro${n>1?'s':''} ▶</button>`)}
-  for(const [tk,id,lab,side] of cjb||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;BT.push(`<button type="button" class="tmbtn tm-cj" data-act="cj" data-tk="${tk}" data-side="${side}" style="left:${b.r-7}px;top:${b.b-pos(tk,'cj')-2}px;transform:translateX(-100%)" title="Mostrar os cônjuges">${lab}</button>`)}
+  for(const [tk,id,lab,side] of cjb||[]){const b=R(tk);if(!b||CP&&!big(tk))continue;BT.push(`<button type="button" class="tmbtn tm-cj" data-act="cj" data-tk="${tk}" data-side="${side}" style="left:${b.r-7}px;top:${b.b-pos(tk,'cj')-2}px;transform:translateX(-100%)" title="Mostrar ${cjSx(tin._cjl[tk])==='F'?(tin._cjl[tk].length>1?'as':'a'):(tin._cjl[tk].length>1?'os':'o')} ${conjN(tin._cjl[tk])}">${lab}</button>`)}
   for(const [tk,id,ou,ex,on] of dsb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
     if(!ex){BT.push(`<button type="button" class="tmbtn tm-ds" data-act="ds" data-tk="${tk}" data-in="1" style="left:${b.l+7}px;top:${b.b-pos(tk,'ds')-2}px;transform:none" title="Mostrar os ${ou?'outros ':''}descendentes (janela)">▼ ${ou?'outros ':''}descendentes</button>`);continue}   /* fechadas: só o ▼ que alarga; abertas: também «outros descendentes» */BT.push(`<button type="button" class="tmbtn tm-ds${on?' xpd':''}${sm?' tmsm':''}" data-act="ds" data-tk="${tk}"${ex?' data-xp="1"':''} style="left:${sm?b.r-2:b.cx}px;top:${sm?b.b+2:b.b+8}px;transform:translateX(${sm?'-100%':'-50%'})" title="${ex?(on?'Recolher este nível':'Mostrar mais um nível só deste ramo'):'Mostrar os outros descendentes'}">${sm?'▼':`▼ ${ou?'outros ':''}descendentes`}</button>`)}
   for(const [tk,id,ex,on] of asb||[]){const b=R(tk);if(!b||CP&&!ex&&!big(tk))continue;const sm=!big(tk);
@@ -1074,7 +1085,7 @@ function modalHtml(p){
   const ns=(p.ig||[]).length,nsrc=(p.src||[]).length;
   return `<div class="mhd">${f}<div><h2 id="mtit">${esc(p.n)}${medalha(p)}</h2>${conhecidoPor(p)?`<div class="muted"><i>${esc(conhecidoPor(p))}</i></div>`:''}${prof.length?`<div class="mprof">${prof.map(esc).join(' · ')}</div>`:''}${ordensDe(p).length?`<div class="mord">${ordensDe(p).map(o=>`<div${medOSrc(p,o).length?` class="mo src" data-sp="mo" data-a="${esc(p.id)}" data-o="${esc(o)}" role="button" tabindex="0" title="Ver a fonte da condecoração"`:''}><span class="${medK(o)}">🎖\uFE0F</span> ${esc(o)}</div>`).join('')}</div>`:''}${prA(p)?`<div class="muted">${esc(prA(p))}</div>`:''}</div></div>
   <div class="msec">${F(['Nascimento'])||''}${F(['Batizado','Batismo'])}${cas}${F(['Morte','Sepultamento'])}${!(p.f||[]).some(f=>['Nascimento','Batizado','Batismo','Morte'].includes(f.tipo)&&(f.data||f.local))&&!cas?'<div class="muted">Sem datas conhecidas.</div>':''}</div>
-  <div class="msec"><div class="mrow"><b>Pais</b> ${lk(p.pa)}</div><div class="mrow"><b>Cônjuges</b> ${lk(p.cj)}</div><div class="mrow"><b>Filhos</b> ${lk(p.fl)}</div></div>
+  <div class="msec"><div class="mrow"><b>Pais</b> ${lk(p.pa)}</div><div class="mrow"><b>${(p.cj||[]).some(i=>BY[i])?cap1(conjN(p.cj.filter(i=>BY[i]))):'Cônjuges'}</b> ${lk(p.cj)}</div><div class="mrow"><b>Filhos</b> ${lk(p.fl)}</div></div>
   ${nota?`<div class="msec mnota">${esc(String(nota).slice(0,320))}${String(nota).length>320?'…':''}</div>`:''}
   <div class="msec muted">${ns?ns+(ns>1?' assentos':' assento'):'Sem assentos'}${nsrc?' · '+nsrc+(nsrc>1?' fontes do perfil':' fonte do perfil'):''}</div>
   <div class="mbtns">${CPERFIL?`<button type="button" class="mctr" data-mctr="${esc(p.id)}">Centrar a árvore aqui</button>`:''}<button type="button" class="mfull" data-mfull="${esc(p.id)}">Abrir página completa</button><button type="button" class="mclose">Fechar</button></div>`}
@@ -1104,7 +1115,7 @@ function show(p){
   const fam=p.fm.map(m=>{const ff=m.f.filter(f=>f.data||f.local).map(f=>`${f.tipo} ${f.data||''}`).join(', ');return plk(m.c,ff,m.ok_assento?{ok:m.ok_assento}:null)||`<div class="muted">cônjuge desconhecido${ff?' · '+esc(ff):''}</div>`}).join('');
   H.push(sec('familia','Família',`<div class="rels">
    <div><h3>Pais</h3>${p.pa.map(i=>plk(i,'',ligPa(p.id,i))).join('')||'<span class="muted">—</span>'}${provaPais(p)}</div>
-   <div><h3>Cônjuges</h3>${fam||'<span class="muted">—</span>'}</div>
+   <div><h3>${p.fm.length?cap1(conjN(p.fm.map(m=>m.c))):'Cônjuges'}</h3>${fam||'<span class="muted">—</span>'}</div>
    <div><h3>Filhos (${p.fl.length})</h3>${p.fl.map(i=>plk(i,'',ligPa(i,p.id))).join('')||'<span class="muted">—</span>'}</div>
    <div><h3>Irmãos (${p.ir.length})</h3>${p.ir.slice(0,40).map(i=>plk(i)).join('')||'<span class="muted">—</span>'}</div></div>`));
   const famFacts=p.fm.flatMap(m=>m.f.map(f=>({...f,_g:f.tipo,_sub:BY[m.c]?'com '+BY[m.c].n:'',tipo:f.tipo+(BY[m.c]?' com '+BY[m.c].n:'')})));
@@ -1164,7 +1175,7 @@ function outrasFontes(p){
   const hs=x=>{let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
   return sec('outras',`Outras fontes (${n})`,src.map(x=>fonteIt('src:'+hs(x),comLigas(fonteTit(x)),`<div>${comLigas(x)}${capBtn(x)}</div>`,'')).join('')
     +lk.map(l=>fonteIt('lk:'+hs(l.u),esc((()=>{let h='';try{h=new URL(l.u).hostname.replace(/^www\./,'')}catch(e){}return !l.n?h||l.u:l.n.length<6&&h?`${l.n} (${h})`:l.n})()),`<div><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.u)}</a>${capBtn(l.u)}</div>`,'ligação')).join('')
-    +loc.map(r=>fonteIt('loc:'+hs([r.c,r.ca,r.d,r.t,r.pg].join('|')),esc(r.c?r.c+(r.ca?' — '+r.ca+(r.d?' '+r.d:''):''):fonteTit(r.t)),`<div>${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div>`,r.c||'local')).join(''),true);
+    +loc.map(r=>fonteIt('loc:'+hs([r.c,r.ca,r.d,r.t,r.pg].join('|')),esc(r.c?r.c+(r.ca?' — '+conjRot(r.ca,cjSx(p.cj))+(r.d?' '+r.d:''):''):fonteTit(r.t)),`<div>${comLigas(r.t||'')}${r.pg?` <span class="muted">(${esc(r.pg)})</span>`:''}${r.ti?`<div class="muted">${esc(r.ti)}</div>`:''}</div>`,r.c||'local')).join(''),true);
 }
 // ---- sem referências internas na ficha (Tiago 13/12: «Nos factos, não faças referências a decisões»): filtro geral sobre o que é mostrado; a vista «Decisões» fica como está
 const INTERNO=/\bD\d{4,}\b|\blotes? ?\d|por_gravar|(pelo|do|ao) (Arquiteto|Decidor|Operador)\b|\bDecidor\b|local_[0-9a-f]{6}|sessão local|\.(jsonl|md|py|ged)\b|\b(arvore|work|biografias|assentos|staging)\/|§ ?\d|pedido do Tiago|enviad[oa]s? pelo Tiago|NÃO guardados|\bMOTA-(HIST|LISTA)\b|subagente|delegad[oa] pelo Tiago/i;
@@ -1301,13 +1312,13 @@ const markSt=b=>`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;he
 function docPagFig(p,d){const e=d.e,cap=(e&&e.titulo||d.cap||'')+' · '+d.img,todas=d.z.flatMap(z=>z.bs);
   const bt0=t=>e&&e.neg?boldNeg('\n'+t,e.neg,e.nx).replace(/^\n/,''):boldPessoa(t,p,!/—\s*(pai|mãe|av[óô]|padrinho|madrinha|testemunha|irm|ti[oa]\b|sogr|noiv|cônjuge|marido|mulher|fim|início|continua)/i.test(e&&e.what||''),e&&e.what||''),
         btF=t=>e&&e.neg?boldNeg(t,e.neg,e.nx):bt0(t),bt=t=>e&&e.dec&&!e.fact?boldPessoa(t,p,false,''):bt0(t);
-  const dl=e?(e.dec||[]).map(x=>{const q=p.dc.find(y=>y.did===x);return q?`${esc(x)} «${esc(q.campo)}»`:esc(x)}).join(', '):'';
+  const dl=e?(e.dec||[]).map(x=>{const q=p.dc.find(y=>y.did===x);return q?`${esc(x)} «${esc(conjRot(q.campo,cjSx(p.cj)))}»`:esc(x)}).join(', '):'';
   const marks=d.z.map(z=>z.bs.map((b,i)=>`<div class="mark zm" data-z="${z.n}" style="${markSt(b)}">${i?'':`<span class="zn">${z.n}</span>`}</div>`).join('')).join('');
   const im=e&&e.noimg?`<div class="noimg">Imagem não publicada (sem autorização do arquivo).${e.cit?' '+esc(e.cit):''}</div>`
-    :`<a class="frame" data-mh="img/${esc(d.img)}" data-lb="${esc(d.img)}" data-box="${esc(JSON.stringify(todas.length?boxUniao(todas):null))}"${todas.length>1?` data-boxes="${esc(JSON.stringify(todas))}"`:''} data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(d.img)}" loading="lazy" alt="${esc(e&&e.what||cap)}">${marks}</a>`;
+    :`<a class="frame" data-mh="img/${esc(d.img)}" data-lb="${esc(d.img)}" data-box="${esc(JSON.stringify(todas.length?boxUniao(todas):null))}"${todas.length>1?` data-boxes="${esc(JSON.stringify(todas))}"`:''} data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(d.img)}" loading="lazy" alt="${esc(conjRot(e&&e.what,cjSx(p.cj))||cap)}">${marks}</a>`;
   const ex=d.z.flatMap(z=>z.ex),tr=e&&e.trans?`<details class="dtr"${ex.length?'':' open'}><summary>Transcrição</summary><div class="trans">${fxMarca(e.trans,ex,bt,btF)}</div></details>`:'';
   const multi=d.g.pags.length>1;
-  return `<div class="docpag" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${multi?`<div class="muted">Página ${d.g.pags.indexOf(d)+1}${/_m\d+\.\w+$/.test(d.img)?' <span class="mono">('+esc(d.img.replace(/^.*_(m\d+)\.\w+$/,'$1'))+')</span>':''}</div>`:''}${im}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(e.papel)}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</div>`}
+  return `<div class="docpag" data-igf="${esc(d.img)}"${e&&e.dec?` data-imgdec="${esc(e.dec.join(' '))}"`:''}>${multi?`<div class="muted">Página ${d.g.pags.indexOf(d)+1}${/_m\d+\.\w+$/.test(d.img)?' <span class="mono">('+esc(d.img.replace(/^.*_(m\d+)\.\w+$/,'$1'))+')</span>':''}</div>`:''}${im}${dl?`<div class="muted">Ligada a ${dl}</div>`:''}${e&&e.papel?`<div class="kv"><b>Papel nesta transcrição:</b> ${esc(conjRot(e.papel,p.s))}${e.auto?' <span class="pill s-local">negrito auto</span>':''}</div>`:''}${tr}</div>`}
 /* ===== Modelo da ficha (Tiago 18/12: «uma arquitetura de fichas que aplique este template para todos») =====
    Todas as fichas saem deste modelo: a ordem das secções, o que fica junto debaixo de um título e o que só o Tiago vê.
    Cada secção é gerada no show() com sec(<k>,…); o montaFicha arruma-as por esta ordem. Secção nova = uma linha aqui. */
@@ -1391,10 +1402,10 @@ function docFig(p,g){const d0=g.pags[0],e=d0.e,zs=g.pags.flatMap(d=>d.z).sort((a
   if(g.pags.length>1&&!g.ft)tit=tit.replace(/,?\s*(img\.?|p\.?|página)\s*\d+\s*$/i,'');
   const fich=g.pags.map(d=>d.img).join(' · ');
   const what=[...new Set(g.pags.map(d=>d.e&&d.e.what).filter(w=>w&&!/^fonte\s*\(origem\)$/i.test(w)))];
-  const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
+  const leg=zs.length?`<ol class="zl">${zs.map(z=>`<li data-z="${z.n}"><span class="zb">${z.n}</span>${esc(z.lab.map(t=>conjRot(t,cjSx(p.cj))).join(' · ')||'zona da pessoa')}</li>`).join('')}</ol>`:'';
   const est=INT?g.pags.map(d=>d.e&&d.e.estado_mh).filter(Boolean):[];
   const sub=!g.ft&&what.length===1&&what[0]!==tit?what[0]:'';
-  return fonteIt('doc-'+g.n,esc(tit),`<figure class="asimg doc">${sub||e&&e.cit?`<figcaption>${sub?`<div class="muted">${esc(sub)}</div>`:''}${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>`:''}
+  return fonteIt('doc-'+g.n,esc(tit),`<figure class="asimg doc">${sub||e&&e.cit?`<figcaption>${sub?`<div class="muted">${esc(conjRot(sub,cjSx(p.cj)))}</div>`:''}${e&&e.cit?`<div class="kv"><b>${esc(e.cit)}</b></div>`:''}</figcaption>`:''}
     ${g.pags.map(d=>docPagFig(p,d)).join('')}${leg}</figure>`,'','doc-'+g.n)}
 /* cada facto mostra, em cada fonte, a imagem com a zona, o trecho e, nas fontes que são sites, a captura (Tiago 12/12, artifact v559); sem fonte não há imagem; na webapp as imagens são privadas (data-m/data-mh + APP.media) */
 /* «Nos factos, apenas mostra a zona cropped — o screenshot completo fica nas fontes» (Tiago 18/12): com recorte, a imagem do
@@ -1471,10 +1482,10 @@ function fxList(f){
     const dD=DOCS&&img?DOCS.M.get(img):null,zD=dD?docZona(dD,zonaBs(x,e),false):null;
     if(img){const k=img+JSON.stringify([box||null,x.boxes||null]);if(feitas.has(k))img=null;else feitas.add(k)}
     const zona=okBox(box)||okBoxes(x.boxes).length;
-    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,fxTit(x)||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
+    if(dD)return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,fxTit(x)||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(conjRot(x.papel,p.s))})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')} ${docRef(dD,zD)}
       ${aviso}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:null,bold,crop:true,zn:zD&&zD.n})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`;
     const inteira=img&&!zona?`<a class="fxv semzona" data-mh="img/${esc(img)}" data-lb="${esc(img)}" data-cap="${esc(cap)}" title="Abrir a imagem"><img data-m="img/${esc(img)}" loading="lazy" alt="${esc(cap)}"></a>`:'';
-    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,fxTit(x)||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(x.papel)})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
+    return `<div class="fxi ${cls}"><span class="fxt">${esc(x.link?nivel(x.link):TL[x.tipo]||x.tipo)}</span>${x.link?ligar(x.link,fxTit(x)||x.link):esc(fxTit(x))}${x.consulta?` <span class="muted">consultado ${esc(x.consulta)}</span>`:''}${x.copia?' '+ligar(x.copia,'cópia no Arquivo.pt'):''}${x.ref&&x.ref!==x.titulo?` <span class="mono muted">${esc(x.ref)}</span>`:''}${x.papel?` <span class="muted">(${esc(conjRot(x.papel,p.s))})</span>`:''}${urls((x.titulo||'')+' '+(x.ref||'')).map(u=>' '+ligar(u,'abrir página')).join('')}
       ${aviso}${inteira}${renderFonteFacto({img:zona?img:null,box,boxes:x.boxes,cap,excerto:x.excerto,trecho:x.trecho,trans:e&&e.trans,bold})}${caps((x.titulo||'')+' '+(x.ref||'')+' '+(x.link||''))}</div>`}).join('');
   const citadasH=cit.map(c=>`<div class="fxi"><span class="fxt">${nivel(c.u)}</span>${ligar(c.u,c.t||c.u)}${c.c?' <span class="muted">'+esc(c.c)+'</span>':''}${caps(c.u)}</div>`).join('');
   /* outros endereços citados no facto: a captura da página */
